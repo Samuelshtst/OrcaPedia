@@ -1,5 +1,5 @@
-import { DashboardPage } from "@/modules/user_login_logout_session_management/views/dashboard-page";
+import { DashboardPersonalizedLearningPathPage } from "@/modules/dashboard_personalized_learning_path/views/dashboard-personalized-learning-path-page";
 
 export default function Page() {
-  return <DashboardPage />;
+  return <DashboardPersonalizedLearningPathPage />;
 }
