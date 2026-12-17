@@ -54,7 +54,7 @@ const readinessPath: LearningUnit[] = [
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, active: true, href: "/dashboard" },
-  { label: "Pusat Edukasi", icon: Library, active: false, href: "/dashboard" },
+  { label: "Pusat Edukasi", icon: Library, active: false, href: "/education" },
   { label: "Profil Risiko", icon: ShieldCheck, active: false, href: "/hasil-profil" },
   { label: "Katalog Produk", icon: BarChart3, active: false, href: "/dashboard" },
   { label: "Paket Langganan", icon: PackageCheck, active: false, href: "/dashboard" },
@@ -148,7 +148,7 @@ export function DashboardPersonalizedLearningPathPage() {
 
   const openLearning = (title: string) => {
     if (title === "Mengenal Fund Fact Sheet") {
-      setToast("Pembuka materi akan diperiksa oleh modul pendidikan.");
+      router.push("/education/membaca-fund-fact-sheet");
     } else {
       setToast(`Materi “${title}” siap dibuka.`);
     }
@@ -409,7 +409,7 @@ export function DashboardPersonalizedLearningPathPage() {
       <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 border-t border-[#E2E8F0] bg-white px-2 lg:hidden" aria-label="Navigasi bawah">
         {[
           { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-          { label: "Belajar", icon: BookOpen, href: "/dashboard" },
+          { label: "Belajar", icon: BookOpen, href: "/education" },
           { label: "Katalog", icon: BarChart3, href: "/dashboard" },
           { label: "Akun", icon: UserRound, href: "/akun" },
         ].map((item, index) => (
