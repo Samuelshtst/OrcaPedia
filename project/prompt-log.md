@@ -29,3 +29,9 @@
 - **Prompt pengguna:** Membaca `@AGENTS.md` dan `@prd.md`, lalu mengerjakan fitur `user_login_logout_session_management`.
 - **Perubahan yang dilakukan:** Menambahkan rute tipis `/masuk` dan `/dashboard`; mengimplementasikan halaman login modular, validasi identifier dan kata sandi, banner pending/suspended/perlu login/sesi berakhir/gagal sistem, pencatatan percobaan dan rate limit demo, toggle kata sandi, panel skenario demo, serta sesi browser demo lewat `sessionStorage` pada modul `modules/user_login_logout_session_management/views/`; menambahkan dashboard dengan countdown sesi, dialog konfirmasi logout, pencabutan sesi demo, dan toast keluar; memperbarui tautan Masuk pada landing page dan registrasi.
 - **Status verifikasi:** `npm run build` berhasil dan menghasilkan rute `/masuk` serta `/dashboard`; server pengembangan mengembalikan HTTP 200 untuk `/masuk` dan `/dashboard`. `npm run lint` tidak dapat dijalankan karena proyek belum memiliki `eslint.config.*` yang diperlukan ESLint 9; kegagalan ini merupakan konfigurasi linter, bukan galat build.
+
+## 2026-12-18 — Implementasi User Account Management
+
+- **Prompt pengguna:** `Baca @AGENTS.md @prd.md , kerjakan fitur user_account_management`
+- **Perubahan yang dilakukan:** Membaca aturan proyek, PRD, konteks umum, dan dokumen fitur yang tersedia; menambahkan rute tipis `/akun` dan halaman modular berisi profil, pengubahan kontak dengan OTP demo, preferensi komunikasi opt-in/opt-out beserta riwayat, serta guard sesi. Menautkan halaman akun dari menu dashboard dan menampilkan nama akun yang tersimpan di sesi. Semua perubahan akun dibatasi ke `sessionStorage` mode demo; integrasi database, pengiriman OTP, dan verifikasi benturan kontak produksi belum tersedia di proyek.
+- **Status verifikasi:** `npm run build` berhasil, termasuk pemeriksaan TypeScript dan generasi rute `/akun`; `git diff --check` berhasil.

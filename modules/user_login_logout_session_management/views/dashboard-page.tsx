@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BookOpen, ChevronDown, LogOut, ShieldCheck } from "lucide-react";
+import { Bell, BookOpen, ChevronDown, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 
 export function DashboardPage() {
@@ -11,6 +11,7 @@ export function DashboardPage() {
   const [secondsLeft, setSecondsLeft] = useState(30 * 60);
   const [toast, setToast] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [userName, setUserName] = useState("Raka");
 
   useEffect(() => {
     const rawSession = window.sessionStorage.getItem("orcapedia-demo-session");
@@ -19,7 +20,10 @@ export function DashboardPage() {
       return;
     }
     try {
-      const session = JSON.parse(rawSession) as { expiresAt: number };
+      const session = JSON.parse(rawSession) as { expiresAt: number; name?: string };
+      if (typeof session.name === "string" && session.name.trim()) {
+        setUserName(session.name);
+      }
       const remaining = Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000));
       setSecondsLeft(remaining);
       if (remaining === 0) {
@@ -69,12 +73,24 @@ export function DashboardPage() {
           </nav>
           <div className="relative ml-auto">
             <button type="button" className="flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold" onClick={() => setAccountMenuOpen((value) => !value)} aria-expanded={accountMenuOpen}>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F172A] text-sm text-white">R</span>
-              <span className="hidden sm:inline">Raka</span>
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F172A] text-sm text-white">
+                {userName.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="hidden sm:inline">{userName}</span>
               <ChevronDown className="h-4 w-4" />
             </button>
             {accountMenuOpen && (
               <div className="absolute right-0 mt-1 w-48 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
+                <button
+                  type="button"
+                  className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[#F9FAFB]"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    router.push("/akun");
+                  }}
+                >
+                  <UserRound className="h-4 w-4" /> Akun Saya
+                </button>
                 <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[#F9FAFB]" onClick={() => dialogRef.current?.showModal()}>
                   <LogOut className="h-4 w-4" /> Keluar
                 </button>
@@ -88,7 +104,7 @@ export function DashboardPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm text-[#475569]">Selamat datang kembali</p>
-            <h1 className="mt-1 font-heading text-3xl font-bold">Halo, Raka</h1>
+            <h1 className="mt-1 font-heading text-3xl font-bold">Halo, {userName}</h1>
           </div>
           <div className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#80CBC4]/50 bg-[#80CBC4]/10 px-4 text-sm">
             <ShieldCheck className="h-5 w-5 text-[#0D9488]" />
