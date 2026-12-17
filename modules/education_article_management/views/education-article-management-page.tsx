@@ -8,6 +8,7 @@ import {
   BookOpen,
   Check,
   CircleAlert,
+  CirclePlay,
   Clock3,
   ExternalLink,
   FileClock,
@@ -644,6 +645,9 @@ export function EducationArticleManagementPage({
           <nav className="flex items-center gap-1" aria-label="Navigasi Education Center">
             <button type="button" onClick={() => router.push("/education")} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view !== "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
               <BookOpen className="h-4 w-4" /> Education Center
+            </button>
+            <button type="button" onClick={() => router.push("/video")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
+              <CirclePlay className="h-4 w-4" /> Video Edukasi
             </button>
             {isStaff && (
               <button type="button" onClick={() => router.push("/education/editorial")} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view === "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
