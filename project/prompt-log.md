@@ -71,3 +71,9 @@
 - **Prompt pengguna:** `Baca @AGENTS.md @prd.md , kerjakan fitur education_video_management`
 - **Perubahan yang dilakukan:** Menambahkan katalog, detail/pemutar, dan workflow editorial video melalui rute tipis `/video`, `/video/[slug]`, dan `/video/editorial`; menyediakan fixture Level 1–3, subtitle/transkrip, gate akses demo, preview Level 3, validasi sumber/disclosure, status pemrosesan aset, riwayat versi, review, publikasi, dan arsip. Menambahkan tautan Video Edukasi dari Education Center serta penanda simulasi pemeriksaan hak penggunaan sumber eksternal. Seluruh state bersifat demo berbasis browser; backend, streaming, database, RBAC, kuota, progres tontonan, dan verifikasi hak produksi belum terintegrasi. Dokumen US-10/UF-10 dan `db/schema.prisma` tidak tersedia.
 - **Status verifikasi:** `npm run build` berhasil dengan pemeriksaan TypeScript dan menghasilkan ketiga rute video; `/video` merespons HTTP 200; browser menguji pemutaran sampai posisi akhir 302 detik lalu replay berjalan kembali dari awal (posisi 5 detik setelah 800 ms); `git diff --check` berhasil. `npm run lint` tidak dijalankan karena konfigurasi ESLint proyek belum tersedia.
+
+## 2026-12-18 — Tautan Logo Education Center
+
+- **Prompt pengguna:** `/education logo orcapedia-nya jadi shortcut ke /#`
+- **Perubahan yang dilakukan:** Membungkus logo OrcaPedia pada header Education Center dengan tautan Next.js menuju `/#`, tanpa mengubah penggunaan logo di halaman lain.
+- **Status verifikasi:** `npm run build` dan `git diff --check` berhasil.
