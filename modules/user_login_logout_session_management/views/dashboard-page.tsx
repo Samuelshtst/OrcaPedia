@@ -114,11 +114,11 @@ export function DashboardPage() {
         </div>
 
         <section id="belajar" className="mt-8 grid gap-4 md:grid-cols-3">
-          <a href="/" className="rounded-2xl border border-[#E2E8F0] bg-white p-5 transition-shadow hover:shadow-sm">
+          <button type="button" onClick={() => router.push("/asesmen")} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 text-left transition-shadow hover:shadow-sm">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D9488]/10"><BookOpen className="h-5 w-5 text-[#0D9488]" /></div>
-            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-[#0D9488]">Lanjutkan belajar</p>
-            <h2 className="mt-2 font-heading text-lg font-bold">Level 1 · 3/8</h2>
-          </a>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-[#0D9488]">Profil risiko</p>
+            <h2 className="mt-2 font-heading text-lg font-bold">Mulai atau lanjutkan asesmen</h2>
+          </button>
           <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
             <span className="inline-flex rounded-full bg-[#E2E8F0] px-2 py-1 text-xs font-semibold text-[#475569]">SIMULASI</span>
             <h2 className="mt-5 font-heading text-lg font-bold">Dana Pasar Uang Nusantara</h2>

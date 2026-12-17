@@ -35,3 +35,9 @@
 - **Prompt pengguna:** `Baca @AGENTS.md @prd.md , kerjakan fitur user_account_management`
 - **Perubahan yang dilakukan:** Membaca aturan proyek, PRD, konteks umum, dan dokumen fitur yang tersedia; menambahkan rute tipis `/akun` dan halaman modular berisi profil, pengubahan kontak dengan OTP demo, preferensi komunikasi opt-in/opt-out beserta riwayat, serta guard sesi. Menautkan halaman akun dari menu dashboard dan menampilkan nama akun yang tersimpan di sesi. Semua perubahan akun dibatasi ke `sessionStorage` mode demo; integrasi database, pengiriman OTP, dan verifikasi benturan kontak produksi belum tersedia di proyek.
 - **Status verifikasi:** `npm run build` berhasil, termasuk pemeriksaan TypeScript dan generasi rute `/akun`; `git diff --check` berhasil.
+
+## 2026-12-18 — Implementasi Risk Profiling Assessment
+
+- **Prompt pengguna:** Membaca `@AGENTS.md` dan `prd.md`, lalu mengerjakan fitur `risk_profiling_assessment`.
+- **Perubahan yang dilakukan:** Menambahkan rute tipis `/asesmen` dan implementasi modular di `modules/risk_profiling_assessment/views/risk-profiling-assessment-page.tsx`. Fitur mencakup guard sesi, intro privasi dan versi kuesioner, enam pertanyaan pilihan tunggal, progres kelengkapan, indikator menyimpan dan gagal simpan, draft `IN_PROGRESS`, navigasi pertanyaan, tinjauan jawaban, dialog konfirmasi, submit atomik pada klien demo, serta status `SUBMITTED` read-only. Menautkan kartu profil risiko pada dashboard menuju `/asesmen`. Implementasi mengikuti bahasa Indonesia, palet brand, sentuhan minimum, keyboard radio, dan disclaimer PB-05; tidak menampilkan skor, kategori risiko, readiness, atau rekomendasi produk.
+- **Status verifikasi:** `npm run build` berhasil dan menghasilkan rute `/asesmen`; `git diff --check` berhasil; server pengembangan lokal mengembalikan HTTP 200 untuk `/asesmen`.
