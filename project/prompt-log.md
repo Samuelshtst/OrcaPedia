@@ -17,3 +17,9 @@
 - **Prompt pengguna:** Menggolongkan PB-01 sampai PB-30 menjadi satu tipe produk berdasarkan `product/general/prd.md`, dengan contoh `PB-01 = landing_page`.
 - **Perubahan yang dilakukan:** Menyusun pemetaan satu tipe produk snake_case untuk setiap PB, mengikuti nama fitur dan kelompok fitur pada PRD.
 - **Status verifikasi:** Pemetaan 30 PB dicocokkan dengan Master Product Backlog dan deskripsi kelompok PB pada PRD.
+
+## 2026-12-18 — Implementasi User Registration
+
+- **Prompt pengguna:** Membaca `@prd.md` dan `@AGENTS.md`, lalu mengerjakan fitur `user_registration`.
+- **Perubahan yang dilakukan:** Menambahkan rute tipis `/daftar` di `app/daftar/page.tsx` serta implementasi modular di `modules/user_registration/views/registration-page.tsx`. Fitur mencakup layout split desktop dan responsif mobile, data akun, deteksi Email/Nomor HP, aturan kata sandi live, persetujuan Syarat Penggunaan dan Privasi secara terpisah, validasi per field, OTP demo 6 digit dengan auto-advance/paste, timer, cooldown, batas percobaan, layar sukses, serta pembaruan tautan Daftar/Masuk pada landing page.
+- **Status verifikasi:** `npm run build` berhasil dan menghasilkan rute `/daftar`; `curl.exe -I http://localhost:3000/daftar` mengembalikan HTTP 200. `npm run lint` tidak dapat dijalankan karena proyek belum memiliki `eslint.config.*` yang diperlukan ESLint 9; kegagalan ini merupakan konfigurasi linter, bukan galat build.
