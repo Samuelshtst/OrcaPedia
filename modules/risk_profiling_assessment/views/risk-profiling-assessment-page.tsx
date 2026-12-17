@@ -542,8 +542,8 @@ export function RiskProfilingAssessmentPage() {
               <span className="text-[#475569]">Terkirim</span>
               <span className="font-semibold tabular-nums">{formatTime(attempt.submittedAt)}</span>
             </div>
-            <button type="button" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/dashboard")}>
-              Kembali ke Dashboard
+            <button type="button" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/penilaian-risiko")}>
+              Lihat pemrosesan hasil
             </button>
           </section>
           <p className="mt-6 text-center text-xs text-[#475569]">Alat ini membantu personalisasi edukasi dan bukan nasihat investasi.</p>
