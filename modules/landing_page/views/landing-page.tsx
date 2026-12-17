@@ -162,7 +162,7 @@ export function LandingPage() {
               </>
             ) : (
               <>
-                <a href="/daftar" className="hidden min-h-12 items-center px-3 text-sm font-medium sm:inline-flex">
+                <a href="/masuk" className="hidden min-h-12 items-center px-3 text-sm font-medium sm:inline-flex">
                   Masuk
                 </a>
                 <a href="/daftar" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">

@@ -1,0 +1,221 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CircleAlert, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+
+type LoginBanner = "ended" | "required" | "pending" | "suspended" | null;
+
+type LoginPageProps = {
+  initialBanner?: LoginBanner;
+};
+
+export function LoginPage({ initialBanner = null }: LoginPageProps) {
+  const router = useRouter();
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [identifierError, setIdentifierError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [credentialsError, setCredentialsError] = useState("");
+  const [systemError, setSystemError] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [banner, setBanner] = useState<LoginBanner>(initialBanner);
+
+  useEffect(() => {
+    if (rateLimitSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setRateLimitSeconds((value) => {
+        if (value <= 1) {
+          setFailedAttempts(0);
+          return 0;
+        }
+        return value - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [rateLimitSeconds]);
+
+  const normalized = identifier.trim();
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
+  const isPhone = /^(\+62|62|0)8\d{8,11}$/.test(normalized.replace(/\s/g, ""));
+
+  const formatTime = (value: number) =>
+    `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setCredentialsError("");
+    setSystemError(false);
+    setIdentifierError(!normalized || (!isEmail && !isPhone) ? "Masukkan email atau nomor HP yang valid." : "");
+    setPasswordError(!password ? "Kata sandi wajib diisi." : "");
+    if (!normalized || (!isEmail && !isPhone) || !password) return;
+    if (rateLimitSeconds > 0) return;
+
+    setLoading(true);
+    window.setTimeout(() => {
+      setLoading(false);
+      const lowerIdentifier = normalized.toLowerCase();
+
+      if (lowerIdentifier.includes("gagal")) {
+        setSystemError(true);
+        return;
+      }
+      if (lowerIdentifier.includes("pending")) {
+        setBanner("pending");
+        return;
+      }
+      if (lowerIdentifier.includes("suspended")) {
+        setBanner("suspended");
+        return;
+      }
+      if (password.toLowerCase() === "salah" || password.length < 8) {
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
+        if (nextAttempts >= 5) setRateLimitSeconds(30);
+        setCredentialsError("Email/nomor HP atau kata sandi tidak sesuai. Periksa lagi, ya.");
+        return;
+      }
+
+      const session = {
+        name: "Raka",
+        identifier: normalized,
+        expiresAt: Date.now() + 30 * 60 * 1000,
+      };
+      window.sessionStorage.setItem("orcapedia-demo-session", JSON.stringify(session));
+      router.push("/dashboard");
+    }, 650);
+  };
+
+  return (
+    <main className="min-h-screen lg:grid lg:grid-cols-[5fr_7fr]">
+      <aside className="relative hidden overflow-hidden bg-[#0F172A] p-10 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="pointer-events-none absolute -right-32 top-1/3 h-[420px] w-[420px]" aria-hidden="true">
+          {[0, 1, 2].map((index) => (
+            <span key={index} className="sonar-ripple" style={{ animationDelay: `${index * 1.7}s` }} />
+          ))}
+        </div>
+        <div className="relative z-10"><BrandLogo reverse /></div>
+        <div className="relative z-10 max-w-sm">
+          <h2 className="font-heading text-3xl font-bold leading-tight">Paham Reksa Dana Sebelum Melangkah.</h2>
+          <ul className="mt-5 space-y-3 text-sm text-slate-200">
+            <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#80CBC4]" />Progres belajar tersimpan</li>
+            <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#80CBC4]" />Tanpa potong saldo atau rekening</li>
+          </ul>
+        </div>
+        <p className="relative z-10 max-w-md text-xs leading-relaxed text-slate-300">
+          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+        </p>
+      </aside>
+
+      <section className="min-h-screen bg-[#F9FAFB] px-4 py-5 sm:px-8 lg:px-12 lg:py-8">
+        <div className="mx-auto max-w-xl">
+          <header className="mb-8 flex items-center justify-between lg:justify-end">
+            <div className="lg:hidden"><BrandLogo /></div>
+            <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">MODE DEMO</span>
+          </header>
+
+          {banner && (
+            <div className={`mb-5 rounded-xl border p-4 text-sm ${
+              banner === "ended" || banner === "required"
+                ? "border-[#F59E0B]/40 bg-[#F59E0B]/10"
+                : "border-[#80CBC4]/50 bg-[#80CBC4]/10"
+            }`} role="status">
+              {banner === "ended" && <p>Sesimu berakhir demi keamanan. Masuk lagi untuk melanjutkan.</p>}
+              {banner === "required" && <p>Masuk dulu untuk membuka materi Level 2.</p>}
+              {banner === "pending" && (
+                <>
+                  <p className="font-semibold">Akunmu belum terverifikasi.</p>
+                  <p className="mt-1">Selesaikan verifikasi kontak untuk masuk.</p>
+                  <a href="/daftar" className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">Lanjutkan verifikasi</a>
+                </>
+              )}
+              {banner === "suspended" && <p>Akun ini sedang tidak dapat digunakan. Hubungi bantuan OrcaPedia untuk informasi lebih lanjut.</p>}
+            </div>
+          )}
+
+          <h1 className="font-heading text-[28px] font-bold leading-tight md:text-3xl">Masuk ke OrcaPedia</h1>
+          <p className="mt-2 text-sm text-[#475569]">Lanjutkan belajar dan buka progresmu.</p>
+
+          <form className="mt-7 space-y-5" noValidate onSubmit={submit}>
+            <div>
+              <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium">Email atau nomor HP</label>
+              <input
+                id="identifier"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                aria-invalid={Boolean(identifierError)}
+                aria-describedby={identifierError ? "identifier-error" : undefined}
+                placeholder="nama@email.com"
+                className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25"
+                autoComplete="username"
+              />
+              {identifierError && <p id="identifier-error" className="mt-1.5 text-[13px] text-[#92400E]">{identifierError}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Kata sandi</label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={Boolean(passwordError)}
+                  aria-describedby={passwordError ? "password-error" : undefined}
+                  className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-12 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25"
+                  autoComplete="current-password"
+                />
+                <button type="button" className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-lg text-[#475569]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+              {passwordError && <p id="password-error" className="mt-1.5 text-[13px] text-[#92400E]">{passwordError}</p>}
+            </div>
+
+            {credentialsError && (
+              <div className="flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3.5 text-sm text-[#92400E]" role="alert">
+                <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                <p>{credentialsError}</p>
+              </div>
+            )}
+
+            {systemError && (
+              <div className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm" role="alert">
+                <p className="font-semibold">Proses masuk belum dapat diselesaikan.</p>
+                <p className="mt-1 text-[#92400E]">Periksa koneksi lalu coba lagi.</p>
+              </div>
+            )}
+
+            {rateLimitSeconds > 0 && (
+              <p className="tabular-nums rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3.5 text-sm text-[#92400E]" role="status">
+                Terlalu banyak percobaan. Coba lagi dalam {formatTime(rateLimitSeconds)}.
+              </p>
+            )}
+
+            <button type="submit" disabled={loading || rateLimitSeconds > 0} className="min-h-12 w-full rounded-xl bg-[#0D9488] px-5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+              {loading ? "Memproses..." : rateLimitSeconds > 0 ? `Coba lagi dalam ${formatTime(rateLimitSeconds)}` : "Masuk"}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-sm text-[#475569]">
+            Belum punya akun? <a href="/daftar" className="font-semibold text-[#0D9488]">Daftar</a>
+          </p>
+
+          <details className="mt-8 rounded-xl border border-[#E2E8F0] bg-white p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Panel Demo (skenario uji)</summary>
+            <div className="mt-3 grid gap-2 text-xs text-[#475569]">
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("raka@email.com")}>Aktif: <b>raka@email.com</b>, sandi minimal 8 karakter</button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("pending@email.com")}>Pending: <b>pending@email.com</b></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("suspended@email.com")}>Suspended: <b>suspended@email.com</b></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("gagal@email.com")}>Gagal sistem: <b>gagal@email.com</b></button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  );
+}

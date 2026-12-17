@@ -242,7 +242,7 @@ export function RegistrationPage() {
                   <p className="mt-1 text-[#92400E]">
                     {notice === "active" ? "Silakan masuk." : "Lanjutkan verifikasi."}
                   </p>
-                  <a href={notice === "active" ? "#" : "#"} className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">
+                  <a href="/masuk" className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">
                     {notice === "active" ? "Masuk" : "Lanjutkan verifikasi"} <ChevronRight className="ml-1 h-4 w-4" />
                   </a>
                 </div>
@@ -308,7 +308,7 @@ export function RegistrationPage() {
 
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
                   <button type="submit" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white hover:bg-[#0B7A70]">Daftar</button>
-                  <p className="text-center text-sm text-[#475569]">Sudah punya akun? <a href="#" className="font-semibold text-[#0D9488]">Masuk</a></p>
+                  <p className="text-center text-sm text-[#475569]">Sudah punya akun? <a href="/masuk" className="font-semibold text-[#0D9488]">Masuk</a></p>
                 </div>
               </form>
 
@@ -376,7 +376,7 @@ export function RegistrationPage() {
               </div>
               <h1 className="font-heading mt-5 text-[28px] font-bold">Akun aktif</h1>
               <p className="mt-2 text-[#475569]">Akun aktif. Silakan masuk untuk mulai belajar.</p>
-              <a href="#" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Masuk</a>
+              <a href="/masuk" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Masuk</a>
               <p className="mt-4 text-xs text-[#475569]">Registrasi selesai. Belum ada sesi login yang dibuat.</p>
             </div>
           )}
