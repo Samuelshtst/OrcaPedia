@@ -57,7 +57,7 @@ const navItems = [
   { label: "Pusat Edukasi", icon: Library, active: false, href: "/education" },
   { label: "Profil Risiko", icon: ShieldCheck, active: false, href: "/hasil-profil" },
   { label: "Katalog Produk", icon: BarChart3, active: false, href: "/dashboard" },
-  { label: "Paket Langganan", icon: PackageCheck, active: false, href: "/dashboard" },
+  { label: "Paket Langganan", icon: PackageCheck, active: false, href: "/paket" },
 ];
 
 function formatFreshness(value: number) {
@@ -395,7 +395,7 @@ export function DashboardPersonalizedLearningPathPage() {
                 <div className="flex justify-between gap-3"><dt className="text-[#475569]">Kredit Level 3</dt><dd className="text-right font-semibold">{isPremium ? "Akses penuh" : "Preview saja"}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-[#475569]">FFS Lab</dt><dd className="text-right font-semibold">{isPremium ? "Termasuk" : "Belum termasuk"}</dd></div>
               </dl>
-              <button type="button" className="mt-4 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488]" onClick={() => setToast("Halaman paket belum tersedia pada prototipe ini.")}>
+              <button type="button" className="mt-4 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488]" onClick={() => router.push("/paket")}>
                 Lihat paket <ChevronRight className="ml-1 h-4 w-4" />
               </button>
             </article>

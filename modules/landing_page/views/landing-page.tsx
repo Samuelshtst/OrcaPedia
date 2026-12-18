@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
   Check,
   CircleCheck,
@@ -16,7 +17,7 @@ const navLinks = [
   ["Belajar", "#belajar"],
   ["Cek Kesiapan", "#kesiapan"],
   ["Bandingkan APERD", "#bandingkan"],
-  ["Langganan", "#langganan"],
+  ["Langganan", "/paket"],
   ["Untuk Institusi", "#institusi"],
 ] as const;
 
@@ -460,6 +461,15 @@ export function LandingPage() {
                 </ul>
               </article>
             ))}
+          </div>
+          <div className="mt-6 text-center">
+            <a
+              href="/paket"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#0D9488] bg-white px-5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488]/5"
+            >
+              Lihat perbandingan paket lengkap
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </a>
           </div>
         </section>
 
