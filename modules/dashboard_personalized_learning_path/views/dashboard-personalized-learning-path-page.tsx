@@ -55,6 +55,7 @@ const readinessPath: LearningUnit[] = [
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, active: true, href: "/dashboard" },
   { label: "Pusat Edukasi", icon: Library, active: false, href: "/education" },
+  { label: "My Library", icon: BookOpen, active: false, href: "/my-library" },
   { label: "Profil Risiko", icon: ShieldCheck, active: false, href: "/hasil-profil" },
   { label: "Katalog Produk", icon: BarChart3, active: false, href: "/dashboard" },
   { label: "Paket Langganan", icon: PackageCheck, active: false, href: "/paket" },
