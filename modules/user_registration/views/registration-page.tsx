@@ -10,6 +10,7 @@ import {
   EyeOff,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 
 type Errors = {
@@ -285,7 +286,9 @@ export function RegistrationPage() {
           ))}
         </div>
         <div className="relative z-10">
-          <BrandLogo reverse />
+          <Link href="/" aria-label="OrcaPedia, ke beranda" className="inline-flex">
+            <BrandLogo reverse />
+          </Link>
         </div>
         <div className="relative z-10 max-w-sm">
           <h2 className="font-heading text-3xl font-bold leading-tight">Paham Reksa Dana Sebelum Melangkah.</h2>
@@ -309,7 +312,11 @@ export function RegistrationPage() {
       <section className="min-h-screen bg-[#F9FAFB] px-4 py-5 sm:px-8 lg:px-12 lg:py-8">
         <div className="mx-auto max-w-2xl">
           <header className="mb-6 flex items-center justify-between lg:justify-end">
-            <div className="lg:hidden"><BrandLogo /></div>
+            <div className="lg:hidden">
+              <Link href="/" aria-label="OrcaPedia, ke beranda" className="inline-flex">
+                <BrandLogo />
+              </Link>
+            </div>
             <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
               MODE DEMO
             </span>

@@ -163,3 +163,10 @@
 - **Prompt pengguna:** `Masukkan logo OrcaPedia` (dengan tangkapan layar tab browser tanpa favicon).
 - **Perubahan yang dilakukan:** Menyalin logomark resmi [public/embedded-logo-1.png](file:///c:/OrcaPedia/public/embedded-logo-1.png) ke [app/icon.png](file:///c:/OrcaPedia/app/icon.png) serta menambahkan properti `icons` (`icon`, `shortcut`, `apple`) pada `metadata` di [app/layout.tsx](file:///c:/OrcaPedia/app/layout.tsx).
 - **Status verifikasi:** `npm run build` berhasil dan rute `/icon.png` terbangun otomatis oleh Next.js App Router.
+
+
+## 2026-12-19 — Tautan Logo OrcaPedia ke Landing Page pada Halaman Daftar & Masuk
+
+- **Prompt pengguna:** `buat logo orcapedia linkto landing_page` (dengan tangkapan layar halaman Buat Akun OrcaPedia).
+- **Perubahan yang dilakukan:** Membungkus komponen `<BrandLogo />` (desktop & mobile) dengan `<Link href="/" aria-label="OrcaPedia, ke beranda">` pada [registration-page.tsx](file:///c:/OrcaPedia/modules/user_registration/views/registration-page.tsx) dan [login-page.tsx](file:///c:/OrcaPedia/modules/user_login_logout_session_management/views/login-page.tsx) agar logo OrcaPedia langsung mengarah ke landing page (`/`).
+- **Status verifikasi:** Pemeriksaan TypeScript (`npx tsc --noEmit`) dijalankan.

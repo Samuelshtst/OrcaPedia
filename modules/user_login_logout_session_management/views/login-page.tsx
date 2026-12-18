@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
@@ -122,7 +123,11 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
             <span key={index} className="sonar-ripple" style={{ animationDelay: `${index * 1.7}s` }} />
           ))}
         </div>
-        <div className="relative z-10"><BrandLogo reverse /></div>
+        <div className="relative z-10">
+          <Link href="/" aria-label="OrcaPedia, ke beranda" className="inline-flex">
+            <BrandLogo reverse />
+          </Link>
+        </div>
         <div className="relative z-10 max-w-sm">
           <h2 className="font-heading text-3xl font-bold leading-tight">Paham Reksa Dana Sebelum Melangkah.</h2>
           <ul className="mt-5 space-y-3 text-sm text-slate-200">
@@ -138,7 +143,11 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
       <section className="min-h-screen bg-[#F9FAFB] px-4 py-5 sm:px-8 lg:px-12 lg:py-8">
         <div className="mx-auto max-w-xl">
           <header className="mb-8 flex items-center justify-between lg:justify-end">
-            <div className="lg:hidden"><BrandLogo /></div>
+            <div className="lg:hidden">
+              <Link href="/" aria-label="OrcaPedia, ke beranda" className="inline-flex">
+                <BrandLogo />
+              </Link>
+            </div>
             <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">MODE DEMO</span>
           </header>
 

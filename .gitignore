@@ -41,3 +41,4 @@ next-env.d.ts
 
 # Dokumentasi laporan kuliah (tidak di-push ke GitHub)
 laporan/
+.env*
