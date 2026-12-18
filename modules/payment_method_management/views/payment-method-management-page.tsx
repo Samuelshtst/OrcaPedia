@@ -1,0 +1,561 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Lock, RotateCcw } from "lucide-react";
+import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import type {
+  AdminRole,
+  OrderEligibilityContext,
+  PaymentMethodStore,
+  PrototypeScenario,
+  RevalidationResult,
+} from "../types/payment-method";
+import {
+  createSeedStore,
+  DEMO_ORDER_CONTEXTS,
+  evaluateCatalogForOrder,
+  formatRupiah,
+  loadPaymentMethodStore,
+  revalidateMethodForPaymentInitiation,
+  savePaymentMethodStore,
+  simulateDeactivateMethod,
+} from "../data/payment-method-catalog";
+import { ManualRenewalBadge } from "../components/status-badges";
+import { UserPaymentSelector } from "../components/user-payment-selector";
+import { RevalidationDialog } from "../components/payment-method-modals";
+import { AdminConsolePanel } from "../components/admin-console-panel";
+
+type ActiveTab = "user" | "admin";
+
+interface ToastItem {
+  id: string;
+  message: string;
+  isWarning?: boolean;
+}
+
+export function PaymentMethodManagementPage() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>("user");
+  const [store, setStore] = useState<PaymentMethodStore>(() =>
+    createSeedStore("demo"),
+  );
+  const [orderIndex, setOrderIndex] = useState(0);
+  const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [isLoadingList, setIsLoadingList] = useState(true);
+  const [serviceError, setServiceError] = useState(false);
+  const [userAlert, setUserAlert] = useState<string | null>(null);
+  const [adminRole, setAdminRole] = useState<AdminRole>("ops");
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  // Dialog revalidasi PB-19
+  const [revalOpen, setRevalOpen] = useState(false);
+  const [revalLoading, setRevalLoading] = useState(false);
+  const [revalResult, setRevalResult] = useState<RevalidationResult | null>(
+    null,
+  );
+  const revalTimerRef = useRef<number | null>(null);
+  const loadTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const loaded = loadPaymentMethodStore("demo");
+    setStore(loaded);
+    loadTimerRef.current = window.setTimeout(() => {
+      setIsLoadingList(false);
+    }, 350);
+
+    return () => {
+      if (loadTimerRef.current) window.clearTimeout(loadTimerRef.current);
+      if (revalTimerRef.current) window.clearTimeout(revalTimerRef.current);
+    };
+  }, []);
+
+  const pushToast = (message: string, isWarning?: boolean) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev, { id, message, isWarning }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  };
+
+  const triggerSkeletonLoad = () => {
+    if (loadTimerRef.current) window.clearTimeout(loadTimerRef.current);
+    setIsLoadingList(true);
+    loadTimerRef.current = window.setTimeout(() => {
+      setIsLoadingList(false);
+    }, 450);
+  };
+
+  const updateStore = (nextStore: PaymentMethodStore) => {
+    setStore(nextStore);
+    savePaymentMethodStore(nextStore);
+  };
+
+  const handleScenarioChange = (nextScenario: PrototypeScenario) => {
+    const seeded = createSeedStore(nextScenario);
+    updateStore(seeded);
+    setSelectedMethodId(null);
+    setUserAlert(null);
+    setServiceError(false);
+    if (activeTab === "user") {
+      triggerSkeletonLoad();
+    }
+  };
+
+  const orderContext: OrderEligibilityContext = useMemo(() => {
+    const base = DEMO_ORDER_CONTEXTS[orderIndex] ?? DEMO_ORDER_CONTEXTS[0];
+    return {
+      ...base,
+      environment: store.scenario === "demo" ? "DEMO" : "PRODUCTION",
+    };
+  }, [orderIndex, store.scenario]);
+
+  const evaluatedCatalog = useMemo(() => {
+    return evaluateCatalogForOrder(store, orderContext);
+  }, [store, orderContext]);
+
+  // Kosongkan pilihan jika metode terpilih tidak lagi eligible saat ganti order/skenario
+  // (kecuali saat sedang mensimulasikan skenario TOCTOU sebelum tombol "Lanjut Bayar" ditekan)
+  useEffect(() => {
+    if (
+      selectedMethodId &&
+      pendingToctouIdRef.current !== selectedMethodId &&
+      !evaluatedCatalog.eligible.some((x) => x.method.id === selectedMethodId)
+    ) {
+      setSelectedMethodId(null);
+    }
+  }, [evaluatedCatalog.eligible, selectedMethodId]);
+
+  const selectedMethod = useMemo(() => {
+    return (
+      store.methods.find((m) => m.id === selectedMethodId) ?? null
+    );
+  }, [store.methods, selectedMethodId]);
+
+  const feeAmount = selectedMethod?.userFeeAmount ?? 0;
+  const totalAmount = orderContext.amount + feeAmount;
+  const canProceedPay = Boolean(selectedMethod && termsAccepted);
+
+  const handleSimulateDeactivateSelected = () => {
+    if (!selectedMethod) {
+      pushToast("Pilih satu metode pembayaran terlebih dahulu.", true);
+      return;
+    }
+    const nextStore = simulateDeactivateMethod(store, selectedMethod.id);
+    // Sengaja biarkan selectedMethodId tetap terisi di UI sampai klik "Lanjut Bayar"
+    // untuk mensimulasikan skenario TOCTOU (AF-07) — kita simpan tanpa langsung memicu reset:
+    setStore(nextStore);
+    savePaymentMethodStore(nextStore);
+    pushToast(
+      `Simulasi: ${selectedMethod.displayName} baru saja dinonaktifkan oleh admin. Klik "Lanjut Bayar" untuk melihat revalidasi PB-19.`,
+      true,
+    );
+  };
+
+  // Untuk mensimulasikan TOCTOU secara autentik, kita tahan methodId yang dipilih di ref terpisah
+  const pendingToctouIdRef = useRef<string | null>(null);
+
+  const handleSimulateDeactivateForToctou = () => {
+    if (!selectedMethod) {
+      pushToast("Pilih satu metode pembayaran terlebih dahulu.", true);
+      return;
+    }
+    pendingToctouIdRef.current = selectedMethod.id;
+    handleSimulateDeactivateSelected();
+  };
+
+  const handleProceedPayment = () => {
+    const targetId = pendingToctouIdRef.current ?? selectedMethodId;
+    if (!targetId) return;
+
+    setRevalOpen(true);
+    setRevalLoading(true);
+    setRevalResult(null);
+
+    if (revalTimerRef.current) window.clearTimeout(revalTimerRef.current);
+    revalTimerRef.current = window.setTimeout(() => {
+      const result = revalidateMethodForPaymentInitiation(
+        store,
+        targetId,
+        orderContext,
+      );
+      pendingToctouIdRef.current = null;
+      setRevalLoading(false);
+
+      if (!result.ok) {
+        setRevalOpen(false);
+        setSelectedMethodId(null);
+        setUserAlert(
+          result.errorMessage ??
+            "Metode ini baru saja tidak tersedia. Silakan pilih metode lain — pesanan Anda tetap aman.",
+        );
+        triggerSkeletonLoad();
+        return;
+      }
+
+      setRevalResult(result);
+    }, 950);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F9FAFB] pb-24 text-[#0F172A] md:pb-12">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
+          <div className="flex items-center gap-4">
+            <Link href="/" className="shrink-0">
+              <BrandLogo />
+            </Link>
+            <nav
+              aria-label="Navigasi utama"
+              className="hidden items-center gap-4 text-sm font-medium text-[#475569] md:flex"
+            >
+              <Link href="/education" className="hover:text-[#0F172A]">
+                Belajar
+              </Link>
+              <Link href="/paket" className="hover:text-[#0F172A]">
+                Paket
+              </Link>
+              <Link href="/checkout" className="hover:text-[#0F172A]">
+                Checkout
+              </Link>
+            </nav>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Mode tampilan PB-18"
+            className="flex items-center gap-1 text-sm font-medium"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "user"}
+              onClick={() => {
+                setActiveTab("user");
+                triggerSkeletonLoad();
+              }}
+              className={`min-h-12 rounded-xl px-3.5 transition ${
+                activeTab === "user"
+                  ? "bg-[#0F172A] text-white"
+                  : "text-[#475569] hover:bg-[#F1F5F9]"
+              }`}
+            >
+              Checkout Pengguna
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "admin"}
+              onClick={() => setActiveTab("admin")}
+              className={`min-h-12 rounded-xl px-3.5 transition ${
+                activeTab === "admin"
+                  ? "bg-[#0F172A] text-white"
+                  : "text-[#475569] hover:bg-[#F1F5F9]"
+              }`}
+            >
+              Admin Console
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Prototype Control Bar */}
+      <div className="border-b border-[#F59E0B]/40 bg-[#FFFBEB] text-xs text-[#0F172A]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+          <strong className="font-semibold text-[#B45309]">
+            Kontrol prototipe (data simulasi):
+          </strong>
+
+          <label className="flex items-center gap-1.5">
+            <span className="text-[#475569]">Skenario</span>
+            <select
+              value={store.scenario}
+              onChange={(event) =>
+                handleScenarioChange(event.target.value as PrototypeScenario)
+              }
+              className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A]"
+            >
+              <option value="demo">Phase 1 — Demo / Simulated</option>
+              <option value="live">
+                Phase 2 — Live (aktivasi bertahap, simulasi)
+              </option>
+            </select>
+          </label>
+
+          {activeTab === "user" ? (
+            <>
+              <label className="flex items-center gap-1.5">
+                <span className="text-[#475569]">Order</span>
+                <select
+                  value={orderIndex}
+                  onChange={(event) => {
+                    setOrderIndex(Number(event.target.value));
+                    setSelectedMethodId(null);
+                    setUserAlert(null);
+                    triggerSkeletonLoad();
+                  }}
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A]"
+                >
+                  {DEMO_ORDER_CONTEXTS.map((ord, idx) => (
+                    <option key={ord.id} value={idx}>
+                      {ord.orderName.split(":")[0]} — {formatRupiah(ord.amount)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSimulateDeactivateForToctou}
+                  className="font-medium text-[#92400E] underline hover:text-[#0F172A]"
+                >
+                  Nonaktifkan metode terpilih
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServiceError(true);
+                    triggerSkeletonLoad();
+                  }}
+                  className="font-medium text-[#92400E] underline hover:text-[#0F172A]"
+                >
+                  Simulasikan gangguan layanan
+                </button>
+              </div>
+            </>
+          ) : (
+            <label className="flex items-center gap-1.5">
+              <span className="text-[#475569]">Peran RBAC</span>
+              <select
+                value={adminRole}
+                onChange={(event) =>
+                  setAdminRole(event.target.value as AdminRole)
+                }
+                className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A]"
+              >
+                <option value="ops">Payment Ops Admin</option>
+                <option value="reviewer">Compliance Reviewer</option>
+                <option value="none">Tanpa izin</option>
+              </select>
+            </label>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleScenarioChange(store.scenario)}
+            className="ml-auto inline-flex items-center gap-1 font-medium text-[#475569] hover:text-[#0F172A]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+            Reset simulasi
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-6xl px-4 py-8">
+        {activeTab === "user" ? (
+          <>
+            {/* Stepper PB-17 → PB-18 → PB-19 */}
+            <ol className="mb-6 flex items-center gap-2 text-sm text-[#475569]">
+              <li className="opacity-65">① Paket</li>
+              <li aria-hidden="true">—</li>
+              <li className="font-semibold text-[#0D9488]">② Pembayaran</li>
+              <li aria-hidden="true">—</li>
+              <li className="opacity-65">③ Instruksi</li>
+            </ol>
+
+            <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+              <section>
+                <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
+                  Pilih Cara Bayar
+                </h1>
+                <p className="mb-5 mt-1.5 text-sm leading-relaxed text-[#475569]">
+                  Bayar layanan OrcaPedia dengan kanal yang tersedia saat ini.
+                  Urutan daftar bukan rekomendasi kanal.
+                </p>
+
+                <UserPaymentSelector
+                  eligible={evaluatedCatalog.eligible}
+                  unavailable={evaluatedCatalog.unavailable}
+                  selectedMethodId={selectedMethodId}
+                  onSelectMethod={(id) => {
+                    pendingToctouIdRef.current = null;
+                    setSelectedMethodId(id);
+                    setUserAlert(null);
+                  }}
+                  loading={isLoadingList}
+                  serviceError={serviceError}
+                  onRetry={() => {
+                    setServiceError(false);
+                    triggerSkeletonLoad();
+                  }}
+                  alertMessage={userAlert}
+                  showDemoBanner={store.scenario === "demo"}
+                />
+              </section>
+
+              {/* Ringkasan Order (read-only dari PB-17) */}
+              <aside className="self-start lg:sticky lg:top-24">
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+                  <h2 className="font-heading text-lg font-bold text-[#0F172A]">
+                    Ringkasan Order
+                  </h2>
+
+                  <div className="mt-3 space-y-2.5 text-sm">
+                    <div className="font-medium text-[#0F172A]">
+                      {orderContext.orderName}
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#475569]">Subtotal</span>
+                      <span className="font-medium tabular-nums text-[#0F172A]">
+                        {formatRupiah(orderContext.amount)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#475569]">
+                        Biaya metode{" "}
+                        {selectedMethod ? `(${selectedMethod.displayName})` : ""}
+                      </span>
+                      <span className="font-medium tabular-nums text-[#0F172A]">
+                        {selectedMethod ? formatRupiah(feeAmount) : "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-base">
+                      <strong className="font-bold text-[#0F172A]">Total</strong>
+                      <strong className="font-heading font-bold tabular-nums text-[#0F172A]">
+                        {formatRupiah(totalAmount)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <ManualRenewalBadge />
+                  </div>
+
+                  <label className="mt-4 flex min-h-12 cursor-pointer items-start gap-2.5 text-sm text-[#0F172A]">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) =>
+                        setTermsAccepted(event.target.checked)
+                      }
+                      className="mt-1 h-4 w-4 shrink-0 accent-[#0D9488]"
+                    />
+                    <span>
+                      Saya setuju dengan{" "}
+                      <span className="underline">Syarat &amp; Ketentuan</span>{" "}
+                      OrcaPedia.
+                    </span>
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={!canProceedPay}
+                    onClick={handleProceedPayment}
+                    className="mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0B7F75] disabled:cursor-not-allowed disabled:bg-[#CBD5E1] md:inline-flex"
+                  >
+                    <span className="tabular-nums">
+                      {selectedMethod
+                        ? `Lanjut Bayar · Total ${formatRupiah(totalAmount)}`
+                        : "Lanjut Bayar"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                  </button>
+
+                  <p className="mt-3.5 flex items-start gap-2 text-xs leading-relaxed text-[#475569]">
+                    <Lock
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#475569]"
+                      strokeWidth={2}
+                    />
+                    <span>
+                      OrcaPedia tidak pernah meminta PIN, password, OTP, atau
+                      CVV.
+                    </span>
+                  </p>
+                </div>
+
+                <div className="mt-3 text-center text-xs text-[#475569]">
+                  Ingin melihat alur order &amp; riwayat lengkap?{" "}
+                  <Link
+                    href="/checkout"
+                    className="font-semibold text-[#0D9488] hover:underline"
+                  >
+                    Buka Checkout PB-17
+                  </Link>
+                </div>
+              </aside>
+            </div>
+
+            {/* Sticky Mobile Bottom Bar */}
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between border-t border-[#E2E8F0] bg-white px-4 py-3 shadow-lg md:hidden">
+              <div>
+                <div className="text-xs text-[#475569]">Total</div>
+                <div className="font-heading text-base font-bold tabular-nums text-[#0F172A]">
+                  {formatRupiah(totalAmount)}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!canProceedPay}
+                onClick={handleProceedPayment}
+                className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-[#0D9488] px-6 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-[#CBD5E1]"
+              >
+                <span>Lanjut Bayar</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+          </>
+        ) : (
+          <AdminConsolePanel
+            store={store}
+            role={adminRole}
+            onStoreChange={updateStore}
+            onToast={pushToast}
+          />
+        )}
+      </main>
+
+      {/* Footer Disclaimer */}
+      <footer className="mx-auto mt-10 max-w-6xl border-t border-[#E2E8F0] px-4 py-6 text-xs leading-relaxed text-[#475569]">
+        OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
+        OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+        Seluruh data dan status aktivasi pada halaman ini adalah{" "}
+        <strong className="font-semibold text-[#0F172A]">simulasi</strong>.
+        Kinerja masa lalu tidak menjamin kinerja masa depan.
+      </footer>
+
+      {/* Revalidation Dialog (PB-19 TOCTOU) */}
+      <RevalidationDialog
+        open={revalOpen}
+        loading={revalLoading}
+        method={selectedMethod}
+        result={revalResult}
+        onClose={() => {
+          setRevalOpen(false);
+          setRevalResult(null);
+        }}
+      />
+
+      {/* Toast Region */}
+      <div
+        aria-live="polite"
+        className="fixed right-4 top-20 z-50 flex flex-col gap-2"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`max-w-xs rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${
+              toast.isWarning
+                ? "border border-[#F59E0B] bg-[#F59E0B] text-[#0F172A]"
+                : "bg-[#0F172A] text-white"
+            }`}
+          >
+            {toast.message}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

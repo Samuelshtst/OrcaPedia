@@ -61,6 +61,14 @@ import {
   PaymentStatusBadge,
 } from "../components/order-status-badge";
 import { OrderSummarySidebar } from "../components/order-summary-sidebar";
+import { UserPaymentSelector } from "@/modules/payment_method_management/components/user-payment-selector";
+import {
+  createSeedStore as createPb18SeedStore,
+  evaluateCatalogForOrder,
+  loadPaymentMethodStore,
+  revalidateMethodForPaymentInitiation,
+} from "@/modules/payment_method_management/data/payment-method-catalog";
+import type { PaymentMethodStore } from "@/modules/payment_method_management/types/payment-method";
 
 type ActiveTab = "checkout" | "history";
 type StepNumber = 1 | 2 | 3;
@@ -136,6 +144,9 @@ export function SubscriptionCheckoutPage() {
   const [countdownSeconds, setCountdownSeconds] = useState(30 * 60);
   const [copiedVa, setCopiedVa] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [pb18Store, setPb18Store] = useState<PaymentMethodStore>(() =>
+    createPb18SeedStore("demo"),
+  );
 
   // Modals & drawer
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
@@ -151,6 +162,7 @@ export function SubscriptionCheckoutPage() {
   useEffect(() => {
     const stored = loadOrdersFromStorage();
     setOrders(stored);
+    setPb18Store(loadPaymentMethodStore("demo"));
 
     const handoff = resolveHandoffScenario();
     if (handoff) {
@@ -260,9 +272,75 @@ export function SubscriptionCheckoutPage() {
     setSubView("choose");
   };
 
+  const pb18OrderContext = useMemo(() => {
+    if (!activeOrder) return null;
+    return {
+      id: activeOrder.header.id,
+      orderName: activeOrder.item.itemNameSnapshot,
+      orderType: activeOrder.header.orderType,
+      amount: activeOrder.header.subtotalAmount,
+      currencyCode: "IDR" as const,
+      environment:
+        pb18Store.scenario === "demo"
+          ? ("DEMO" as const)
+          : ("PRODUCTION" as const),
+    };
+  }, [activeOrder, pb18Store.scenario]);
+
+  const pb18Evaluated = useMemo(() => {
+    if (!pb18OrderContext) {
+      return { eligible: [], unavailable: [], hidden: [] };
+    }
+    return evaluateCatalogForOrder(pb18Store, pb18OrderContext);
+  }, [pb18Store, pb18OrderContext]);
+
   const handlePayWithSelectedMethod = () => {
-    if (!activeOrder || !selectedMethodId) return;
+    if (!activeOrder || !selectedMethodId || !pb18OrderContext) return;
     setInlineError(null);
+
+    const pb18Method = pb18Store.methods.find((m) => m.id === selectedMethodId);
+    if (pb18Method) {
+      const reval = revalidateMethodForPaymentInitiation(
+        pb18Store,
+        pb18Method.id,
+        pb18OrderContext,
+      );
+      if (!reval.ok) {
+        setInlineError(
+          reval.errorMessage ??
+            "Metode pembayaran tidak lagi tersedia di PB-18. Silakan pilih kanal lain.",
+        );
+        setSelectedMethodId(null);
+        return;
+      }
+
+      const mappedCategory: "QRIS" | "VIRTUAL_ACCOUNT" | "EWALLET" =
+        pb18Method.methodType === "QRIS"
+          ? "QRIS"
+          : pb18Method.methodType === "VIRTUAL_ACCOUNT"
+            ? "VIRTUAL_ACCOUNT"
+            : "EWALLET";
+
+      const result = initiateSimulatedPayment(activeOrder, pb18Method.id, {
+        id: pb18Method.id,
+        name: pb18Method.displayName,
+        category: mappedCategory,
+        feeAmount: pb18Method.userFeeAmount,
+      });
+      if (!result.ok || !result.data) {
+        setInlineError(
+          result.errorMessage ?? "Gagal membuat instruksi pembayaran.",
+        );
+        return;
+      }
+
+      setActiveOrder(result.data);
+      upsertOrder(result.data);
+      setCountdownSeconds(30 * 60);
+      setCopiedVa(false);
+      setSubView("instr");
+      return;
+    }
 
     const result = initiateSimulatedPayment(activeOrder, selectedMethodId);
     if (!result.ok || !result.data) {
@@ -364,11 +442,25 @@ export function SubscriptionCheckoutPage() {
     [orders, drawerOrderId],
   );
 
-  const selectedMethod = useMemo(
-    () =>
-      PAYMENT_METHOD_CATALOG.find((m) => m.id === selectedMethodId) ?? null,
-    [selectedMethodId],
-  );
+  const selectedMethod = useMemo(() => {
+    const fromPb18 = pb18Store.methods.find((m) => m.id === selectedMethodId);
+    if (fromPb18) {
+      const category: "QRIS" | "VIRTUAL_ACCOUNT" | "EWALLET" =
+        fromPb18.methodType === "QRIS"
+          ? "QRIS"
+          : fromPb18.methodType === "VIRTUAL_ACCOUNT"
+            ? "VIRTUAL_ACCOUNT"
+            : "EWALLET";
+      return {
+        id: fromPb18.id,
+        name: fromPb18.displayName,
+        description: fromPb18.description ?? "",
+        category,
+        active: fromPb18.lifecycleStatus === "ACTIVE",
+      };
+    }
+    return PAYMENT_METHOD_CATALOG.find((m) => m.id === selectedMethodId) ?? null;
+  }, [pb18Store.methods, selectedMethodId]);
 
   const stepLabels = ["Ringkasan Order", "Pembayaran", "Selesai"];
 
@@ -836,72 +928,34 @@ export function SubscriptionCheckoutPage() {
                             )}
 
                             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                              <h1 className="font-heading text-xl font-bold text-[#0F172A]">
-                                Pilih metode pembayaran
-                              </h1>
-                              <p className="mt-1 text-sm text-[#475569]">
-                                Hanya metode yang sedang aktif di katalog PB-18
-                                yang dapat dipilih.
-                              </p>
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <h1 className="font-heading text-xl font-bold text-[#0F172A]">
+                                    Pilih metode pembayaran
+                                  </h1>
+                                  <p className="mt-1 text-sm text-[#475569]">
+                                    Hanya metode yang lolos filter kelayakan
+                                    katalog PB-18 yang dapat dipilih.
+                                  </p>
+                                </div>
+                                <Link
+                                  href="/metode-pembayaran"
+                                  className="inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] hover:underline"
+                                >
+                                  Buka Konsol PB-18 →
+                                </Link>
+                              </div>
 
-                              <div
-                                role="radiogroup"
-                                aria-label="Metode pembayaran"
-                                className="mt-4 space-y-2.5"
-                              >
-                                {PAYMENT_METHOD_CATALOG.map((method) => {
-                                  const isSelected =
-                                    selectedMethodId === method.id;
-                                  const Icon =
-                                    method.category === "QRIS"
-                                      ? QrCode
-                                      : method.category === "VIRTUAL_ACCOUNT"
-                                        ? Landmark
-                                        : Wallet;
-                                  return (
-                                    <button
-                                      key={method.id}
-                                      type="button"
-                                      role="radio"
-                                      aria-checked={isSelected}
-                                      disabled={!method.active}
-                                      onClick={() =>
-                                        setSelectedMethodId(method.id)
-                                      }
-                                      className={`flex min-h-[60px] w-full items-center gap-3 rounded-xl border-2 p-3.5 text-left transition ${
-                                        isSelected
-                                          ? "border-[#0D9488] bg-[#F0FDFA]"
-                                          : "border-[#E2E8F0] bg-white"
-                                      } ${
-                                        method.active
-                                          ? "hover:border-[#80CBC4]"
-                                          : "cursor-not-allowed opacity-55"
-                                      }`}
-                                    >
-                                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#F9FAFB] text-[#0F172A]">
-                                        <Icon
-                                          className="h-5 w-5"
-                                          strokeWidth={2}
-                                        />
-                                      </span>
-                                      <span className="min-w-0 flex-1">
-                                        <span className="block text-sm font-semibold text-[#0F172A]">
-                                          {method.name}
-                                        </span>
-                                        <span className="block text-xs text-[#475569]">
-                                          {method.description}
-                                        </span>
-                                      </span>
-                                      <span
-                                        className={`h-5 w-5 shrink-0 rounded-full border-2 ${
-                                          isSelected
-                                            ? "border-[#0D9488] bg-[#0D9488]"
-                                            : "border-slate-300"
-                                        }`}
-                                      />
-                                    </button>
-                                  );
-                                })}
+                              <div className="mt-4">
+                                <UserPaymentSelector
+                                  eligible={pb18Evaluated.eligible}
+                                  unavailable={pb18Evaluated.unavailable}
+                                  selectedMethodId={selectedMethodId}
+                                  onSelectMethod={(id) =>
+                                    setSelectedMethodId(id)
+                                  }
+                                  compact
+                                />
                               </div>
 
                               <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-between">

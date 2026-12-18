@@ -1124,8 +1124,25 @@ function appendTransition(
 export function initiateSimulatedPayment(
   order: OrderRecord,
   methodId: string,
+  resolvedMethod?: {
+    id: string;
+    name: string;
+    category: "QRIS" | "VIRTUAL_ACCOUNT" | "EWALLET";
+    feeAmount?: number;
+  },
 ): ServiceResult<OrderRecord> {
-  const method = PAYMENT_METHOD_CATALOG.find((m) => m.id === methodId);
+  const catalogMethod = PAYMENT_METHOD_CATALOG.find((m) => m.id === methodId);
+  const method = resolvedMethod
+    ? {
+        id: resolvedMethod.id,
+        name: resolvedMethod.name,
+        category: resolvedMethod.category,
+        active: true,
+        feeAmount: resolvedMethod.feeAmount ?? 0,
+      }
+    : catalogMethod
+      ? { ...catalogMethod, feeAmount: 0 }
+      : null;
   if (!method || !method.active) {
     return {
       ok: false,
