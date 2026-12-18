@@ -652,6 +652,9 @@ export function EducationArticleManagementPage({
             <button type="button" onClick={() => router.push("/video")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
               <CirclePlay className="h-4 w-4" /> Video Edukasi
             </button>
+            <button type="button" onClick={() => router.push("/belajar/level-2")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
+              <BookOpen className="h-4 w-4" /> Level 2
+            </button>
             {isStaff && (
               <button type="button" onClick={() => router.push("/education/editorial")} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view === "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
                 <FileText className="h-4 w-4" /> Editorial

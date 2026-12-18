@@ -17,7 +17,7 @@ Prinsip desain:
 - Setiap kartu unit menyatakan akibatnya **sebelum** diklik: "Memakai 1 slot", "Buka lagi tanpa slot", atau "Tanpa batas".
 - Slot hanya terpakai setelah pengguna **mengonfirmasi** (Free, unit baru). Artikel dan video dalam satu unit = 1 slot (BR-20, AC-05).
 - Kuota habis memakai amber yang menenangkan, tanpa dorongan beli. Level 1 tetap gratis (AC-31).
-- Semua angka kuota dan waktu berasal dari server; jam perangkat tidak dipakai (AC-22).
+- Produksi menggunakan keputusan dan waktu server. Prototipe ini berlabel simulasi dan tidak menjadi sumber kebenaran kuota.
 
 ## 2. Informasi arsitektur
 
@@ -88,7 +88,7 @@ Keluar: Level 1 (gratis), Paket belajar (tautan informatif), Dashboard (PB-08)
 | Komponen | Fungsi | Catatan |
 |---|---|---|
 | Logo horizontal | Navigasi merek | Aset resmi yang sama dengan mo6/mo7; reverse di footer. |
-| Kartu kuota (Free) | AC-07, AC-27 | 3 slot visual, sisa, bar periode, hitung mundur dari waktu server. Sebelum konsumsi pertama: "Periode belum dimulai". |
+| Kartu kuota (Free) | AC-07, AC-27 | 3 slot visual dan sisa. Sebelum unit ketiga: "Periode belum dimulai"; setelah unit ketiga, tampilkan hitung mundur 5 jam. |
 | Kartu akses tanpa batas | AC-09 sampai AC-11 | Nama paket aktif; tidak menampilkan kuota Free (AC-30). |
 | Banner kondisi | AC-19, AC-20, AC-26 | Amber untuk status paket tidak pasti dan layanan kuota; slate untuk sinkron progres. |
 | Chip filter + toggle jalur | Discovery | Toggle memakai assignment PB-08; bukan bukti entitlement (AF-10, AF-11). |
@@ -104,8 +104,8 @@ Keluar: Level 1 (gratis), Paket belajar (tautan informatif), Dashboard (PB-08)
 
 | State | Perilaku UI | Rujukan |
 |---|---|---|
-| Default Free, kuota sebagian | Kartu kuota 1 dari 3 terpakai, hitung mundur berjalan, kartu unit baru berlabel "Memakai 1 slot". | AC-04, 07 |
-| Free, periode belum dimulai | 3 slot kosong, teks "Periode 5 jam dimulai saat Anda membuka unit pertama". | AC-07 |
+| Default Free, kuota sebagian | Kartu kuota menunjukkan slot terpakai; hitung mundur baru dimulai setelah unit ketiga digunakan. | AC-04, 07 |
+| Free, periode belum dimulai | Sebelum unit ketiga, tampilkan jumlah slot tersisa dan teks "Lima jam sampai kuota kembali dimulai setelah unit gratis ketiga digunakan." | AC-07 |
 | Free, kuota habis | Kartu amber, unit baru "Menunggu reset" (tombol nonaktif), unit lama "Buka lagi tanpa slot". | AC-06, 15 |
 | Logged-in Basic/Plus/Premium | Kartu "Akses tanpa batas", tanpa hitung mundur, semua unit "Tanpa batas". | AC-09 sampai 11, 30 |
 | Konfirmasi slot | Dialog sebelum konsumsi; batal tidak mengubah kuota. | AC-04, 16 |
@@ -128,7 +128,7 @@ Keluar: Level 1 (gratis), Paket belajar (tautan informatif), Dashboard (PB-08)
 | Banner | Materi ini edukasi, bukan nasihat investasi. Kinerja masa lalu tidak menjamin kinerja masa depan. Angka contoh adalah data simulasi. |
 | Kartu kuota (Free) | Kuota belajar Level 2 / Sisa 2 dari 3 unit |
 | Bantuan | Satu unit dihitung satu slot, walau berisi artikel dan video. Membuka ulang unit yang sama tidak memakai slot lagi. |
-| Periode belum mulai | Periode 5 jam dimulai saat Anda membuka unit pertama. |
+| Periode belum mulai | Lima jam sampai kuota kembali dimulai setelah unit gratis ketiga digunakan. |
 | Hitung mundur | Kuota kembali dalam 03:12:45 |
 | Kartu tanpa batas | Akses tanpa batas. Paket Plus aktif; semua unit Level 2 bisa dibuka tanpa kuota. |
 | Status kartu | Memakai 1 slot / Buka lagi tanpa slot / Tanpa batas / Menunggu reset |
@@ -151,8 +151,8 @@ Keluar: Level 1 (gratis), Paket belajar (tautan informatif), Dashboard (PB-08)
 
 ## 8. Keputusan terbuka
 
-1. **Awal periode lima jam.** UF-12 merekomendasikan rolling sejak konsumsi pertama (mockup memakai ini, sehingga hitung mundur tampil sejak slot pertama dipakai). PRD 5.4 menyebut periode dimulai setelah unit ketiga tercatat. Perlu keputusan PO; jika PRD yang dipakai, hitung mundur hanya tampil saat kuota habis.
-2. Titik konsumsi: saat access grant (mockup) atau saat media mulai.
+1. **Awal periode lima jam — diputuskan:** hitung mundur dimulai setelah unit gratis ketiga tercatat digunakan, sesuai PRD §5.4.
+2. Titik konsumsi: saat access grant pertama untuk unit baru, setelah pengguna mengonfirmasi.
 3. Kompensasi slot jika media provider gagal setelah konsumsi.
 4. Perlakuan unit lama setelah subscription berakhir.
 5. Batas durasi akses unit yang sudah dikonsumsi dan proteksi abuse.

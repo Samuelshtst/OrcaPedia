@@ -48,14 +48,14 @@ Tabel quota hanya berlaku untuk jalur Free. Pengguna dengan entitlement unlimite
 
 ### 5.1 `learning_level2_quota_windows` — Baru
 
-Mewakili satu periode kuota Level 2 bagi seorang pengguna Free. Window pertama **tidak dibuat saat katalog dibuka**; window dibuat atomik saat konsumsi unit pertama berhasil. Model yang direkomendasikan adalah rolling window lima jam sejak konsumsi valid pertama, tetapi pilihan tersebut **belum ditetapkan oleh PRD dan memerlukan persetujuan PO**. Skema menyimpan timestamp eksplisit agar mekanisme dapat diubah melalui konfigurasi tanpa mengandalkan jam client.
+Mewakili satu periode kuota Level 2 bagi seorang pengguna Free. Window pertama **tidak dibuat saat katalog dibuka**; window dibuat atomik saat konsumsi unit pertama berhasil. `window_started_at` mencatat konsumsi pertama, sedangkan `window_expires_at` tetap kosong sampai konsumsi unit ketiga; saat itu ditetapkan menjadi lima jam setelah konsumsi ketiga, sesuai keputusan untuk mengikuti PRD §5.4. Countdown hanya ditampilkan setelah kuota tiga unit habis.
 
 | Kolom | Tipe Data | PK/FK | Wajib | Keterangan/Constraint |
 |---|---|---|---|---|
 | `id` | UUID | PK | Ya | ID window. |
 | `user_id` | UUID | FK `users.id` PB-02 | Ya | Pemilik kuota. |
 | `window_started_at` | TIMESTAMP WITH TIME ZONE | — | Ya | Awal window berdasarkan waktu server. |
-| `window_expires_at` | TIMESTAMP WITH TIME ZONE | — | Ya | Akhir window; durasi lima jam sesuai BR-12/13. |
+| `window_expires_at` | TIMESTAMP WITH TIME ZONE | — | Tidak | Akhir cooldown; `NULL` sampai konsumsi ketiga, lalu lima jam setelah konsumsi ketiga. |
 | `quota_limit` | SMALLINT | — | Ya | Nilai default konfigurasi 3 unit; simpan snapshot agar histori tidak berubah jika konfigurasi berikutnya diperbarui. |
 | `window_status` | VARCHAR(20) | — | Ya | `ACTIVE`, `EXPIRED`, `CLOSED`. |
 | `created_at` | TIMESTAMP WITH TIME ZONE | — | Ya | Waktu pencatatan. |
@@ -64,8 +64,8 @@ Mewakili satu periode kuota Level 2 bagi seorang pengguna Free. Window pertama *
 **Constraint dan index:**
 
 - `quota_limit > 0`; untuk policy PRD saat ini nilai aktif adalah 3.
-- `window_expires_at > window_started_at`.
-- Durasi default window adalah 5 jam; durasi historis disimpan eksplisit.
+- `window_expires_at IS NULL OR window_expires_at > window_started_at`.
+- Durasi cooldown adalah 5 jam dan berawal dari konsumsi ketiga; timestamp awal dan akhir disimpan eksplisit.
 - Hanya satu window `ACTIVE` per user pada satu waktu; implementasikan partial unique index (`user_id`) untuk `window_status = ACTIVE`.
 - Index (`user_id`, `window_status`), (`user_id`, `window_expires_at DESC`).
 - Pembuatan window harus transaction-safe agar dua request awal tidak membuat dua window aktif.
@@ -181,9 +181,9 @@ PB-14 Progress Service
 - Paket, status, tanggal mulai/akhir, dan entitlement tetap dikelola PB-15/PB-20.
 - Jika subscription tidak aktif, sistem kembali ke jalur Free sesuai policy transisi yang disetujui.
 
-### 7.3 Reset Mechanism — Belum Diputuskan PRD
+### 7.3 Reset Mechanism — Diputuskan
 
-PRD menetapkan periode lima jam dan kewajiban menampilkan reset, tetapi tidak menetapkan mekanisme. Rekomendasi SA adalah rolling window: dimulai ketika konsumsi valid pertama dibuat dan berakhir lima jam setelah `window_started_at`. Rekomendasi ini harus disetujui PO sebelum menjadi business rule final. Skema menyimpan `window_started_at` dan `window_expires_at` sehingga implementasi fixed interval dapat dipilih tanpa mengubah prinsip konsumsi unik.
+Keputusan implementasi mengikuti PRD §5.4: tiga unit Level 2 dikonsumsi terlebih dahulu, kemudian cooldown lima jam dimulai pada konsumsi unit ketiga. Sebelum konsumsi ketiga, `window_expires_at` bernilai `NULL` dan UI tidak menampilkan hitung mundur. Setelah cooldown berakhir, kuota tiga unit tersedia kembali. Window dan konsumsi tetap menggunakan waktu server pada produksi.
 
 ## 8. Integritas, Concurrency, dan Idempotency
 
@@ -276,7 +276,7 @@ Nilai di atas hanya contoh struktur payload, bukan data aktual atau timestamp ya
 
 | ID | Keputusan | Rekomendasi SA | Status |
 |---|---|---|---|
-| DEC-12-01 | Mekanisme window lima jam | Rolling window sejak konsumsi valid pertama | Pending PO |
+| DEC-12-01 | Mekanisme window lima jam | Mulai cooldown lima jam setelah konsumsi unit ketiga, sesuai PRD §5.4 | Diputuskan untuk implementasi 18 Desember 2026 |
 | DEC-12-02 | Momen kuota dikonsumsi | Access grant pertama untuk unit baru | Pending PO |
 | DEC-12-03 | Re-access unit dalam window | Tidak mengurangi slot kedua kali | Selaras BR-20; detail policy pending |
 | DEC-12-04 | Gagal load media setelah konsumsi | Slot dapat dikembalikan hanya melalui rule terkontrol/audit | Pending PO |

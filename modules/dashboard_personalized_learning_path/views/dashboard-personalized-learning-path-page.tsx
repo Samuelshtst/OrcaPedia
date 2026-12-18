@@ -148,7 +148,7 @@ export function DashboardPersonalizedLearningPathPage() {
 
   const openLearning = (title: string) => {
     if (title === "Mengenal Fund Fact Sheet") {
-      router.push("/education/membaca-fund-fact-sheet");
+      router.push("/belajar/level-2");
     } else {
       setToast(`Materi “${title}” siap dibuka.`);
     }
