@@ -369,6 +369,29 @@ export function PurchaseDialogs({
               >
                 Simulasi Gagal / Kedaluwarsa / Batal
               </button>
+              <Link
+                href="/checkout"
+                onClick={() => {
+                  try {
+                    window.sessionStorage.setItem(
+                      "orcapedia-demo-content-handoff",
+                      JSON.stringify({
+                        learningUnitId: unit.id,
+                        purchaseOfferVersionId:
+                          dialog.intent.purchaseOfferVersionId,
+                        unitTitle: unit.title,
+                        priceAmount: dialog.offer.priceAmount ?? 5000,
+                      }),
+                    );
+                  } catch {
+                    // ignore storage error
+                  }
+                }}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0D9488] bg-[#F0FDFA] px-4 text-sm font-semibold text-[#0D9488] hover:bg-[#CCFBF1]"
+              >
+                Lanjutkan di Halaman Checkout (PB-17)
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </Link>
             </div>
           </>
         )}

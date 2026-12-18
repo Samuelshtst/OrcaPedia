@@ -102,3 +102,20 @@ dialog::backdrop {
     animation: none;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #pb17-printable-document,
+  #pb17-printable-document * {
+    visibility: visible;
+  }
+  #pb17-printable-document {
+    position: fixed;
+    inset: 0;
+    background: #ffffff;
+    border: none;
+    padding: 24px;
+  }
+}

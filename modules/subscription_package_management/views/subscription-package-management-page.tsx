@@ -949,16 +949,26 @@ export function SubscriptionPackageManagementPage({
                   </p>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-[#475569]">
-                  Checkout PB-17 belum tersedia. Belum ada order, pembayaran,
-                  atau hak akses yang dibuat.
+                  Belum ada order, pembayaran, atau hak akses yang dibuat.
+                  Lanjutkan ke halaman Checkout (PB-17) untuk meninjau ringkasan
+                  order dan mengonfirmasi transaksi.
                 </p>
-                <button
-                  type="button"
-                  onClick={closeDialog}
-                  className="mt-5 min-h-12 w-full rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"
-                >
-                  Tutup
-                </button>
+                <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={closeDialog}
+                    className="min-h-12 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0F172A]"
+                  >
+                    Tutup
+                  </button>
+                  <Link
+                    href="/checkout"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                  >
+                    Lanjutkan ke Checkout
+                    <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                  </Link>
+                </div>
               </>
             ) : (
               <>
