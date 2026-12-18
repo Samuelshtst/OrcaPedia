@@ -9,6 +9,7 @@ export type AssessmentAttempt = {
   scorePercent?: number;
   correctAnswers?: number;
   passed?: boolean;
+  feedback?: Array<{ isCorrect: boolean; explanation: string }>;
 };
 
 export type ArchivedLearningVersion = {

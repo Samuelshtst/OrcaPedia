@@ -403,8 +403,11 @@ export function IntermediateLearningPage() {
             <Link href="/education" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
               Pusat Edukasi
             </Link>
-            <Link href="/foundation" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488]/10 px-3 text-sm font-semibold text-[#0D9488]">
+            <Link href="/foundation" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
               Foundation
+            </Link>
+            <Link href="/belajar/level-2" aria-current="page" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488]/10 px-3 text-sm font-semibold text-[#0D9488]">
+              Level 2
             </Link>
           </nav>
           <Link href="/akun" className="inline-flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569]">
@@ -615,7 +618,7 @@ export function IntermediateLearningPage() {
                 <p className="mt-3 text-sm leading-6 text-[#475569]">
                   Paket {planLabels[plan]} aktif pada skenario simulasi ini. Semua unit Level 2 dapat dibuka tanpa kuota.
                 </p>
-                <Link href="/#langganan" className="mt-3 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488] hover:underline">
+                <Link href="/paket" className="mt-3 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488] hover:underline">
                   Informasi paket belajar
                 </Link>
               </section>

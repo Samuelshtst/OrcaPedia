@@ -8,23 +8,20 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  CircleAlert,
   Clock3,
   FlaskConical,
   Gift,
-  History,
   Infinity as InfinityIcon,
   Info,
-  Pencil,
+  Pause,
   Play,
-  Plus,
   RefreshCw,
   Route,
   ShieldCheck,
   UserRound,
-  X,
 } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { FoundationEditorialPanel } from "@/modules/foundation_learning/components/foundation-editorial-panel";
 import { foundationModules, foundationUnits } from "@/modules/foundation_learning/data/foundation-learning";
 import type { FoundationFormat } from "@/modules/foundation_learning/types/foundation-learning";
 
@@ -63,10 +60,10 @@ export function FoundationLearningPage({
   const [formatFilter, setFormatFilter] = useState<"ALL" | FoundationFormat>("ALL");
   const [learningPathOnly, setLearningPathOnly] = useState(false);
   const [openMedia, setOpenMedia] = useState<number[]>([0]);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [playingMediaIndex, setPlayingMediaIndex] = useState<number | null>(null);
 
   const selectedUnit = useMemo(
-    () => foundationUnits.find((unit) => unit.slug === slug) ?? foundationUnits[0],
+    () => (slug ? foundationUnits.find((unit) => unit.slug === slug) ?? null : foundationUnits[0]),
     [slug],
   );
   const filteredUnits = useMemo(() => foundationUnits.filter((unit) =>
@@ -107,81 +104,36 @@ export function FoundationLearningPage({
     return (
       <div className="min-h-screen bg-[#F9FAFB]">
         {header}
-        <main className="mx-auto max-w-[1200px] px-4 py-8">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="mb-2 text-sm font-semibold text-[#0D9488]">PB-11</p>
-              <h1 className="font-heading text-3xl font-bold">Kurikulum Level 1</h1>
-            </div>
-            <button onClick={() => setEditorOpen(true)} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">
-              <Plus className="h-4 w-4" />Unit baru
-            </button>
-          </div>
-          <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-            {["Semua 12", "Draft 1", "Review 2", "Disetujui 1", "Ditolak 1", "Tayang 11", "Arsip 1"].map((label) => (
-              <button key={label} className="min-h-11 shrink-0 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#475569]">{label}</button>
-            ))}
-          </div>
-          <div className="grid gap-3">
-            {[
-              { code: "LU-13", title: "Mengenal Risiko Inflasi", status: "Draft", warning: "Belum ada media valid untuk diajukan." },
-              { code: "LU-14", title: "Dampak Perubahan Suku Bunga", status: "Dalam review", warning: "Menunggu peninjauan kepatuhan." },
-              { code: "LU-09", title: "Pengenalan Fund Fact Sheet", status: "Tayang", warning: null },
-            ].map((item) => (
-              <article key={item.code} className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="mb-2 flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#475569]">{item.code}</span>
-                      <span className="rounded-full bg-[#F9FAFB] px-2 py-1 text-xs">{item.status}</span>
-                    </div>
-                    <h2 className="font-heading text-lg font-bold">{item.title}</h2>
-                    {item.warning && <p className="mt-2 flex items-center gap-1.5 text-sm text-[#854D0E]"><CircleAlert className="h-4 w-4" />{item.warning}</p>}
-                  </div>
-                  <div className="flex gap-2">
-                    <button className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 text-sm"><Pencil className="h-4 w-4" />Susun</button>
-                    <button className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 text-sm"><History className="h-4 w-4" />Riwayat</button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-5">
-            <h2 className="font-heading font-bold">Audit terbaru</h2>
-            <p className="mt-2 text-sm text-[#475569]">09:41 · Versi LU-09 diterbitkan secara atomik · Content Manager</p>
-          </section>
-        </main>
-        {editorOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/60 p-0 md:items-center md:p-4" role="dialog" aria-modal="true">
-            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 md:rounded-2xl">
-              <div className="mb-5 flex items-center justify-between">
-                <h2 className="font-heading text-xl font-bold">Susun unit baru</h2>
-                <button onClick={() => setEditorOpen(false)} aria-label="Tutup" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-[#F9FAFB]"><X className="h-5 w-5" /></button>
-              </div>
-              <div className="grid gap-4">
-                <label className="grid gap-1.5 text-sm font-semibold">Judul<input className="min-h-12 rounded-xl border border-[#E2E8F0] px-3" placeholder="Judul unit" /></label>
-                <label className="grid gap-1.5 text-sm font-semibold">Ringkasan<textarea className="min-h-24 rounded-xl border border-[#E2E8F0] p-3" placeholder="Ringkasan materi" /></label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1.5 text-sm font-semibold">Modul<select className="min-h-12 rounded-xl border border-[#E2E8F0] px-3"><option>A · Mengenal Reksa Dana</option></select></label>
-                  <label className="grid gap-1.5 text-sm font-semibold">Topik<select className="min-h-12 rounded-xl border border-[#E2E8F0] px-3"><option>Dasar</option></select></label>
-                </div>
-                <div className="rounded-xl border border-[#E2E8F0] p-4">
-                  <p className="mb-3 text-sm font-semibold">Media dalam unit</p>
-                  <button className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-[#80CBC4] px-3 text-sm text-[#0D9488]"><Plus className="h-4 w-4" />Pilih artikel/video</button>
-                </div>
-              </div>
-              <div className="mt-6 flex justify-end gap-2">
-                <button onClick={() => setEditorOpen(false)} className="min-h-12 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold">Tutup</button>
-                <button onClick={() => setEditorOpen(false)} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">Simpan draft</button>
-              </div>
-            </div>
-          </div>
-        )}
+        <FoundationEditorialPanel />
       </div>
     );
   }
 
   if (view === "detail") {
+    if (!selectedUnit) {
+      return (
+        <div className="min-h-screen bg-[#F9FAFB]">
+          {header}
+          <main className="mx-auto max-w-2xl px-4 py-16">
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+              <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+                Unit tidak tersedia
+              </h1>
+              <p className="mt-2 text-sm text-[#475569]">
+                Materi Level 1 Foundation yang Anda cari belum diterbitkan atau sudah diarsipkan.
+              </p>
+              <Link
+                href="/foundation"
+                className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+                Kembali ke katalog Foundation
+              </Link>
+            </section>
+          </main>
+        </div>
+      );
+    }
     const index = foundationUnits.findIndex((unit) => unit.code === selectedUnit.code);
     const previous = foundationUnits[index - 1];
     const next = foundationUnits[index + 1];
@@ -239,8 +191,32 @@ export function FoundationLearningPage({
                             </div>
                           ) : (
                             <div className="border-t border-[#E2E8F0] p-4">
-                              <div className="grid aspect-video max-h-72 place-items-center rounded-xl bg-[#0F172A] text-white">
-                                <button aria-label={`Putar ${medium.title}`} className="grid h-14 w-14 place-items-center rounded-full bg-white text-[#0D9488]"><Play className="h-6 w-6 fill-current" /></button>
+                              <div className="flex aspect-video max-h-72 flex-col items-center justify-center gap-3 rounded-xl bg-[#0F172A] px-4 text-center text-white">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPlayingMediaIndex((cur) =>
+                                      cur === mediumIndex ? null : mediumIndex
+                                    )
+                                  }
+                                  aria-label={
+                                    playingMediaIndex === mediumIndex
+                                      ? `Jeda ${medium.title}`
+                                      : `Putar ${medium.title}`
+                                  }
+                                  className="grid h-14 w-14 place-items-center rounded-full bg-white text-[#0D9488] shadow"
+                                >
+                                  {playingMediaIndex === mediumIndex ? (
+                                    <Pause className="h-6 w-6" strokeWidth={2} />
+                                  ) : (
+                                    <Play className="h-6 w-6 fill-current" strokeWidth={2} />
+                                  )}
+                                </button>
+                                <p className="text-xs text-white/80">
+                                  {playingMediaIndex === mediumIndex
+                                    ? `Sedang memutar simulasi video "${medium.title}" (Level 1 — tanpa batas kuota)`
+                                    : `Klik untuk memutar video edukasi · ±${medium.durationMinutes} menit`}
+                                </p>
                               </div>
                             </div>
                           )

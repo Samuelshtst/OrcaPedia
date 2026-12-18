@@ -316,9 +316,9 @@ export function RiskProfilingAssessmentPage() {
             <BrandLogo />
           </button>
           <nav className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex" aria-label="Navigasi utama">
-            <button type="button" onClick={() => router.push("/dashboard")} className="min-h-12 content-center">Belajar</button>
-            <button type="button" className="min-h-12 content-center">Bandingkan</button>
-            <button type="button" className="min-h-12 content-center">Langganan</button>
+            <button type="button" onClick={() => router.push("/foundation")} className="min-h-12 content-center">Belajar</button>
+            <button type="button" onClick={() => router.push("/#bandingkan")} className="min-h-12 content-center">Bandingkan</button>
+            <button type="button" onClick={() => router.push("/paket")} className="min-h-12 content-center">Langganan</button>
           </nav>
           <div className="relative ml-auto">
             <button
@@ -545,6 +545,19 @@ export function RiskProfilingAssessmentPage() {
             <button type="button" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/penilaian-risiko")}>
               Lihat pemrosesan hasil
             </button>
+            <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-4 text-left">
+              <summary className="cursor-pointer text-sm font-semibold text-[#0F172A]">
+                Lihat ringkasan jawaban terkunci (read-only)
+              </summary>
+              <dl className="mt-3 space-y-2 text-xs text-[#475569]">
+                {QUESTIONS.map((q, idx) => (
+                  <div key={q.id} className="border-t border-[#E2E8F0] pt-2 first:border-0 first:pt-0">
+                    <dt className="font-semibold text-[#0F172A]">{idx + 1}. {q.category}</dt>
+                    <dd className="mt-0.5">{getOptionLabel(q.id, attempt.answers[q.id])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           </section>
           <p className="mt-6 text-center text-xs text-[#475569]">Alat ini membantu personalisasi edukasi dan bukan nasihat investasi.</p>
         </main>

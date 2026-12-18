@@ -290,14 +290,14 @@ export function FinancialReadinessProfileResultPage() {
               ["Level 1", "12 menit", "Mengelola Kewajiban"],
               ["Level 1", "18 menit", "Memahami Risiko Reksa Dana"],
             ].map(([level, duration, title]) => (
-              <button key={title} type="button" className="min-h-32 rounded-xl border border-[#E2E8F0] p-4 text-left hover:border-[#80CBC4]" onClick={() => router.push("/dashboard")}>
+              <button key={title} type="button" className="min-h-32 rounded-xl border border-[#E2E8F0] p-4 text-left hover:border-[#80CBC4]" onClick={() => router.push("/foundation")}>
                 <p className="text-xs font-semibold text-[#0D9488]">{level} · {duration}</p>
                 <h3 className="mt-3 font-heading font-bold">{title}</h3>
                 <ChevronRight className="mt-4 h-5 w-5 text-[#475569]" />
               </button>
             ))}
           </div>
-          <button type="button" className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/dashboard")}>
+          <button type="button" className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push(isNotReady ? "/foundation" : "/dashboard")}>
             {isNotReady ? "Mulai belajar Level 1" : "Buka dashboard belajar"} <ChevronRight className="h-4 w-4" />
           </button>
         </section>
@@ -363,7 +363,7 @@ export function FinancialReadinessProfileResultPage() {
       </footer>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white p-3 md:hidden">
-        <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/dashboard")}>
+        <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push(isNotReady ? "/foundation" : "/dashboard")}>
           {isNotReady ? "Mulai belajar Level 1" : "Buka dashboard belajar"} <ChevronRight className="h-4 w-4" />
         </button>
       </div>

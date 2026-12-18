@@ -1,0 +1,1658 @@
+import bcrypt from "bcryptjs";
+import {
+  PrismaClient,
+  type EducationLevelCode,
+  type RiskCategory,
+  type RiskQuestionCategory,
+  type SubscriptionBenefitCode,
+  type BenefitAccessMode,
+} from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+async function seedUsers() {
+  const userHash = await bcrypt.hash("OrcaBelajar1!", 10);
+  const adminHash = await bcrypt.hash("OrcaAdmin1!", 10);
+  const now = new Date();
+
+  const users = [
+    {
+      fullName: "Raka Pratama",
+      contactType: "EMAIL" as const,
+      contactValue: "raka@orcapedia.id",
+      passwordHash: userHash,
+      role: "USER" as const,
+      accountStatus: "ACTIVE" as const,
+      contactVerifiedAt: now,
+    },
+    {
+      fullName: "Nadia Kusuma",
+      contactType: "EMAIL" as const,
+      contactValue: "nadia@orcapedia.id",
+      passwordHash: userHash,
+      role: "USER" as const,
+      accountStatus: "ACTIVE" as const,
+      contactVerifiedAt: now,
+    },
+    {
+      fullName: "Dimas Prakoso",
+      contactType: "EMAIL" as const,
+      contactValue: "dimas@orcapedia.id",
+      passwordHash: userHash,
+      role: "USER" as const,
+      accountStatus: "ACTIVE" as const,
+      contactVerifiedAt: now,
+    },
+    {
+      fullName: "Admin OrcaPedia",
+      contactType: "EMAIL" as const,
+      contactValue: "admin@orcapedia.id",
+      passwordHash: adminHash,
+      role: "ADMIN" as const,
+      accountStatus: "ACTIVE" as const,
+      contactVerifiedAt: now,
+    },
+    {
+      fullName: "Reviewer Kepatuhan",
+      contactType: "EMAIL" as const,
+      contactValue: "reviewer@orcapedia.id",
+      passwordHash: adminHash,
+      role: "REVIEWER" as const,
+      accountStatus: "ACTIVE" as const,
+      contactVerifiedAt: now,
+    },
+    {
+      fullName: "Content Manager",
+      contactType: "EMAIL" as const,
+      contactValue: "content@orcapedia.id",
+      passwordHash: adminHash,
+      role: "CONTENT_MANAGER" as const,
+      accountStatus: "ACTIVE" as const,
+      contactVerifiedAt: now,
+    },
+    {
+      fullName: "Akun Menunggu Verifikasi",
+      contactType: "EMAIL" as const,
+      contactValue: "pending@orcapedia.id",
+      passwordHash: userHash,
+      role: "USER" as const,
+      accountStatus: "PENDING_VERIFICATION" as const,
+      contactVerifiedAt: null,
+    },
+    {
+      fullName: "Akun Ditangguhkan",
+      contactType: "EMAIL" as const,
+      contactValue: "suspended@orcapedia.id",
+      passwordHash: userHash,
+      role: "USER" as const,
+      accountStatus: "SUSPENDED" as const,
+      contactVerifiedAt: now,
+    },
+  ];
+
+  const byEmail: Record<string, { id: string; contactValue: string }> = {};
+
+  for (const u of users) {
+    const record = await prisma.user.upsert({
+      where: {
+        contactType_contactValue: {
+          contactType: u.contactType,
+          contactValue: u.contactValue,
+        },
+      },
+      update: {},
+      create: u,
+    });
+    byEmail[u.contactValue] = record;
+
+    // Consent wajib registrasi (append-only; cek dulu agar idempoten)
+    const existingConsent = await prisma.userConsent.findFirst({
+      where: { userId: record.id, consentType: "TERMS_OF_SERVICE" },
+    });
+    if (!existingConsent) {
+      await prisma.userConsent.createMany({
+        data: [
+          {
+            userId: record.id,
+            consentType: "TERMS_OF_SERVICE",
+            documentVersion: "v1.0",
+            accepted: true,
+            acceptedAt: now,
+            actionAt: now,
+          },
+          {
+            userId: record.id,
+            consentType: "PRIVACY_NOTICE_ACKNOWLEDGEMENT",
+            documentVersion: "v1.0",
+            accepted: true,
+            acceptedAt: now,
+            actionAt: now,
+          },
+        ],
+      });
+    }
+  }
+
+  return byEmail;
+}
+
+async function seedRiskProfilingAndReadiness(adminId: string) {
+  const now = new Date();
+
+  const template = await prisma.riskAssessmentTemplate.upsert({
+    where: {
+      templateCode_version: { templateCode: "RISK_PROFILE", version: 1 },
+    },
+    update: {},
+    create: {
+      templateCode: "RISK_PROFILE",
+      name: "Kuesioner Profil Risiko & Kesiapan Finansial OrcaPedia",
+      version: 1,
+      status: "PUBLISHED",
+      effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+      publishedAt: now,
+    },
+  });
+
+  const questionSpecs: Array<{
+    code: string;
+    category: RiskQuestionCategory;
+    text: string;
+    helper: string;
+    order: number;
+    options: Array<{ code: string; label: string; score: number }>;
+  }> = [
+    {
+      code: "Q1_GOAL",
+      category: "INVESTMENT_GOAL",
+      text: "Apa tujuan utama Anda saat mulai mempelajari investasi reksa dana?",
+      helper: "Tujuan membantu menentukan materi yang paling relevan untuk Anda.",
+      order: 1,
+      options: [
+        { code: "PRESERVE", label: "Menjaga nilai uang tetap stabil dan likuid", score: 1 },
+        { code: "BEAT_INFLATION", label: "Mengimbangi inflasi dengan risiko terukur", score: 2 },
+        { code: "GROW_BALANCED", label: "Menumbuhkan dana menengah dengan fluktuasi moderat", score: 3 },
+        { code: "LONG_GROWTH", label: "Memaksimalkan pertumbuhan jangka panjang", score: 4 },
+      ],
+    },
+    {
+      code: "Q2_HORIZON",
+      category: "INVESTMENT_HORIZON",
+      text: "Berapa lama dana yang Anda rencanakan tidak akan dipakai?",
+      helper: "Jangka waktu memengaruhi ketahanan terhadap gejolak pasar jangka pendek.",
+      order: 2,
+      options: [
+        { code: "LT_1Y", label: "Kurang dari 1 tahun", score: 1 },
+        { code: "Y1_3", label: "1 hingga 3 tahun", score: 2 },
+        { code: "Y3_5", label: "3 hingga 5 tahun", score: 3 },
+        { code: "GT_5Y", label: "Lebih dari 5 tahun", score: 4 },
+      ],
+    },
+    {
+      code: "Q3_LOSS_TOLERANCE",
+      category: "LOSS_TOLERANCE",
+      text: "Bagaimana reaksi Anda jika nilai portofolio simulasi turun 15% dalam beberapa bulan?",
+      helper: "Tidak ada jawaban benar atau salah — pilih yang paling menggambarkan kenyamanan Anda.",
+      order: 3,
+      options: [
+        { code: "SELL_ALL", label: "Sangat khawatir dan ingin segera mencairkan seluruhnya", score: 1 },
+        { code: "SELL_PART", label: "Mengurangi sebagian ke instrumen lebih stabil", score: 2 },
+        { code: "HOLD", label: "Tetap tenang dan menunggu sambil mengevaluasi FFS", score: 3 },
+        { code: "BUY_MORE", label: "Melihat peluang belajar strategi cicil berkala (DCA)", score: 4 },
+      ],
+    },
+    {
+      code: "Q4_FINANCIAL_CONDITION",
+      category: "FINANCIAL_CONDITION",
+      text: "Bagaimana kondisi dana darurat dan kewajiban rutin bulanan Anda saat ini?",
+      helper: "Pertanyaan ini digunakan untuk menilai kesiapan finansial secara terpisah dari profil risiko.",
+      order: 4,
+      options: [
+        { code: "NO_EMERGENCY", label: "Belum memiliki dana darurat dan arus kas masih ketat", score: 1 },
+        { code: "BUILDING", label: "Dana darurat masih di bawah 3 bulan pengeluaran", score: 2 },
+        { code: "ADEQUATE", label: "Dana darurat 3–6 bulan pengeluaran telah terpenuhi", score: 3 },
+        { code: "STRONG", label: "Dana darurat > 6 bulan dan kewajiban rutin terkendali", score: 4 },
+      ],
+    },
+    {
+      code: "Q5_EXPERIENCE",
+      category: "INVESTMENT_EXPERIENCE",
+      text: "Seberapa berpengalaman Anda dengan produk pasar modal atau reksa dana?",
+      helper: "Membantu menyesuaikan titik mulai jalur belajar Anda.",
+      order: 5,
+      options: [
+        { code: "NONE", label: "Belum pernah berinvestasi sama sekali", score: 1 },
+        { code: "BASIC_RDPU", label: "Pernah mencoba tabungan/deposito atau RDPU", score: 2 },
+        { code: "MULTI_FUND", label: "Sudah mengenal RDPU, RDPT, atau Campuran", score: 3 },
+        { code: "EXPERIENCED", label: "Berpengalaman lintas jenis reksa dana dan paham volatilitas", score: 4 },
+      ],
+    },
+    {
+      code: "Q6_KNOWLEDGE",
+      category: "INVESTMENT_KNOWLEDGE",
+      text: "Seberapa familiar Anda dengan dokumen Fund Fact Sheet (NAB, AUM, Expense Ratio)?",
+      helper: "Untuk menyesuaikan materi literasi FFS di dashboard Anda.",
+      order: 6,
+      options: [
+        { code: "UNFAMILIAR", label: "Baru mendengar istilah-istilah tersebut", score: 1 },
+        { code: "KNOW_TERMS", label: "Tahu istilah dasarnya tetapi belum bisa membacanya", score: 2 },
+        { code: "CAN_READ", label: "Bisa membaca komponen utama FFS secara mandiri", score: 3 },
+        { code: "ADVANCED", label: "Terbiasa membandingkan drawdown, benchmark, dan alokasi", score: 4 },
+      ],
+    },
+  ];
+
+  const questionMap: Record<
+    string,
+    { id: string; options: Record<string, { id: string; score: number }> }
+  > = {};
+
+  for (const qs of questionSpecs) {
+    const q = await prisma.riskAssessmentQuestion.upsert({
+      where: {
+        templateId_questionCode: { templateId: template.id, questionCode: qs.code },
+      },
+      update: {},
+      create: {
+        templateId: template.id,
+        questionCode: qs.code,
+        category: qs.category,
+        questionText: qs.text,
+        helperText: qs.helper,
+        questionType: "SINGLE_CHOICE",
+        isRequired: true,
+        displayOrder: qs.order,
+        isActive: true,
+      },
+    });
+    questionMap[qs.code] = { id: q.id, options: {} };
+
+    for (let i = 0; i < qs.options.length; i++) {
+      const opt = qs.options[i];
+      const o = await prisma.riskAssessmentOption.upsert({
+        where: {
+          questionId_optionCode: { questionId: q.id, optionCode: opt.code },
+        },
+        update: {},
+        create: {
+          questionId: q.id,
+          optionCode: opt.code,
+          optionLabel: opt.label,
+          displayOrder: i + 1,
+          isActive: true,
+        },
+      });
+      questionMap[qs.code].options[opt.code] = { id: o.id, score: opt.score };
+    }
+  }
+
+  // PB-06: Risk Scoring RuleSet (RS-1.0, PUBLISHED, fixture edukatif)
+  const ruleSet = await prisma.riskScoringRuleSet.upsert({
+    where: {
+      templateId_ruleSetCode_version: {
+        templateId: template.id,
+        ruleSetCode: "RS-1.0",
+        version: 1,
+      },
+    },
+    update: {},
+    create: {
+      templateId: template.id,
+      ruleSetCode: "RS-1.0",
+      version: 1,
+      calculationMethodCode: "WEIGHTED_SUM_V1",
+      calculationMethodVersion: "1.0.0",
+      scoreScaleMin: 6,
+      scoreScaleMax: 24,
+      status: "PUBLISHED",
+      effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+      publishedAt: now,
+      approvedByUserId: adminId,
+      approvedAt: now,
+      changeNote: "Baseline simulasi scoring PB-06 (menunggu validasi final PO).",
+    },
+  });
+
+  for (const qs of questionSpecs) {
+    const qEntry = questionMap[qs.code];
+    const qRule = await prisma.riskScoringQuestionRule.upsert({
+      where: {
+        ruleSetId_questionId: { ruleSetId: ruleSet.id, questionId: qEntry.id },
+      },
+      update: {},
+      create: {
+        ruleSetId: ruleSet.id,
+        questionId: qEntry.id,
+        isScored: true,
+        weightFactor: 1,
+      },
+    });
+
+    for (const opt of qs.options) {
+      const oEntry = qEntry.options[opt.code];
+      await prisma.riskScoringOptionRule.upsert({
+        where: {
+          questionRuleId_optionId: {
+            questionRuleId: qRule.id,
+            optionId: oEntry.id,
+          },
+        },
+        update: {},
+        create: {
+          ruleSetId: ruleSet.id,
+          questionRuleId: qRule.id,
+          questionId: qEntry.id,
+          optionId: oEntry.id,
+          scoreValue: opt.score,
+          isActive: true,
+        },
+      });
+    }
+  }
+
+  // 3 Band tanpa gap/overlap mencakup 6..24: [6, 12], (12, 18], (18, 24]
+  const bands: Array<{
+    category: RiskCategory;
+    min: number;
+    max: number;
+    minInc: boolean;
+    maxInc: boolean;
+  }> = [
+    { category: "CONSERVATIVE", min: 6, max: 12, minInc: true, maxInc: true },
+    { category: "MODERATE", min: 12, max: 18, minInc: false, maxInc: true },
+    { category: "AGGRESSIVE", min: 18, max: 24, minInc: false, maxInc: true },
+  ];
+
+  for (const b of bands) {
+    await prisma.riskScoringClassificationBand.upsert({
+      where: {
+        ruleSetId_riskCategory: {
+          ruleSetId: ruleSet.id,
+          riskCategory: b.category,
+        },
+      },
+      update: {},
+      create: {
+        ruleSetId: ruleSet.id,
+        riskCategory: b.category,
+        scoreMin: b.min,
+        scoreMax: b.max,
+        minInclusive: b.minInc,
+        maxInclusive: b.maxInc,
+      },
+    });
+  }
+
+  // PB-07: Financial Readiness RuleSet (FR-1.0)
+  const frRuleSet = await prisma.financialReadinessRuleSet.upsert({
+    where: {
+      templateId_ruleSetCode_version: {
+        templateId: template.id,
+        ruleSetCode: "FR-1.0",
+        version: 1,
+      },
+    },
+    update: {},
+    create: {
+      templateId: template.id,
+      ruleSetCode: "FR-1.0",
+      version: 1,
+      evaluationMethodCode: "READINESS_GUARDRAIL_V1",
+      aggregationMethodCode: "ANY_BLOCKING_NOT_READY",
+      readyStatusCode: "SIAP_BELAJAR_LANJUT",
+      notReadyStatusCode: "BELUM_SIAP_BERINVESTASI",
+      status: "PUBLISHED",
+      effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+      publishedAt: now,
+      approvedByUserId: adminId,
+      approvedAt: now,
+      changeNote: "Baseline kesiapan finansial PB-07 (terpisah dari kategori risiko BR-08).",
+    },
+  });
+
+  const q4 = questionMap["Q4_FINANCIAL_CONDITION"];
+  const criterion = await prisma.financialReadinessCriterion.upsert({
+    where: {
+      ruleSetId_criterionCode: {
+        ruleSetId: frRuleSet.id,
+        criterionCode: "EMERGENCY_FUND_GUARDRAIL",
+      },
+    },
+    update: {},
+    create: {
+      ruleSetId: frRuleSet.id,
+      questionId: q4.id,
+      criterionCode: "EMERGENCY_FUND_GUARDRAIL",
+      evaluationOperator: "OPTION_MATCH",
+      outcomeCode: "BLOCKS_READINESS",
+      priorityOrder: 1,
+      isRequired: true,
+    },
+  });
+
+  await prisma.financialReadinessCriterionOption.upsert({
+    where: {
+      criterionId_optionId: {
+        criterionId: criterion.id,
+        optionId: q4.options["NO_EMERGENCY"].id,
+      },
+    },
+    update: {},
+    create: {
+      criterionId: criterion.id,
+      optionId: q4.options["NO_EMERGENCY"].id,
+    },
+  });
+
+  // PB-07: 3 Asset Allocation Illustration Sets (edukatif, total 100%)
+  const allocSpecs: Array<{
+    code: string;
+    category: RiskCategory;
+    title: string;
+    description: string;
+    components: Array<{ code: string; label: string; pct: number; desc: string }>;
+  }> = [
+    {
+      code: "AL-CONS-1.0",
+      category: "CONSERVATIVE",
+      title: "Ilustrasi Edukatif Alokasi — Profil Konservatif",
+      description:
+        "Ilustrasi simulasi edukatif dengan fokus kestabilan likuiditas. Bukan rekomendasi transaksi atau jaminan imbal hasil.",
+      components: [
+        { code: "RDPU", label: "Reksa Dana Pasar Uang (RDPU)", pct: 60, desc: "Likuiditas tinggi dan volatilitas rendah." },
+        { code: "RDPT", label: "Reksa Dana Pendapatan Tetap (RDPT)", pct: 30, desc: "Berbasis obligasi untuk horizon menengah." },
+        { code: "RDC", label: "Reksa Dana Campuran", pct: 10, desc: "Porsi kecil untuk diversifikasi pertumbuhan." },
+      ],
+    },
+    {
+      code: "AL-MOD-1.0",
+      category: "MODERATE",
+      title: "Ilustrasi Edukatif Alokasi — Profil Moderat",
+      description:
+        "Ilustrasi simulasi edukatif yang menyeimbangkan stabilitas dan potensi pertumbuhan jangka menengah.",
+      components: [
+        { code: "RDPU", label: "Reksa Dana Pasar Uang (RDPU)", pct: 30, desc: "Penyangga likuiditas portofolio." },
+        { code: "RDPT", label: "Reksa Dana Pendapatan Tetap (RDPT)", pct: 45, desc: "Pilar utama horizon 3–5 tahun." },
+        { code: "RDS", label: "Reksa Dana Saham / Campuran", pct: 25, desc: "Komponen pertumbuhan jangka panjang." },
+      ],
+    },
+    {
+      code: "AL-AGG-1.0",
+      category: "AGGRESSIVE",
+      title: "Ilustrasi Edukatif Alokasi — Profil Agresif",
+      description:
+        "Ilustrasi simulasi edukatif berorientasi jangka panjang dengan toleransi fluktuasi lebih tinggi.",
+      components: [
+        { code: "RDPU", label: "Reksa Dana Pasar Uang (RDPU)", pct: 15, desc: "Cadangan likuiditas dasar." },
+        { code: "RDPT", label: "Reksa Dana Pendapatan Tetap (RDPT)", pct: 35, desc: "Penyeimbang volatilitas pasar saham." },
+        { code: "RDS", label: "Reksa Dana Saham", pct: 50, desc: "Potensi pertumbuhan jangka panjang (>5 tahun)." },
+      ],
+    },
+  ];
+
+  for (const a of allocSpecs) {
+    const set = await prisma.assetAllocationIllustrationSet.upsert({
+      where: {
+        allocationSetCode_version_riskCategory: {
+          allocationSetCode: a.code,
+          version: 1,
+          riskCategory: a.category,
+        },
+      },
+      update: {},
+      create: {
+        allocationSetCode: a.code,
+        version: 1,
+        riskCategory: a.category,
+        title: a.title,
+        description: a.description,
+        allocationModelCode: "EDUCATIONAL_ILLUSTRATION_V1",
+        status: "PUBLISHED",
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+        publishedAt: now,
+        approvedByUserId: adminId,
+        approvedAt: now,
+        disclaimerContentCode: "DISC-ALLOC-EDU-V1",
+        changeNote: "Ilustrasi edukatif simulasi PB-07 (BR-10).",
+      },
+    });
+
+    for (let i = 0; i < a.components.length; i++) {
+      const c = a.components[i];
+      await prisma.assetAllocationIllustrationComponent.upsert({
+        where: {
+          illustrationSetId_componentCode: {
+            illustrationSetId: set.id,
+            componentCode: c.code,
+          },
+        },
+        update: {},
+        create: {
+          illustrationSetId: set.id,
+          componentCode: c.code,
+          displayLabel: c.label,
+          allocationPercentage: c.pct,
+          description: c.desc,
+          displayOrder: i + 1,
+        },
+      });
+    }
+  }
+}
+
+async function seedEducationAndCurriculum(contentManagerId: string, reviewerId: string) {
+  const now = new Date();
+
+  // PB-09 Shared Education Topics (dipakai juga oleh PB-10)
+  const topicSpecs = [
+    { code: "DASAR_RD", name: "Dasar Reksa Dana", slug: "dasar-reksa-dana", order: 1 },
+    { code: "KESIAPAN_RISIKO", name: "Kesiapan & Profil Risiko", slug: "kesiapan-profil-risiko", order: 2 },
+    { code: "FFS_LITERACY", name: "Membaca Fund Fact Sheet", slug: "membaca-fund-fact-sheet", order: 3 },
+    { code: "KINERJA_BIAYA", name: "Kinerja, Biaya & Risiko", slug: "kinerja-biaya-risiko", order: 4 },
+    { code: "ANALISIS_LANJUT", name: "Analisis Portofolio & Makro", slug: "analisis-portofolio-makro", order: 5 },
+  ];
+
+  const topicByCode: Record<string, string> = {};
+  for (const t of topicSpecs) {
+    const rec = await prisma.educationTopic.upsert({
+      where: { topicCode: t.code },
+      update: {},
+      create: {
+        topicCode: t.code,
+        topicName: t.name,
+        slug: t.slug,
+        topicStatus: "ACTIVE",
+        displayOrder: t.order,
+        createdByUserId: contentManagerId,
+      },
+    });
+    topicByCode[t.code] = rec.id;
+  }
+
+  // Unit kurikulum kanonis (PB-11) lintas Level 1, Level 2, Level 3
+  const unitSpecs: Array<{
+    code: string;
+    slug: string;
+    level: EducationLevelCode;
+    topicCode: string;
+    title: string;
+    summary: string;
+    objectives: string[];
+    minutes: number;
+    articleBody: string;
+    previewBody?: string;
+    videoDuration: number;
+    quiz: Array<{
+      code: string;
+      text: string;
+      explanation: string;
+      options: Array<{ code: string; text: string; correct: boolean }>;
+    }>;
+  }> = [
+    {
+      code: "LU-01",
+      slug: "pengertian-dan-tujuan",
+      level: "LEVEL_1",
+      topicCode: "DASAR_RD",
+      title: "Pengertian dan Tujuan Reksa Dana",
+      summary: "Memahami cara kerja reksa dana sebagai wadah kolektif dan perbedaan peran Manajer Investasi, Bank Kustodian, dan APERD.",
+      objectives: [
+        "Menjelaskan konsep penghimpunan dana kolektif dalam reksa dana.",
+        "Membedakan peran Manajer Investasi, Bank Kustodian, dan APERD.",
+      ],
+      minutes: 4,
+      articleBody:
+        "Reksa dana adalah wadah yang digunakan untuk menghimpun dana dari masyarakat pemodal untuk selanjutnya diinvestasikan dalam portofolio efek oleh Manajer Investasi. Kekayaan reksa dana disimpan secara terpisah di Bank Kustodian sehingga tidak tercampur dengan aset operasional Manajer Investasi maupun APERD.\n\nOrcaPedia berperan sebagai platform edukasi dan agregasi informasi pra-transaksi — bukan penjual efek dan tidak menghimpun dana investasi Anda.",
+      videoDuration: 240,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Pihak mana yang menyimpan kekayaan portofolio reksa dana secara terpisah?",
+          explanation: "Bank Kustodian menyimpan dan mengadministrasikan aset reksa dana secara terpisah.",
+          options: [
+            { code: "A", text: "Bank Kustodian", correct: true },
+            { code: "B", text: "Platform edukasi pra-transaksi", correct: false },
+            { code: "C", text: "Rekening operasional agen pemasaran", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Apa peran utama OrcaPedia dalam ekosistem reksa dana?",
+          explanation: "OrcaPedia adalah lapisan edukasi dan informasi pra-transaksi, bukan APERD.",
+          options: [
+            { code: "A", text: "Menjual unit penyertaan dan menampung dana nasabah", correct: false },
+            { code: "B", text: "Menyediakan edukasi, analisis pembelajaran, dan perbandingan informasi lintas APERD", correct: true },
+            { code: "C", text: "Menjamin imbal hasil tetap setiap bulan", correct: false },
+          ],
+        },
+      ],
+    },
+    {
+      code: "LU-02",
+      slug: "kesiapan-finansial-dan-dana-darurat",
+      level: "LEVEL_1",
+      topicCode: "KESIAPAN_RISIKO",
+      title: "Kesiapan Finansial & Membangun Dana Darurat",
+      summary: "Mengapa kesiapan finansial dinilai terpisah dari profil risiko dan bagaimana menyusun prioritas dana darurat.",
+      objectives: [
+        "Membedakan profil risiko dengan status kesiapan finansial.",
+        "Mengetahui fungsi dana darurat sebelum menempatkan dana pada instrumen berfluktuasi.",
+      ],
+      minutes: 5,
+      articleBody:
+        "Memiliki profil risiko Agresif bukan berarti Anda otomatis siap berinvestasi hari ini. Jika dana darurat belum terbentuk atau arus kas bulanan masih defisit, kebutuhan mendadak dapat memaksa pencairan investasi saat pasar sedang turun.\n\nKarena itu OrcaPedia memisahkan kategori profil risiko dari status Kesiapan Finansial agar Anda dapat menata fondasi keuangan terlebih dahulu.",
+      videoDuration: 270,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Mengapa status Belum Siap Berinvestasi dipisahkan dari kategori profil risiko?",
+          explanation: "Kesiapan finansial mencerminkan kondisi arus kas/dana darurat, bukan toleransi fluktuasi semata.",
+          options: [
+            { code: "A", text: "Karena kesiapan arus kas dan dana darurat berbeda dengan preferensi risiko", correct: true },
+            { code: "B", text: "Agar semua pengguna otomatis diarahkan ke saham", correct: false },
+            { code: "C", text: "Karena dana darurat tidak memengaruhi keputusan investasi", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Apa risiko utama berinvestasi tanpa dana darurat yang memadai?",
+          explanation: "Kebutuhan mendadak dapat memaksa pencairan saat nilai pasar sedang turun.",
+          options: [
+            { code: "A", text: "Nilai investasi pasti naik terus", correct: false },
+            { code: "B", text: "Terpaksa mencairkan aset saat pasar terkoreksi untuk kebutuhan mendesak", correct: true },
+            { code: "C", text: "Tidak ada dampak terhadap rencana keuangan", correct: false },
+          ],
+        },
+      ],
+    },
+    {
+      code: "LU-03",
+      slug: "jenis-dan-karakteristik-reksa-dana",
+      level: "LEVEL_1",
+      topicCode: "DASAR_RD",
+      title: "Empat Jenis Reksa Dana: RDPU, RDPT, Campuran & Saham",
+      summary: "Mengenal perbedaan aset dasar, tingkat volatilitas, likuiditas, dan horizon waktu empat jenis reksa dana.",
+      objectives: [
+        "Mengenali aset dasar RDPU, RDPT, Campuran, dan Saham.",
+        "Mencocokkan horizon tujuan dengan karakteristik risiko instrumen.",
+      ],
+      minutes: 5,
+      articleBody:
+        "Empat jenis utama reksa dana di Indonesia adalah Reksa Dana Pasar Uang (RDPU), Reksa Dana Pendapatan Tetap (RDPT), Reksa Dana Campuran, dan Reksa Dana Saham. Semakin besar porsi ekuitas, umumnya semakin tinggi potensi pertumbuhan jangka panjang sekaligus semakin besar fluktuasi jangka pendeknya.",
+      videoDuration: 300,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Reksa dana mana yang umumnya memiliki porsi dominan pada instrumen pasar uang dan jatuh tempo di bawah 1 tahun?",
+          explanation: "RDPU menempatkan portofolionya pada instrumen pasar uang dan obligasi jatuh tempo < 1 tahun.",
+          options: [
+            { code: "A", text: "Reksa Dana Pasar Uang (RDPU)", correct: true },
+            { code: "B", text: "Reksa Dana Saham", correct: false },
+            { code: "C", text: "Reksa Dana Indeks Ekuitas", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Apakah kinerja historis tinggi menjamin imbal hasil masa depan?",
+          explanation: "Kinerja masa lalu bukan jaminan kinerja masa depan.",
+          options: [
+            { code: "A", text: "Ya, selalu berulang", correct: false },
+            { code: "B", text: "Tidak — kinerja historis tidak menjamin hasil di masa mendatang", correct: true },
+            { code: "C", text: "Hanya berlaku untuk RDPU", correct: false },
+          ],
+        },
+      ],
+    },
+    {
+      code: "LU-21",
+      slug: "membaca-nab-aum-expense-ratio",
+      level: "LEVEL_2",
+      topicCode: "FFS_LITERACY",
+      title: "Membedah NAB, AUM, dan Expense Ratio pada Fund Fact Sheet",
+      summary: "Memahami arti NAB per unit, skala dana kelolaan (AUM), serta dampak Expense Ratio terhadap hasil bersih.",
+      objectives: [
+        "Menghindari salah kaprah 'NAB murah berarti produk murah'.",
+        "Membaca Expense Ratio dan AUM secara proporsional.",
+      ],
+      minutes: 5,
+      articleBody:
+        "NAB per unit mencerminkan harga per satu unit penyertaan pada tanggal valuasi, bukan indikator mahal atau murahnya suatu reksa dana. Evaluasi yang lebih sehat memperhatikan konsistensi kinerja terhadap benchmark, AUM, likuiditas aset dasar, serta Expense Ratio.",
+      videoDuration: 310,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Apakah NAB per unit Rp1.000 otomatis lebih murah dibanding NAB per unit Rp3.500?",
+          explanation: "NAB per unit dipengaruhi tanggal peluncuran dan akumulasi kinerja historis, bukan indikator murah/mahal.",
+          options: [
+            { code: "A", text: "Tidak — NAB per unit bukan ukuran murah atau mahalnya reksa dana", correct: true },
+            { code: "B", text: "Ya, semakin kecil NAB selalu lebih menguntungkan", correct: false },
+            { code: "C", text: "Ya, karena biaya manajemennya nol", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Apa yang digambarkan oleh Expense Ratio?",
+          explanation: "Expense Ratio mencerminkan rasio biaya operasional tahunan terhadap rata-rata NAB reksa dana.",
+          options: [
+            { code: "A", text: "Persentase biaya operasional tahunan terhadap rata-rata dana kelolaan", correct: true },
+            { code: "B", text: "Target keuntungan pasti tahunan", correct: false },
+            { code: "C", text: "Jumlah minimal pembelian di APERD", correct: false },
+          ],
+        },
+      ],
+    },
+    {
+      code: "LU-22",
+      slug: "top-holdings-asset-allocation-benchmark",
+      level: "LEVEL_2",
+      topicCode: "FFS_LITERACY",
+      title: "Membaca Top Holdings, Asset Allocation & Benchmark",
+      summary: "Menilai konsentrasi portofolio dan membandingkan kinerja produk dengan tolok ukur yang sepadan.",
+      objectives: [
+        "Mengidentifikasi risiko konsentrasi pada Top Holdings.",
+        "Membandingkan return produk dengan benchmark kategori yang tepat.",
+      ],
+      minutes: 5,
+      articleBody:
+        "Daftar Top Holdings memperlihatkan aset terbesar dalam portofolio. Membandingkan Asset Allocation dengan kebijakan investasi di prospektus membantu menilai apakah manajer investasi konsisten menjalankan mandat produknya.",
+      videoDuration: 295,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Mengapa kinerja reksa dana perlu dibandingkan dengan benchmark yang sepadan?",
+          explanation: "Benchmark membantu menilai kinerja relatif dalam kondisi pasar dan kelas aset yang sama.",
+          options: [
+            { code: "A", text: "Agar evaluasi kinerja adil pada kelas aset dan periode pasar yang sama", correct: true },
+            { code: "B", text: "Untuk menebak harga besok secara pasti", correct: false },
+            { code: "C", text: "Tidak diperlukan jika return positif", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Apa yang dapat diamati dari bagian Top Holdings di FFS?",
+          explanation: "Top Holdings menunjukkan eksposur aset terbesar dan potensi konsentrasi portofolio.",
+          options: [
+            { code: "A", text: "Daftar eksposur efek terbesar dalam portofolio", correct: true },
+            { code: "B", text: "Daftar seluruh nasabah reksa dana", correct: false },
+            { code: "C", text: "Riwayat transaksi pribadi investor", correct: false },
+          ],
+        },
+      ],
+    },
+    {
+      code: "LU-31",
+      slug: "analisis-fund-fact-sheet-lanjutan",
+      level: "LEVEL_3",
+      topicCode: "ANALISIS_LANJUT",
+      title: "Analisis Fund Fact Sheet Lanjutan: Drawdown & Konsistensi",
+      summary: "Membedah maximum drawdown, volatilitas, dan konsistensi kinerja lintas siklus pasar secara objektif.",
+      objectives: [
+        "Mengukur dampak maximum drawdown terhadap waktu pemulihan portofolio.",
+        "Mengevaluasi konsistensi kinerja bukan hanya return 1 tahun terakhir.",
+      ],
+      minutes: 6,
+      previewBody:
+        "Maximum drawdown mengukur penurunan terbesar dari puncak ke lembah sebelum mencapai puncak baru. Bagian lanjutan membahas studi kasus perbandingan dua RDPT pada siklus kenaikan suku bunga.",
+      articleBody:
+        "Maximum drawdown mengukur penurunan terbesar dari puncak ke lembah sebelum mencapai puncak baru. Pada materi penuh Level 3 ini, kita membedah cara membaca rolling return 3 tahun, sensitivitas durasi obligasi terhadap perubahan suku bunga acuan, dan bagaimana menghitung rasio risk-adjusted return sebagai alat edukasi perbandingan.",
+      videoDuration: 420,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Apa yang diukur oleh Maximum Drawdown?",
+          explanation: "Maximum Drawdown mengukur penurunan persentase terbesar dari titik tertinggi ke titik terendah pada periode tertentu.",
+          options: [
+            { code: "A", text: "Penurunan terdalam dari puncak ke lembah dalam periode pengamatan", correct: true },
+            { code: "B", text: "Rata-rata biaya pembelian di APERD", correct: false },
+            { code: "C", text: "Total AUM tertinggi sepanjang masa", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Mengapa evaluasi tidak cukup hanya melihat return 1 tahun terakhir?",
+          explanation: "Return satu periode dapat bias oleh satu siklus pasar dan menyembunyikan volatilitas atau drawdown.",
+          options: [
+            { code: "A", text: "Karena return 1 tahun bisa menyembunyikan volatilitas dan ketidakkonsistenan lintas siklus", correct: true },
+            { code: "B", text: "Karena return 1 tahun selalu negatif", correct: false },
+            { code: "C", text: "Karena data 1 tahun tidak pernah ada di FFS", correct: false },
+          ],
+        },
+      ],
+    },
+    {
+      code: "LU-32",
+      slug: "dampak-makroekonomi-terhadap-rdpt",
+      level: "LEVEL_3",
+      topicCode: "ANALISIS_LANJUT",
+      title: "Dampak Suku Bunga & Makroekonomi terhadap Reksa Dana Pendapatan Tetap",
+      summary: "Memahami hubungan terbalik suku bunga dengan harga obligasi serta pengaruh durasi portofolio RDPT.",
+      objectives: [
+        "Memahami mekanisme sensitivitas durasi obligasi saat suku bunga bergerak.",
+        "Menggunakan kerangka analisis deskriptif tanpa berspekulasi arah suku bunga.",
+      ],
+      minutes: 6,
+      previewBody:
+        "Saat suku bunga acuan naik, harga obligasi bertenor panjang umumnya mengalami tekanan lebih besar dibanding tenor pendek. Materi penuh menguraikan contoh durasi dan strategi evaluasi risiko.",
+      articleBody:
+        "Saat suku bunga acuan naik, harga obligasi bertenor panjang umumnya mengalami tekanan lebih besar dibanding tenor pendek. Pada pembahasan lanjutan ini, kita menguraikan durasi Macaulay vs Modified Duration, porsi obligasi korporasi vs SBN dalam FFS, serta catatan kepatuhan bahwa pemahaman makro adalah sarana edukasi risiko.",
+      videoDuration: 390,
+      quiz: [
+        {
+          code: "Q1",
+          text: "Bagaimana kecenderungan umum harga obligasi saat suku bunga pasar naik?",
+          explanation: "Harga obligasi umumnya bergerak berlawanan arah dengan perubahan suku bunga pasar.",
+          options: [
+            { code: "A", text: "Cenderung turun, terutama pada obligasi berdurasi panjang", correct: true },
+            { code: "B", text: "Selalu naik proporsional", correct: false },
+            { code: "C", text: "Tidak terpengaruh sama sekali", correct: false },
+          ],
+        },
+        {
+          code: "Q2",
+          text: "Instrumen dengan durasi lebih panjang umumnya memiliki sifat apa?",
+          explanation: "Durasi lebih panjang membuat harga lebih sensitif terhadap perubahan suku bunga.",
+          options: [
+            { code: "A", text: "Sensitivitas harga lebih tinggi terhadap perubahan suku bunga", correct: true },
+            { code: "B", text: "Volatilitas selalu nol", correct: false },
+            { code: "C", text: "Jatuh tempo kurang dari 7 hari", correct: false },
+          ],
+        },
+      ],
+    },
+  ];
+
+  const unitByCode: Record<string, { id: string; versionId: string }> = {};
+
+  for (const spec of unitSpecs) {
+    // 1. Article & Published Version
+    const article = await prisma.educationArticle.upsert({
+      where: { articleCode: `ART-${spec.code}` },
+      update: {},
+      create: {
+        articleCode: `ART-${spec.code}`,
+        slug: spec.slug,
+        ownerUserId: contentManagerId,
+        createdByUserId: contentManagerId,
+        publicationStatus: "PUBLISHED",
+        lastPublishedAt: now,
+      },
+    });
+
+    const articleVersion = await prisma.educationArticleVersion.upsert({
+      where: {
+        articleId_versionNumber: { articleId: article.id, versionNumber: 1 },
+      },
+      update: {},
+      create: {
+        articleId: article.id,
+        versionNumber: 1,
+        title: spec.title,
+        excerpt: spec.summary,
+        bodyFormat: "MARKDOWN",
+        bodyContent: spec.articleBody,
+        previewContent: spec.previewBody ?? null,
+        educationLevelCode: spec.level,
+        estimatedReadMinutes: spec.minutes,
+        versionStatus: "PUBLISHED",
+        authorUserId: contentManagerId,
+        reviewedByUserId: reviewerId,
+        submittedAt: now,
+        reviewedAt: now,
+        publishedAt: now,
+        isSponsored: false,
+      },
+    });
+
+    await prisma.educationArticleVersionTopic.upsert({
+      where: {
+        articleVersionId_topicId: {
+          articleVersionId: articleVersion.id,
+          topicId: topicByCode[spec.topicCode],
+        },
+      },
+      update: {},
+      create: {
+        articleVersionId: articleVersion.id,
+        topicId: topicByCode[spec.topicCode],
+        isPrimary: true,
+        displayOrder: 1,
+      },
+    });
+
+    const existingArticleSource = await prisma.educationArticleSource.findFirst({
+      where: { articleVersionId: articleVersion.id },
+    });
+    if (!existingArticleSource) {
+      await prisma.educationArticleSource.create({
+        data: {
+          articleVersionId: articleVersion.id,
+          sourceType: "REGULATOR",
+          sourceTitle: "Materi Literasi Pasar Modal & Reksa Dana OJK",
+          publisherName: "Otoritas Jasa Keuangan (OJK)",
+          sourceUrl: "https://sikapiuangmu.ojk.go.id",
+          displayOrder: 1,
+        },
+      });
+    }
+
+    // 2. Video & Published Version
+    const video = await prisma.educationVideo.upsert({
+      where: { videoCode: `VID-${spec.code}` },
+      update: {},
+      create: {
+        videoCode: `VID-${spec.code}`,
+        slug: `video-${spec.slug}`,
+        ownerUserId: contentManagerId,
+        createdByUserId: contentManagerId,
+        publicationStatus: "PUBLISHED",
+        lastPublishedAt: now,
+      },
+    });
+
+    const videoVersion = await prisma.educationVideoVersion.upsert({
+      where: {
+        videoId_versionNumber: { videoId: video.id, versionNumber: 1 },
+      },
+      update: {},
+      create: {
+        videoId: video.id,
+        versionNumber: 1,
+        title: `Video: ${spec.title}`,
+        excerpt: spec.summary,
+        educationLevelCode: spec.level,
+        durationSeconds: spec.videoDuration,
+        deliveryMode: "MANAGED_STREAMING_SIM",
+        providerAssetReference: `orca-stream-${spec.code.toLowerCase()}`,
+        previewAssetReference: spec.level === "LEVEL_3" ? `orca-prev-${spec.code.toLowerCase()}` : null,
+        previewDurationSeconds: spec.level === "LEVEL_3" ? 60 : null,
+        mediaProcessingStatus: "READY",
+        processingStartedAt: now,
+        processingCompletedAt: now,
+        versionStatus: "PUBLISHED",
+        authorUserId: contentManagerId,
+        reviewedByUserId: reviewerId,
+        submittedAt: now,
+        reviewedAt: now,
+        publishedAt: now,
+        isSponsored: false,
+      },
+    });
+
+    await prisma.educationVideoVersionTopic.upsert({
+      where: {
+        videoVersionId_topicId: {
+          videoVersionId: videoVersion.id,
+          topicId: topicByCode[spec.topicCode],
+        },
+      },
+      update: {},
+      create: {
+        videoVersionId: videoVersion.id,
+        topicId: topicByCode[spec.topicCode],
+        isPrimary: true,
+        displayOrder: 1,
+      },
+    });
+
+    await prisma.educationVideoVersionTextTrack.upsert({
+      where: {
+        videoVersionId_trackType_languageCode_trackFormat: {
+          videoVersionId: videoVersion.id,
+          trackType: "SUBTITLE",
+          languageCode: "id-ID",
+          trackFormat: "VTT",
+        },
+      },
+      update: {},
+      create: {
+        videoVersionId: videoVersion.id,
+        trackType: "SUBTITLE",
+        languageCode: "id-ID",
+        trackFormat: "VTT",
+        storageKey: `tracks/${spec.code.toLowerCase()}-id.vtt`,
+        trackStatus: "PUBLISHED",
+        isDefault: true,
+        createdByUserId: contentManagerId,
+      },
+    });
+
+    const existingVideoSource = await prisma.educationVideoSource.findFirst({
+      where: { videoVersionId: videoVersion.id },
+    });
+    if (!existingVideoSource) {
+      await prisma.educationVideoSource.create({
+        data: {
+          videoVersionId: videoVersion.id,
+          sourceType: "INTERNAL_PRODUCTION",
+          sourceTitle: `Produksi Edukasi Internal OrcaPedia — ${spec.code}`,
+          publisherName: "Tim Kurikulum OrcaPedia",
+          sourceStorageReference: `internal/production/${spec.code.toLowerCase()}`,
+          rightsBasisCode: "INTERNAL_OWNED",
+          verifiedByUserId: reviewerId,
+          verifiedAt: now,
+        },
+      });
+    }
+
+    // 3. Canonical Learning Unit + Version + Contents (PB-11 & PB-13 preview cols)
+    const unit = await prisma.learningUnit.upsert({
+      where: { unitCode: spec.code },
+      update: {},
+      create: {
+        unitCode: spec.code,
+        slug: spec.slug,
+        title: spec.title,
+        levelCode: spec.level,
+        publicationStatus: "PUBLISHED",
+        publishedAt: now,
+        ownerUserId: contentManagerId,
+        createdByUserId: contentManagerId,
+      },
+    });
+
+    const unitVersion = await prisma.learningUnitVersion.upsert({
+      where: {
+        learningUnitId_versionNumber: {
+          learningUnitId: unit.id,
+          versionNumber: 1,
+        },
+      },
+      update: {},
+      create: {
+        learningUnitId: unit.id,
+        versionNumber: 1,
+        title: spec.title,
+        summary: spec.summary,
+        learningObjectives: spec.objectives,
+        levelCode: spec.level,
+        estimatedDurationMinutes: spec.minutes,
+        versionStatus: "PUBLISHED",
+        authorUserId: contentManagerId,
+        reviewedByUserId: reviewerId,
+        submittedAt: now,
+        reviewedAt: now,
+        publishedAt: now,
+      },
+    });
+
+    if (unit.currentPublishedVersionId !== unitVersion.id) {
+      await prisma.learningUnit.update({
+        where: { id: unit.id },
+        data: { currentPublishedVersionId: unitVersion.id },
+      });
+    }
+
+    const isLevel3 = spec.level === "LEVEL_3";
+
+    await prisma.learningUnitVersionContent.upsert({
+      where: {
+        learningUnitVersionId_displayOrder: {
+          learningUnitVersionId: unitVersion.id,
+          displayOrder: 1,
+        },
+      },
+      update: {},
+      create: {
+        learningUnitVersionId: unitVersion.id,
+        contentType: "ARTICLE",
+        articleVersionId: articleVersion.id,
+        displayOrder: 1,
+        contentRole: "CORE",
+        isRequired: true,
+        previewEnabled: isLevel3,
+        previewLimitPercent: isLevel3 ? 20 : null,
+        previewLimitSeconds: null,
+      },
+    });
+
+    await prisma.learningUnitVersionContent.upsert({
+      where: {
+        learningUnitVersionId_displayOrder: {
+          learningUnitVersionId: unitVersion.id,
+          displayOrder: 2,
+        },
+      },
+      update: {},
+      create: {
+        learningUnitVersionId: unitVersion.id,
+        contentType: "VIDEO",
+        videoVersionId: videoVersion.id,
+        displayOrder: 2,
+        contentRole: "CORE",
+        isRequired: true,
+        previewEnabled: isLevel3,
+        previewLimitPercent: null,
+        previewLimitSeconds: isLevel3 ? 60 : null,
+      },
+    });
+
+    // 4. PB-14 Assessment & Questions/Options (server-only isCorrect)
+    const assessment = await prisma.learningAssessment.upsert({
+      where: {
+        learningUnitVersionId_assessmentCode_versionNumber: {
+          learningUnitVersionId: unitVersion.id,
+          assessmentCode: `QUIZ-${spec.code}`,
+          versionNumber: 1,
+        },
+      },
+      update: {},
+      create: {
+        learningUnitVersionId: unitVersion.id,
+        assessmentCode: `QUIZ-${spec.code}`,
+        versionNumber: 1,
+        title: `Kuis Pemahaman: ${spec.title}`,
+        instructions: "Jawab seluruh pertanyaan dengan tenang. Ambang lulus 70%, pengulangan tidak dibatasi.",
+        assessmentType: "QUIZ",
+        isRequiredForUnitCompletion: true,
+        requiresPassForCompletion: true,
+        passScorePercent: 70,
+        assessmentStatus: "PUBLISHED",
+        createdByUserId: contentManagerId,
+        reviewedByUserId: reviewerId,
+        submittedAt: now,
+        reviewedAt: now,
+        publishedAt: now,
+      },
+    });
+
+    for (let qi = 0; qi < spec.quiz.length; qi++) {
+      const q = spec.quiz[qi];
+      const question = await prisma.learningAssessmentQuestion.upsert({
+        where: {
+          assessmentId_questionCode: {
+            assessmentId: assessment.id,
+            questionCode: q.code,
+          },
+        },
+        update: {},
+        create: {
+          assessmentId: assessment.id,
+          questionCode: q.code,
+          questionOrder: qi + 1,
+          questionType: "SINGLE_CHOICE",
+          questionText: q.text,
+          explanationText: q.explanation,
+          points: 50,
+          isRequired: true,
+        },
+      });
+
+      for (let oi = 0; oi < q.options.length; oi++) {
+        const opt = q.options[oi];
+        await prisma.learningAssessmentOption.upsert({
+          where: {
+            questionId_optionCode: {
+              questionId: question.id,
+              optionCode: opt.code,
+            },
+          },
+          update: {},
+          create: {
+            questionId: question.id,
+            optionCode: opt.code,
+            optionOrder: oi + 1,
+            optionText: opt.text,
+            isCorrect: opt.correct,
+          },
+        });
+      }
+    }
+
+    unitByCode[spec.code] = { id: unit.id, versionId: unitVersion.id };
+  }
+
+  return unitByCode;
+}
+
+async function seedLearningPaths(
+  adminId: string,
+  unitByCode: Record<string, { id: string; versionId: string }>
+) {
+  const now = new Date();
+
+  const pathSpecs = [
+    {
+      code: "LP-READINESS",
+      version: 1,
+      title: "Jalur Fondasi & Kesiapan Finansial",
+      description: "Prioritas edukasi dana darurat dan konsep dasar reksa dana sebelum melangkah.",
+      risk: null as RiskCategory | null,
+      readiness: "BELUM_SIAP_BERINVESTASI",
+      priority: 100,
+      fallback: false,
+      units: ["LU-02", "LU-01", "LU-03"],
+    },
+    {
+      code: "LP-GENERAL",
+      version: 2,
+      title: "Jalur Belajar Terpandu OrcaPedia",
+      description: "Kurikulum bertahap dari Level 1 Foundation menuju literasi Fund Fact Sheet Level 2.",
+      risk: null as RiskCategory | null,
+      readiness: null as string | null,
+      priority: 10,
+      fallback: true,
+      units: ["LU-01", "LU-03", "LU-02", "LU-21", "LU-22"],
+    },
+  ];
+
+  for (const p of pathSpecs) {
+    const tpl = await prisma.learningPathTemplate.upsert({
+      where: { templateCode_version: { templateCode: p.code, version: p.version } },
+      update: {},
+      create: {
+        templateCode: p.code,
+        version: p.version,
+        title: p.title,
+        description: p.description,
+        targetRiskCategoryCode: p.risk,
+        targetReadinessStatusCode: p.readiness,
+        matchPriority: p.priority,
+        isFallback: p.fallback,
+        status: "PUBLISHED",
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+        publishedAt: now,
+        approvedByUserId: adminId,
+        approvedAt: now,
+      },
+    });
+
+    for (let i = 0; i < p.units.length; i++) {
+      const uCode = p.units[i];
+      const u = unitByCode[uCode];
+      if (!u) continue;
+      await prisma.learningPathTemplateItem.upsert({
+        where: {
+          templateId_learningUnitId: { templateId: tpl.id, learningUnitId: u.id },
+        },
+        update: {},
+        create: {
+          templateId: tpl.id,
+          learningUnitId: u.id,
+          sequenceOrder: i + 1,
+          itemRole: "CORE",
+          isActive: true,
+        },
+      });
+    }
+  }
+}
+
+async function seedPackagesAndOffers(
+  adminId: string,
+  reviewerId: string,
+  unitByCode: Record<string, { id: string; versionId: string }>
+) {
+  const now = new Date();
+
+  const packageSpecs: Array<{
+    code: "FREE" | "BASIC" | "PLUS" | "PREMIUM";
+    name: string;
+    desc: string;
+    isDefault: boolean;
+    order: number;
+    price: bigint;
+    benefits: Array<{
+      code: SubscriptionBenefitCode;
+      mode: BenefitAccessMode;
+      limitValue?: number;
+      limitUnit?: string;
+      periodValue?: number;
+      periodUnit?: string;
+      label: string;
+    }>;
+  }> = [
+    {
+      code: "FREE",
+      name: "Free",
+      desc: "Paket default akun baru: seluruh Level 1 gratis tanpa batas dan kuota coba Level 2.",
+      isDefault: true,
+      order: 1,
+      price: BigInt(0),
+      benefits: [
+        { code: "LEVEL_1_ACCESS", mode: "FULL", label: "Akses penuh tanpa batas" },
+        { code: "LEVEL_2_ACCESS", mode: "LIMITED", limitValue: 3, limitUnit: "LEARNING_UNIT", periodValue: 5, periodUnit: "HOUR", label: "3 unit materi / 5 jam" },
+        { code: "LEVEL_3_ACCESS", mode: "PREVIEW_ONLY", label: "Preview terbatas" },
+        { code: "QUIZ_PROGRESS", mode: "BASIC_FEATURES", label: "Kuis & progres dasar" },
+        { code: "FFS_LAB", mode: "NO_ACCESS", label: "Tidak termasuk" },
+        { code: "ADVANCED_SIMULATION", mode: "NO_ACCESS", label: "Tidak termasuk" },
+        { code: "SONAR_PREMIUM_INSIGHT", mode: "NO_ACCESS", label: "Tidak termasuk" },
+      ],
+    },
+    {
+      code: "BASIC",
+      name: "Basic",
+      desc: "Belajar Level 2 tanpa batas kuota dan dapat membeli materi Level 3 satuan.",
+      isDefault: false,
+      order: 2,
+      price: BigInt(5000),
+      benefits: [
+        { code: "LEVEL_1_ACCESS", mode: "FULL", label: "Akses penuh tanpa batas" },
+        { code: "LEVEL_2_ACCESS", mode: "FULL", label: "Unlimited selama paket aktif" },
+        { code: "LEVEL_3_ACCESS", mode: "PURCHASE_SEPARATELY", label: "Pembelian satuan (Rp5.000/unit)" },
+        { code: "QUIZ_PROGRESS", mode: "LIMITED", label: "Level 1–2" },
+        { code: "FFS_LAB", mode: "NO_ACCESS", label: "Tidak termasuk" },
+        { code: "ADVANCED_SIMULATION", mode: "NO_ACCESS", label: "Tidak termasuk" },
+        { code: "SONAR_PREMIUM_INSIGHT", mode: "NO_ACCESS", label: "Tidak termasuk" },
+      ],
+    },
+    {
+      code: "PLUS",
+      name: "Plus",
+      desc: "Akses Level 2 tanpa batas, 3 kredit Level 3/bulan, dan 3 sesi Orca FFS Lab/bulan.",
+      isDefault: false,
+      order: 3,
+      price: BigInt(15000),
+      benefits: [
+        { code: "LEVEL_1_ACCESS", mode: "FULL", label: "Akses penuh tanpa batas" },
+        { code: "LEVEL_2_ACCESS", mode: "FULL", label: "Unlimited selama paket aktif" },
+        { code: "LEVEL_3_ACCESS", mode: "LIMITED", limitValue: 3, limitUnit: "CREDIT", periodValue: 1, periodUnit: "MONTH", label: "3 kredit/bulan (tidak rollover)" },
+        { code: "QUIZ_PROGRESS", mode: "LIMITED", label: "Level 1–3 sesuai hak akses" },
+        { code: "FFS_LAB", mode: "LIMITED", limitValue: 3, limitUnit: "SESSION", periodValue: 1, periodUnit: "MONTH", label: "Maks. 3 sesi/bulan" },
+        { code: "ADVANCED_SIMULATION", mode: "LIMITED", limitValue: 3, limitUnit: "SIMULATION_RUN", periodValue: 1, periodUnit: "MONTH", label: "Terbatas (3 simulasi/bulan)" },
+        { code: "SONAR_PREMIUM_INSIGHT", mode: "NO_ACCESS", label: "Tidak termasuk" },
+      ],
+    },
+    {
+      code: "PREMIUM",
+      name: "Premium",
+      desc: "Akses penuh seluruh materi Level 1–3, Orca FFS Lab, simulasi lanjutan, dan Sonar Premium Insight.",
+      isDefault: false,
+      order: 4,
+      price: BigInt(30000),
+      benefits: [
+        { code: "LEVEL_1_ACCESS", mode: "FULL", label: "Akses penuh tanpa batas" },
+        { code: "LEVEL_2_ACCESS", mode: "FULL", label: "Unlimited selama paket aktif" },
+        { code: "LEVEL_3_ACCESS", mode: "FULL", label: "Akses penuh seluruh Level 3" },
+        { code: "QUIZ_PROGRESS", mode: "FULL", label: "Penuh seluruh level" },
+        { code: "FFS_LAB", mode: "FULL", label: "Akses penuh (fair-use)" },
+        { code: "ADVANCED_SIMULATION", mode: "FULL", label: "Akses penuh" },
+        { code: "SONAR_PREMIUM_INSIGHT", mode: "FULL", label: "Akses penuh" },
+      ],
+    },
+  ];
+
+  for (const pkg of packageSpecs) {
+    const master = await prisma.subscriptionPackage.upsert({
+      where: { packageCode: pkg.code },
+      update: {},
+      create: {
+        packageCode: pkg.code,
+        packageName: pkg.name,
+        packageDescription: pkg.desc,
+        isDefault: pkg.isDefault,
+        displayOrder: pkg.order,
+        packageStatus: "ACTIVE",
+      },
+    });
+
+    const isFree = pkg.code === "FREE";
+    const version = await prisma.subscriptionPackageVersion.upsert({
+      where: {
+        subscriptionPackageId_versionNumber: {
+          subscriptionPackageId: master.id,
+          versionNumber: 1,
+        },
+      },
+      update: {},
+      create: {
+        subscriptionPackageId: master.id,
+        versionNumber: 1,
+        priceAmount: pkg.price,
+        currencyCode: "IDR",
+        billingIntervalUnit: isFree ? null : "MONTH",
+        billingIntervalCount: isFree ? null : 1,
+        accessTermMode: isFree ? "NO_EXPIRY" : "SUBSCRIPTION_PERIOD",
+        termsSummary: isFree
+          ? "Gratis selamanya sebagai paket bawaan akun OrcaPedia."
+          : "Masa akses 1 bulan, perpanjangan manual (tidak ada auto-debit otomatis).",
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+        versionStatus: "PUBLISHED",
+        createdByUserId: adminId,
+        approvedByUserId: reviewerId,
+        approvedAt: now,
+        publishedAt: now,
+      },
+    });
+
+    for (let i = 0; i < pkg.benefits.length; i++) {
+      const b = pkg.benefits[i];
+      await prisma.subscriptionPackageBenefit.upsert({
+        where: {
+          packageVersionId_benefitCode: {
+            packageVersionId: version.id,
+            benefitCode: b.code,
+          },
+        },
+        update: {},
+        create: {
+          packageVersionId: version.id,
+          benefitCode: b.code,
+          accessMode: b.mode,
+          limitValue: b.limitValue ?? null,
+          limitUnit: b.limitUnit ?? null,
+          periodValue: b.periodValue ?? null,
+          periodUnit: b.periodUnit ?? null,
+          rolloverAllowed: false,
+          displayLabel: b.label,
+          displayOrder: i + 1,
+        },
+      });
+    }
+  }
+
+  // PB-16: Purchase offers untuk unit Level 3 (Rp5.000)
+  for (const unitCode of ["LU-31", "LU-32"]) {
+    const u = unitByCode[unitCode];
+    if (!u) continue;
+    const offer = await prisma.learningUnitPurchaseOffer.upsert({
+      where: { learningUnitId: u.id },
+      update: {},
+      create: {
+        learningUnitId: u.id,
+        offerCode: `L3-${unitCode}`,
+        offerStatus: "ACTIVE",
+        createdByUserId: adminId,
+      },
+    });
+
+    await prisma.learningUnitPurchaseOfferVersion.upsert({
+      where: {
+        purchaseOfferId_versionNumber: {
+          purchaseOfferId: offer.id,
+          versionNumber: 1,
+        },
+      },
+      update: {},
+      create: {
+        purchaseOfferId: offer.id,
+        versionNumber: 1,
+        priceAmount: BigInt(5000),
+        currencyCode: "IDR",
+        billingType: "ONE_TIME",
+        accessScope: "LEARNING_UNIT",
+        termsVersion: "L3-TERMS-v1.0",
+        termsText:
+          "Pembelian satuan khusus pelanggan Basic aktif. Konten tersimpan di My Library dan tetap dapat diakses meski langganan berakhir.",
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+        versionStatus: "PUBLISHED",
+        createdByUserId: adminId,
+        approvedByUserId: reviewerId,
+        approvedAt: now,
+        publishedAt: now,
+      },
+    });
+  }
+}
+
+async function seedPaymentMethods(adminId: string) {
+  const now = new Date();
+  const validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+  // 8 kanal target PRD berstatus awal PLANNED (sesuai DT-18)
+  const plannedMethods = [
+    { code: "QRIS", name: "QRIS", type: "QRIS" as const, inst: null, order: 1 },
+    { code: "VA_BCA", name: "Virtual Account BCA", type: "VIRTUAL_ACCOUNT" as const, inst: "BCA", order: 2 },
+    { code: "VA_MANDIRI", name: "Virtual Account Mandiri", type: "VIRTUAL_ACCOUNT" as const, inst: "MANDIRI", order: 3 },
+    { code: "VA_BRI", name: "Virtual Account BRI", type: "VIRTUAL_ACCOUNT" as const, inst: "BRI", order: 4 },
+    { code: "VA_BNI", name: "Virtual Account BNI", type: "VIRTUAL_ACCOUNT" as const, inst: "BNI", order: 5 },
+    { code: "VA_BANK_JAGO", name: "Virtual Account Bank Jago", type: "VIRTUAL_ACCOUNT" as const, inst: "JAGO", order: 6 },
+    { code: "EWALLET_GOPAY", name: "GoPay", type: "E_WALLET" as const, inst: "GOPAY", order: 7 },
+    { code: "EWALLET_SHOPEEPAY", name: "ShopeePay", type: "E_WALLET" as const, inst: "SHOPEEPAY", order: 8 },
+  ];
+
+  for (const pm of plannedMethods) {
+    const record = await prisma.paymentMethod.upsert({
+      where: { methodCode: pm.code },
+      update: {},
+      create: {
+        methodCode: pm.code,
+        displayName: pm.name,
+        methodType: pm.type,
+        institutionCode: pm.inst,
+        description: `Kanal target PRD (${pm.name}) — menunggu aktivasi & perjanjian payment gateway.`,
+        lifecycleStatus: "PLANNED",
+        checkoutMode: "LIVE",
+        supportedOrderTypes: ["SUBSCRIPTION", "CONTENT_PURCHASE"],
+        supportedCurrencies: ["IDR"],
+        displayOrder: pm.order,
+        userFeeAmount: BigInt(0),
+        feeDisclosure: "Belum aktif untuk pembayaran produksi.",
+        configVersion: 1,
+      },
+    });
+
+    const hasHistory = await prisma.paymentMethodStatusHistory.findFirst({
+      where: { paymentMethodId: record.id },
+    });
+    if (!hasHistory) {
+      await prisma.paymentMethodStatusHistory.create({
+        data: {
+          paymentMethodId: record.id,
+          fromStatus: null,
+          toStatus: "PLANNED",
+          changeType: "CREATE",
+          reason: "Seed baseline 8 kanal target PRD (DT-18).",
+          actorUserId: adminId,
+          actorType: "SYSTEM",
+          configVersion: 1,
+        },
+      });
+    }
+  }
+
+  // 3 kanal DEMO/SIMULATED terpisah (wajib terisolasi dari LIVE)
+  const demoMethods = [
+    {
+      code: "SIM_QRIS",
+      name: "QRIS (Simulasi Demo)",
+      type: "QRIS" as const,
+      inst: "QRIS_DEMO",
+      order: 101,
+      channel: "demo_qris",
+      min: BigInt(1000),
+      max: BigInt(5000000),
+    },
+    {
+      code: "SIM_VA_BCA",
+      name: "Virtual Account BCA (Simulasi Demo)",
+      type: "VIRTUAL_ACCOUNT" as const,
+      inst: "BCA",
+      order: 102,
+      channel: "demo_va_bca",
+      min: BigInt(5000),
+      max: BigInt(10000000),
+    },
+    {
+      code: "SIM_EWALLET_GOPAY",
+      name: "GoPay (Simulasi Demo)",
+      type: "E_WALLET" as const,
+      inst: "GOPAY",
+      order: 103,
+      channel: "demo_gopay",
+      min: BigInt(1000),
+      max: BigInt(2000000),
+    },
+  ];
+
+  for (const dm of demoMethods) {
+    const record = await prisma.paymentMethod.upsert({
+      where: { methodCode: dm.code },
+      update: {},
+      create: {
+        methodCode: dm.code,
+        displayName: dm.name,
+        methodType: dm.type,
+        institutionCode: dm.inst,
+        description: "Kanal khusus mode simulasi/demo lokal tanpa dana nyata.",
+        lifecycleStatus: "ACTIVE",
+        checkoutMode: "SIMULATED",
+        supportedOrderTypes: ["SUBSCRIPTION", "CONTENT_PURCHASE"],
+        supportedCurrencies: ["IDR"],
+        displayOrder: dm.order,
+        userFeeAmount: BigInt(0),
+        feeDisclosure: "Biaya layanan Rp0 (Mode Simulasi).",
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+        configVersion: 1,
+      },
+    });
+
+    await prisma.paymentMethodProviderMapping.upsert({
+      where: {
+        providerCode_providerChannelCode_environment_currencyCode: {
+          providerCode: "ORCA_DEMO_GATEWAY",
+          providerChannelCode: dm.channel,
+          environment: "DEMO",
+          currencyCode: "IDR",
+        },
+      },
+      update: {
+        lastHealthCheckedAt: now,
+        availabilityValidUntil: validUntil,
+      },
+      create: {
+        paymentMethodId: record.id,
+        providerCode: "ORCA_DEMO_GATEWAY",
+        providerChannelCode: dm.channel,
+        environment: "DEMO",
+        currencyCode: "IDR",
+        supportedOrderTypes: ["SUBSCRIPTION", "CONTENT_PURCHASE"],
+        minimumAmount: dm.min,
+        maximumAmount: dm.max,
+        providerFeeModel: "NONE",
+        secretReference: "vault://demo/no-live-secret",
+        activationEvidenceReference: "DEMO-SEED-PB18",
+        agreementReference: "INTERNAL-DEMO-ONLY",
+        capabilityStatus: "READY",
+        lastHealthCheckedAt: now,
+        availabilityValidUntil: validUntil,
+        isEnabled: true,
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+      },
+    });
+  }
+}
+
+async function main() {
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-18)...");
+  const users = await seedUsers();
+  const adminId = users["admin@orcapedia.id"].id;
+  const reviewerId = users["reviewer@orcapedia.id"].id;
+  const contentManagerId = users["content@orcapedia.id"].id;
+
+  await seedRiskProfilingAndReadiness(adminId);
+  const unitByCode = await seedEducationAndCurriculum(contentManagerId, reviewerId);
+  await seedLearningPaths(adminId, unitByCode);
+  await seedPackagesAndOffers(adminId, reviewerId, unitByCode);
+  await seedPaymentMethods(adminId);
+
+  console.log("Seed selesai dengan sukses.");
+}
+
+main()
+  .catch((err) => {
+    console.error("Seed gagal:", err);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

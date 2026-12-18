@@ -11,7 +11,6 @@ import {
   CirclePlay,
   Clock3,
   FlaskConical,
-  Info,
   Library,
   LockKeyhole,
   ShieldCheck,
@@ -24,6 +23,8 @@ import {
 } from "@/modules/advanced_learning/data/advanced-learning";
 import type { AdvancedLearningTopic } from "@/modules/advanced_learning/types/advanced-learning";
 import { AccessPanel } from "@/modules/premium_content_purchase/components/access-panel";
+import { CatalogAccessBanner } from "@/modules/advanced_learning/components/catalog-access-banner";
+import { PreviewVideoPlayer } from "@/modules/advanced_learning/components/preview-video-player";
 import {
   PurchaseDialogs,
   type PurchaseDialogState,
@@ -208,6 +209,12 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
             <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#0D9488]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#0D9488]">
               {activeLibraryCount}
             </span>
+          </Link>
+          <Link
+            href="/belajar/level-3/preview-config"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
+          >
+            Konfigurasi Preview
           </Link>
         </nav>
         <div className="flex items-center gap-2">
@@ -772,22 +779,16 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                         </span>
                       )}
                   </h2>
-                  <div className="mt-3 flex min-h-40 flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] bg-[#0F172A] p-5 text-center text-white">
-                    <CirclePlay
-                      className="h-9 w-9 text-[#80CBC4]"
-                      strokeWidth={2}
-                    />
-                    <p className="mt-3 font-semibold">
-                      {hasFullAccess
-                        ? "Akses video penuh terbuka (media simulasi PB-10)"
-                        : "Video terkunci pada mode preview"}
-                    </p>
-                    <p className="mt-1 max-w-md text-sm leading-6 text-white/70">
-                      {hasFullAccess
-                        ? "Seluruh artikel dan video dalam 1 learning unit ini telah terbuka tanpa tagihan tambahan."
-                        : "Batas preview diterapkan oleh layanan video PB-10 hingga hak akses terverifikasi."}
-                    </p>
-                  </div>
+                  <PreviewVideoPlayer
+                    title={selectedUnit.title}
+                    hasFullAccess={hasFullAccess}
+                    previewEnabled={selectedUnit.previewEnabled}
+                    previewLimitSeconds={selectedUnit.videoPreviewSeconds}
+                    totalDurationSeconds={Math.max(240, selectedUnit.durationMinutes * 35)}
+                    onUnlockRequest={
+                      scenario === "BASIC_ACTIVE" ? handleStartPurchase : undefined
+                    }
+                  />
                 </section>
               )}
 
@@ -1000,42 +1001,23 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
           </div>
         </div>
 
-        <div
-          role="status"
-          className="mt-5 flex gap-3 rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm leading-6 text-[#475569]"
-        >
-          <Info
-            className="mt-0.5 h-5 w-5 shrink-0 text-[#92400E]"
-            strokeWidth={2}
+        <div className="mt-5">
+          <PrototypeScenarioBar
+            scenario={scenario}
+            condition={condition}
+            onScenarioChange={handleScenarioChange}
+            onConditionChange={setCondition}
+            onResetDemo={handleResetDemo}
           />
-          <p>
-            Katalog Level 3 ini terhubung dengan alur simulasi pembelian satuan PB-16. Buka detail unit untuk mencoba panel akses per paket, konfirmasi pembelian, verifikasi pembayaran simulasi, dan penyimpanan ke My Library.
-          </p>
         </div>
 
-        <section
-          className="mt-5 grid gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 md:grid-cols-3"
-          aria-label="Cara akses Level 3"
-        >
-          <div>
-            <p className="text-sm font-semibold text-[#0F172A]">Basic</p>
-            <p className="mt-1 text-sm leading-6 text-[#475569]">
-              Membeli unit satuan (baseline Rp5.000/unit) melalui PB-16 dan tersimpan di My Library.
-            </p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[#0F172A]">Plus</p>
-            <p className="mt-1 text-sm leading-6 text-[#475569]">
-              Tiga kredit per periode subscription; kredit yang tidak terpakai tidak rollover.
-            </p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[#0F172A]">Premium</p>
-            <p className="mt-1 text-sm leading-6 text-[#475569]">
-              Akses penuh selama subscription aktif tanpa tagihan satuan tambahan.
-            </p>
-          </div>
-        </section>
+        <CatalogAccessBanner
+          scenario={scenario}
+          condition={condition}
+          plusCreditsRemaining={plusCreditsRemaining}
+          activeLibraryCount={activeLibraryCount}
+          onRetryCondition={() => setCondition("normal")}
+        />
 
         <div className="mt-6 flex flex-col gap-4">
           <div

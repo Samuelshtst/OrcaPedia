@@ -1,0 +1,283 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/shared/lib/prisma";
+import { getCurrentSession } from "@/shared/lib/auth";
+import { recordAuditLog } from "@/shared/lib/audit";
+
+const LEVEL2_QUOTA_LIMIT = 3;
+const LEVEL2_COOLDOWN_MS = 5 * 60 * 60 * 1000; // 5 jam mulai setelah unit ke-3 (DEC-12-01)
+
+const consumeSchema = z.object({
+  learningUnitId: z.string().uuid("ID learning unit tidak valid."),
+  idempotencyKey: z.string().min(8).max(120).optional(),
+});
+
+async function expireStaleWindows(userId: string, now: Date) {
+  await prisma.learningLevel2QuotaWindow.updateMany({
+    where: {
+      userId,
+      windowStatus: "ACTIVE",
+      windowExpiresAt: { lte: now },
+    },
+    data: { windowStatus: "EXPIRED" },
+  });
+}
+
+async function hasActivePaidSubscription(userId: string): Promise<boolean> {
+  const paidOrder = await prisma.order.findFirst({
+    where: {
+      userId,
+      orderType: "SUBSCRIPTION",
+      orderStatus: "COMPLETED",
+    },
+    orderBy: { completedAt: "desc" },
+    include: { item: true },
+  });
+  const code = paidOrder?.item?.packageCodeSnapshot;
+  return code === "BASIC" || code === "PLUS" || code === "PREMIUM";
+}
+
+export async function handleGetLevel2Quota() {
+  const ctx = await getCurrentSession();
+  if (!ctx) {
+    return NextResponse.json({ ok: false, message: "Sesi tidak aktif." }, { status: 401 });
+  }
+
+  const now = new Date();
+  await expireStaleWindows(ctx.user.id, now);
+
+  const unlimited = await hasActivePaidSubscription(ctx.user.id);
+  const activeWindow = await prisma.learningLevel2QuotaWindow.findFirst({
+    where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
+    include: {
+      consumptions: {
+        where: { consumptionStatus: "CONSUMED" },
+        orderBy: { consumedAt: "asc" },
+      },
+    },
+  });
+
+  const consumedUnitIds = activeWindow?.consumptions.map((c) => c.learningUnitId) ?? [];
+  const limit = activeWindow?.quotaLimit ?? LEVEL2_QUOTA_LIMIT;
+
+  return NextResponse.json({
+    ok: true,
+    serverNow: now.toISOString(),
+    accessPath: unlimited ? "SUBSCRIPTION_UNLIMITED" : "FREE_QUOTA",
+    limit,
+    used: consumedUnitIds.length,
+    remaining: unlimited ? null : Math.max(0, limit - consumedUnitIds.length),
+    consumedUnitIds,
+    windowExpiresAt: activeWindow?.windowExpiresAt?.toISOString() ?? null,
+  });
+}
+
+export async function handleConsumeLevel2Quota(req: Request) {
+  const ctx = await getCurrentSession();
+  if (!ctx) {
+    return NextResponse.json({ ok: false, message: "Sesi tidak aktif." }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const parsed = consumeSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { ok: false, message: parsed.error.issues[0]?.message ?? "Payload tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const unit = await prisma.learningUnit.findUnique({
+    where: { id: parsed.data.learningUnitId },
+  });
+
+  if (
+    !unit ||
+    unit.levelCode !== "LEVEL_2" ||
+    unit.publicationStatus !== "PUBLISHED" ||
+    !unit.currentPublishedVersionId
+  ) {
+    return NextResponse.json(
+      { ok: false, code: "NOT_PUBLISHED", message: "Unit Level 2 tidak tersedia." },
+      { status: 404 }
+    );
+  }
+
+  const now = new Date();
+  const requestId = crypto.randomUUID();
+  const unlimited = await hasActivePaidSubscription(ctx.user.id);
+
+  if (unlimited) {
+    await prisma.learningLevel2AccessDecision.create({
+      data: {
+        userId: ctx.user.id,
+        learningUnitId: unit.id,
+        learningUnitVersionId: unit.currentPublishedVersionId,
+        accessPath: "SUBSCRIPTION_UNLIMITED",
+        decisionStatus: "GRANTED",
+        reasonCode: "SUBSCRIPTION_ACTIVE",
+        requestId,
+      },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      granted: true,
+      accessPath: "SUBSCRIPTION_UNLIMITED",
+      consumedNewSlot: false,
+    });
+  }
+
+  await expireStaleWindows(ctx.user.id, now);
+
+  const result = await prisma.$transaction(async (tx) => {
+    let window = await tx.learningLevel2QuotaWindow.findFirst({
+      where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
+      include: {
+        consumptions: { where: { consumptionStatus: "CONSUMED" } },
+      },
+    });
+
+    // Re-access unit yang sudah dikonsumsi pada window aktif tidak memotong slot lagi
+    const alreadyConsumed = window?.consumptions.some(
+      (c) => c.learningUnitId === unit.id
+    );
+    if (window && alreadyConsumed) {
+      await tx.learningLevel2AccessDecision.create({
+        data: {
+          userId: ctx.user.id,
+          learningUnitId: unit.id,
+          learningUnitVersionId: unit.currentPublishedVersionId,
+          quotaWindowId: window.id,
+          accessPath: "FREE_QUOTA",
+          decisionStatus: "GRANTED",
+          reasonCode: "ALREADY_CONSUMED",
+          requestId,
+        },
+      });
+      return {
+        granted: true,
+        consumedNewSlot: false,
+        used: window.consumptions.length,
+        limit: window.quotaLimit,
+        windowExpiresAt: window.windowExpiresAt,
+      };
+    }
+
+    if (window && window.consumptions.length >= window.quotaLimit) {
+      await tx.learningLevel2AccessDecision.create({
+        data: {
+          userId: ctx.user.id,
+          learningUnitId: unit.id,
+          learningUnitVersionId: unit.currentPublishedVersionId,
+          quotaWindowId: window.id,
+          accessPath: "FREE_QUOTA",
+          decisionStatus: "DENIED",
+          reasonCode: "QUOTA_EXHAUSTED",
+          requestId,
+        },
+      });
+      return {
+        granted: false,
+        consumedNewSlot: false,
+        used: window.consumptions.length,
+        limit: window.quotaLimit,
+        windowExpiresAt: window.windowExpiresAt,
+      };
+    }
+
+    if (!window) {
+      window = await tx.learningLevel2QuotaWindow.create({
+        data: {
+          userId: ctx.user.id,
+          windowStartedAt: now,
+          windowExpiresAt: null, // DEC-12-01: timer belum berjalan sebelum unit ke-3
+          quotaLimit: LEVEL2_QUOTA_LIMIT,
+          windowStatus: "ACTIVE",
+        },
+        include: { consumptions: true },
+      });
+    }
+
+    const idempotencyKey =
+      parsed.data.idempotencyKey ?? `l2:${window.id}:${unit.id}`;
+
+    await tx.learningLevel2QuotaConsumption.create({
+      data: {
+        quotaWindowId: window.id,
+        userId: ctx.user.id,
+        learningUnitId: unit.id,
+        learningUnitVersionId: unit.currentPublishedVersionId!,
+        consumedAt: now,
+        consumptionStatus: "CONSUMED",
+        idempotencyKey,
+      },
+    });
+
+    const newUsed = window.consumptions.length + 1;
+    let newExpiresAt = window.windowExpiresAt;
+    if (newUsed >= window.quotaLimit && !newExpiresAt) {
+      newExpiresAt = new Date(now.getTime() + LEVEL2_COOLDOWN_MS);
+      await tx.learningLevel2QuotaWindow.update({
+        where: { id: window.id },
+        data: { windowExpiresAt: newExpiresAt },
+      });
+    }
+
+    await tx.learningLevel2AccessDecision.create({
+      data: {
+        userId: ctx.user.id,
+        learningUnitId: unit.id,
+        learningUnitVersionId: unit.currentPublishedVersionId,
+        quotaWindowId: window.id,
+        accessPath: "FREE_QUOTA",
+        decisionStatus: "GRANTED",
+        reasonCode: "QUOTA_AVAILABLE",
+        requestId,
+      },
+    });
+
+    return {
+      granted: true,
+      consumedNewSlot: true,
+      used: newUsed,
+      limit: window.quotaLimit,
+      windowExpiresAt: newExpiresAt,
+    };
+  });
+
+  await recordAuditLog({
+    eventType: result.granted ? "LEVEL2_QUOTA_CONSUMED" : "LEVEL2_QUOTA_DENIED",
+    moduleCode: "PB-12",
+    actorUserId: ctx.user.id,
+    targetEntity: "learning_units",
+    targetId: unit.id,
+    result: result.granted ? "SUCCESS" : "BLOCKED",
+  });
+
+  if (!result.granted) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "QUOTA_EXHAUSTED",
+        message: "Kuota gratis 3 unit Level 2 Anda sedang habis. Tunggu hingga waktu reset berakhir.",
+        used: result.used,
+        limit: result.limit,
+        windowExpiresAt: result.windowExpiresAt?.toISOString() ?? null,
+      },
+      { status: 429 }
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    granted: true,
+    accessPath: "FREE_QUOTA",
+    consumedNewSlot: result.consumedNewSlot,
+    used: result.used,
+    limit: result.limit,
+    remaining: Math.max(0, result.limit - result.used),
+    windowExpiresAt: result.windowExpiresAt?.toISOString() ?? null,
+  });
+}

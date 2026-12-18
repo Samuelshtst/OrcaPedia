@@ -1,0 +1,186 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/shared/lib/prisma";
+import { getCurrentSession, hasRole } from "@/shared/lib/auth";
+import { recordAuditLog } from "@/shared/lib/audit";
+import { decimalToNumber } from "@/shared/lib/format";
+
+const updatePreviewConfigSchema = z.object({
+  contentId: z.string().uuid(),
+  previewEnabled: z.boolean(),
+  previewLimitPercent: z.number().min(0).max(50).nullable().optional(),
+  previewLimitSeconds: z.number().int().min(0).max(180).nullable().optional(),
+  reason: z.string().trim().min(5, "Alasan perubahan konfigurasi preview wajib diisi."),
+});
+
+export async function handleListLevel3Units() {
+  const ctx = await getCurrentSession();
+  const units = await prisma.learningUnit.findMany({
+    where: { levelCode: "LEVEL_3", publicationStatus: "PUBLISHED" },
+    include: {
+      currentPublishedVersion: {
+        include: {
+          contents: {
+            orderBy: { displayOrder: "asc" },
+            include: {
+              articleVersion: { select: { id: true, title: true, previewContent: true, bodyContent: true } },
+              videoVersion: { select: { id: true, title: true, durationSeconds: true, previewDurationSeconds: true } },
+            },
+          },
+        },
+      },
+      purchaseOffer: {
+        include: {
+          versions: {
+            where: { versionStatus: "PUBLISHED" },
+            orderBy: { versionNumber: "desc" },
+            take: 1,
+          },
+        },
+      },
+    },
+    orderBy: { unitCode: "asc" },
+  });
+
+  const ownedSet = new Set<string>();
+  let hasPremium = false;
+
+  if (ctx) {
+    const [purchases, latestSubOrder] = await Promise.all([
+      prisma.userLearningUnitPurchase.findMany({
+        where: { userId: ctx.user.id, entitlementStatus: "ACTIVE" },
+        select: { learningUnitId: true },
+      }),
+      prisma.order.findFirst({
+        where: {
+          userId: ctx.user.id,
+          orderType: "SUBSCRIPTION",
+          orderStatus: "COMPLETED",
+        },
+        orderBy: { completedAt: "desc" },
+        include: { item: true },
+      }),
+    ]);
+    purchases.forEach((p) => ownedSet.add(p.learningUnitId));
+    hasPremium = latestSubOrder?.item?.packageCodeSnapshot === "PREMIUM";
+  }
+
+  return NextResponse.json({
+    ok: true,
+    units: units.map((u) => {
+      const accessMode = ownedSet.has(u.id)
+        ? "PURCHASED"
+        : hasPremium
+          ? "PREMIUM_SUBSCRIPTION"
+          : "PREVIEW_ONLY";
+      const offerVer = u.purchaseOffer?.versions[0] ?? null;
+
+      return {
+        id: u.id,
+        unitCode: u.unitCode,
+        slug: u.slug,
+        title: u.title,
+        accessMode,
+        offer: offerVer
+          ? {
+              offerVersionId: offerVer.id,
+              priceAmount: Number(offerVer.priceAmount),
+              currencyCode: offerVer.currencyCode,
+            }
+          : null,
+        contents:
+          u.currentPublishedVersion?.contents.map((c) => ({
+            id: c.id,
+            contentType: c.contentType,
+            previewEnabled: c.previewEnabled,
+            previewLimitPercent: decimalToNumber(c.previewLimitPercent),
+            previewLimitSeconds: c.previewLimitSeconds,
+            title:
+              c.contentType === "ARTICLE"
+                ? c.articleVersion?.title
+                : c.videoVersion?.title,
+            // DT-13: preview tidak boleh mengirim body penuh ke client!
+            previewText:
+              c.contentType === "ARTICLE" && c.previewEnabled
+                ? c.articleVersion?.previewContent ?? null
+                : null,
+            fullBody:
+              c.contentType === "ARTICLE" && accessMode !== "PREVIEW_ONLY"
+                ? c.articleVersion?.bodyContent ?? null
+                : null,
+          })) ?? [],
+      };
+    }),
+  });
+}
+
+export async function handleUpdateLevel3PreviewConfig(req: Request) {
+  const ctx = await getCurrentSession();
+  if (!ctx || !hasRole(ctx.user, ["CONTENT_MANAGER", "REVIEWER", "ADMIN"])) {
+    return NextResponse.json(
+      { ok: false, code: "FORBIDDEN", message: "Akses ditolak. Memerlukan peran Content Manager, Reviewer, atau Admin." },
+      { status: 403 }
+    );
+  }
+
+  const body = await req.json();
+  const parsed = updatePreviewConfigSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { ok: false, message: parsed.error.issues[0]?.message ?? "Konfigurasi preview tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const content = await prisma.learningUnitVersionContent.findUnique({
+    where: { id: parsed.data.contentId },
+  });
+  if (!content) {
+    return NextResponse.json({ ok: false, message: "Konten unit tidak ditemukan." }, { status: 404 });
+  }
+
+  // DT-13: tepat satu limit terisi sesuai contentType saat previewEnabled = true
+  const isArticle = content.contentType === "ARTICLE";
+  const nextPercent =
+    parsed.data.previewEnabled && isArticle
+      ? (parsed.data.previewLimitPercent ?? 20)
+      : null;
+  const nextSeconds =
+    parsed.data.previewEnabled && !isArticle
+      ? (parsed.data.previewLimitSeconds ?? 60)
+      : null;
+
+  const updated = await prisma.learningUnitVersionContent.update({
+    where: { id: content.id },
+    data: {
+      previewEnabled: parsed.data.previewEnabled,
+      previewLimitPercent: nextPercent,
+      previewLimitSeconds: nextSeconds,
+    },
+  });
+
+  await recordAuditLog({
+    eventType: "LEVEL3_PREVIEW_CONFIG_UPDATED",
+    moduleCode: "PB-13",
+    actorUserId: ctx.user.id,
+    actorType: "ADMIN",
+    targetEntity: "learning_unit_version_contents",
+    targetId: updated.id,
+    metadata: {
+      previewEnabled: updated.previewEnabled,
+      previewLimitPercent: decimalToNumber(updated.previewLimitPercent),
+      previewLimitSeconds: updated.previewLimitSeconds,
+      reason: parsed.data.reason,
+    },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    content: {
+      id: updated.id,
+      previewEnabled: updated.previewEnabled,
+      previewLimitPercent: decimalToNumber(updated.previewLimitPercent),
+      previewLimitSeconds: updated.previewLimitSeconds,
+    },
+  });
+}

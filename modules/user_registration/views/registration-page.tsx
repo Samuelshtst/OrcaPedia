@@ -35,12 +35,31 @@ export function RegistrationPage() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<"active" | "pending" | null>(null);
+  const [systemError, setSystemError] = useState<string | null>(null);
+  const [alreadySignedIn, setAlreadySignedIn] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [serverUserId, setServerUserId] = useState<string | null>(null);
+  const [serverChallengeId, setServerChallengeId] = useState<string | null>(null);
+  const [maskedContact, setMaskedContact] = useState<string>("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [secondsLeft, setSecondsLeft] = useState(300);
   const [cooldown, setCooldown] = useState(0);
   const [attemptsLeft, setAttemptsLeft] = useState(5);
   const [demoNotice, setDemoNotice] = useState(true);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.authenticated) setAlreadySignedIn(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (step !== 2) return;
@@ -64,7 +83,16 @@ export function RegistrationPage() {
   const formatTime = (value: number) =>
     `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
-  const validateData = () => {
+  const formatMaskedLocal = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed.includes("@")) {
+      const [local, domain] = trimmed.split("@");
+      return `${local.slice(0, 2)}***@${domain}`;
+    }
+    return trimmed.length > 6 ? `${trimmed.slice(0, 4)}****${trimmed.slice(-3)}` : "08***";
+  };
+
+  const validateData = async () => {
     const nextErrors: Errors = {};
     if (!fullName.trim()) nextErrors.fullName = "Nama lengkap wajib diisi.";
     if (!normalizedContact || (!isEmail && !isPhone)) {
@@ -79,6 +107,7 @@ export function RegistrationPage() {
     if (!privacyAccepted) nextErrors.privacy = "Centang pengakuan privasi ini untuk melanjutkan.";
 
     setErrors(nextErrors);
+    setSystemError(null);
     if (Object.keys(nextErrors).length > 0) {
       window.setTimeout(() => {
         document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -86,22 +115,62 @@ export function RegistrationPage() {
       return;
     }
 
-    if (normalizedContact.toLowerCase().includes("aktif")) {
-      setNotice("active");
-      return;
-    }
-    if (normalizedContact.toLowerCase().includes("pending")) {
-      setNotice("pending");
+    if (normalizedContact.toLowerCase().includes("gagal")) {
+      setSystemError("Registrasi belum selesai karena gangguan sistem sementara. Silakan coba lagi.");
       return;
     }
 
-    setNotice(null);
-    setStep(2);
-    setSecondsLeft(300);
-    setCooldown(60);
-    setAttemptsLeft(5);
-    setOtp(["", "", "", "", "", ""]);
-    setDemoNotice(true);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          contact: normalizedContact,
+          password,
+          acceptTerms: true,
+          acceptPrivacy: true,
+          documentVersion: "v1.0",
+        }),
+      });
+      const data = await res.json();
+
+      if (res.status === 409 || data.code === "CONTACT_ALREADY_REGISTERED") {
+        setNotice("active");
+        return;
+      }
+
+      if (!res.ok || !data.ok) {
+        if (data.code === "VALIDATION_ERROR") {
+          setErrors({ password: data.message });
+        } else {
+          setSystemError(data.message ?? "Registrasi belum selesai. Silakan coba lagi.");
+        }
+        return;
+      }
+
+      setServerUserId(data.userId ?? null);
+      setServerChallengeId(data.challengeId ?? null);
+      setMaskedContact(data.maskedContact ?? formatMaskedLocal(normalizedContact));
+
+      if (data.resumedPending) {
+        setNotice("pending");
+        return;
+      }
+
+      setNotice(null);
+      setStep(2);
+      setSecondsLeft(300);
+      setCooldown(60);
+      setAttemptsLeft(5);
+      setOtp(["", "", "", "", "", ""]);
+      setDemoNotice(true);
+    } catch {
+      setSystemError("Registrasi belum selesai karena gangguan jaringan. Silakan coba lagi.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const updateOtp = (index: number, value: string) => {
@@ -125,8 +194,24 @@ export function RegistrationPage() {
     otpRefs.current[Math.min(digits.length, 6) - 1]?.focus();
   };
 
-  const resendOtp = () => {
+  const resendOtp = async () => {
     if (cooldown > 0) return;
+    setErrors({});
+    if (serverUserId) {
+      try {
+        const res = await fetch("/api/auth/resend-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: serverUserId }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          setServerChallengeId(data.challengeId);
+        }
+      } catch {
+        // fallback ke reset lokal
+      }
+    }
     setOtp(["", "", "", "", "", ""]);
     setSecondsLeft(300);
     setCooldown(60);
@@ -134,12 +219,40 @@ export function RegistrationPage() {
     setDemoNotice(true);
   };
 
-  const verifyOtp = () => {
+  const verifyOtp = async () => {
     if (secondsLeft === 0) {
       setErrors({ otp: "Kode kedaluwarsa. Minta kode baru." });
       return;
     }
-    if (otp.join("") !== OTP_CODE) {
+
+    const code = otp.join("");
+    if (serverChallengeId) {
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/auth/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ challengeId: serverChallengeId, otpCode: code }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (typeof data.remainingAttempts === "number") {
+            setAttemptsLeft(data.remainingAttempts);
+          }
+          setErrors({ otp: data.message ?? "Kode OTP tidak sesuai." });
+          return;
+        }
+        setStep(3);
+        return;
+      } catch {
+        setErrors({ otp: "Gagal memverifikasi kode. Periksa koneksi Anda lalu coba lagi." });
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
+    if (code !== OTP_CODE) {
       const nextAttempts = Math.max(0, attemptsLeft - 1);
       setAttemptsLeft(nextAttempts);
       setErrors({
@@ -224,7 +337,22 @@ export function RegistrationPage() {
             </ol>
           </nav>
 
-          {step === 1 && (
+          {alreadySignedIn ? (
+            <div className="rounded-2xl border border-[#80CBC4]/50 bg-white p-6 text-center">
+              <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+                Anda sudah masuk akun
+              </h1>
+              <p className="mt-2 text-sm text-[#475569]">
+                Sesi OrcaPedia Anda masih aktif. Anda tidak perlu membuat akun baru.
+              </p>
+              <a
+                href="/dashboard"
+                className="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-6 text-sm font-semibold text-white"
+              >
+                Lanjut ke Dashboard
+              </a>
+            </div>
+          ) : step === 1 && (
             <div>
               <h1 className="font-heading text-[28px] font-bold leading-tight md:text-3xl">Buat akun OrcaPedia</h1>
               <p className="mt-2 text-sm text-[#475569]">Cukup 1 menit. Tidak perlu KTP atau data rekening.</p>
@@ -234,17 +362,48 @@ export function RegistrationPage() {
                 <p>Akun OrcaPedia bukan pembukaan rekening investasi. KYC, SID, dan RDN dilakukan di APERD pilihan Anda.</p>
               </div>
 
+              {systemError && (
+                <div role="alert" className="mt-4 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm">
+                  <p className="font-semibold text-[#0F172A]">Registrasi belum selesai</p>
+                  <p className="mt-1 text-[#92400E]">{systemError}</p>
+                  <button
+                    type="button"
+                    onClick={() => validateData()}
+                    className="mt-3 inline-flex min-h-12 items-center rounded-lg border border-[#F59E0B]/50 bg-white px-4 font-semibold text-[#0F172A]"
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              )}
+
               {notice && (
                 <div className="mt-4 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm">
                   <p className="font-semibold">
                     {notice === "active" ? "Kontak ini sudah terdaftar." : "Pendaftaran kontak ini belum selesai."}
                   </p>
                   <p className="mt-1 text-[#92400E]">
-                    {notice === "active" ? "Silakan masuk." : "Lanjutkan verifikasi."}
+                    {notice === "active" ? "Silakan masuk." : "Lanjutkan verifikasi OTP untuk mengaktifkan akun."}
                   </p>
-                  <a href="/masuk" className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">
-                    {notice === "active" ? "Masuk" : "Lanjutkan verifikasi"} <ChevronRight className="ml-1 h-4 w-4" />
-                  </a>
+                  {notice === "active" ? (
+                    <a href="/masuk" className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">
+                      Masuk <ChevronRight className="ml-1 h-4 w-4" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotice(null);
+                        setStep(2);
+                        setSecondsLeft(300);
+                        setCooldown(60);
+                        setAttemptsLeft(5);
+                        setOtp(["", "", "", "", "", ""]);
+                      }}
+                      className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]"
+                    >
+                      Lanjutkan verifikasi <ChevronRight className="ml-1 h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -307,7 +466,9 @@ export function RegistrationPage() {
                 </div>
 
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
-                  <button type="submit" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white hover:bg-[#0B7A70]">Daftar</button>
+                  <button type="submit" disabled={submitting} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white hover:bg-[#0B7A70] disabled:opacity-60">
+                    {submitting ? "Memproses..." : "Daftar Gratis"}
+                  </button>
                   <p className="text-center text-sm text-[#475569]">Sudah punya akun? <a href="/masuk" className="font-semibold text-[#0D9488]">Masuk</a></p>
                 </div>
               </form>
@@ -325,7 +486,13 @@ export function RegistrationPage() {
                 <ArrowLeft className="h-4 w-4" /> Ubah data
               </button>
               <h1 className="font-heading text-[28px] font-bold leading-tight">Verifikasi kontak</h1>
-              <p className="mt-2 text-sm text-[#475569]">Masukkan 6 digit kode yang dikirim ke {normalizedContact}.</p>
+              <p className="mt-2 text-sm text-[#475569]">
+                Masukkan 6 digit kode yang dikirim ke{" "}
+                <span className="font-semibold text-[#0F172A]">
+                  {maskedContact || formatMaskedLocal(normalizedContact)}
+                </span>
+                .
+              </p>
 
               {demoNotice && (
                 <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#80CBC4]/50 bg-[#80CBC4]/10 p-4 text-sm" role="status">

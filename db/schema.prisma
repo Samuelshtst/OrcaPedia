@@ -1,0 +1,2066 @@
+// ============================================================================
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-18 + Centralized Audit)
+// Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
+//
+// Kompatibilitas Dual-Provider:
+// - Lokal: provider = "sqlite" (DATABASE_URL="file:./dev.db")
+// - Produksi (Vercel/Neon): ubah provider = "postgresql" sebelum push ke main.
+// - Tidak menggunakan atribut/tipe khusus SQLite ataupun @db.* khusus PG.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS (Lintas Domain)
+// ============================================================================
+
+enum UserRole {
+  USER
+  CONTENT_MANAGER
+  REVIEWER
+  PAYMENT_OPS
+  ADMIN
+}
+
+enum ContactType {
+  EMAIL
+  PHONE
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+enum ConsentType {
+  TERMS_OF_SERVICE
+  PRIVACY_NOTICE_ACKNOWLEDGEMENT
+  MARKETING_COMMUNICATION
+}
+
+enum VerificationChannel {
+  EMAIL
+  SMS
+}
+
+enum VerificationPurpose {
+  REGISTRATION
+  CONTACT_CHANGE
+}
+
+enum ContactChangeStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  EXPIRED
+  CANCELED
+  REJECTED
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum SessionRevocationReason {
+  USER_LOGOUT
+  ADMIN_REVOKE
+  SECURITY_ACTION
+  EXPIRED
+}
+
+enum TemplatePublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum RiskQuestionCategory {
+  INVESTMENT_GOAL
+  INVESTMENT_HORIZON
+  LOSS_TOLERANCE
+  FINANCIAL_CONDITION
+  INVESTMENT_EXPERIENCE
+  INVESTMENT_KNOWLEDGE
+}
+
+enum RiskQuestionType {
+  SINGLE_CHOICE
+}
+
+enum RiskAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  ABANDONED
+}
+
+enum GovernedRuleStatus {
+  DRAFT
+  UNDER_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+// BR-07 & BR-08: HANYA 3 kategori risiko. Status Belum Siap terpisah di PB-07.
+enum RiskCategory {
+  CONSERVATIVE
+  MODERATE
+  AGGRESSIVE
+}
+
+enum ReadinessOperator {
+  OPTION_MATCH
+  ANSWER_PRESENT
+}
+
+enum ReadinessCriterionOutcome {
+  BLOCKS_READINESS
+  SUPPORTS_READINESS
+  INFORMATIONAL
+}
+
+enum LearningPathItemRole {
+  CORE
+  OPTIONAL
+}
+
+enum LearningPathAssignmentStatus {
+  ACTIVE
+  COMPLETED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum EducationLevelCode {
+  LEVEL_1
+  LEVEL_2
+  LEVEL_3
+}
+
+enum MasterPublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EditorialVersionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+  SUPERSEDED
+}
+
+enum ArticleBodyFormat {
+  MARKDOWN
+  RICH_TEXT_JSON
+}
+
+enum TopicStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum MediaProcessingStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  NOT_REQUIRED
+}
+
+enum VideoTrackType {
+  SUBTITLE
+  CAPTION
+  TRANSCRIPT
+}
+
+enum VideoTrackStatus {
+  DRAFT
+  READY
+  PUBLISHED
+  INVALID
+  ARCHIVED
+}
+
+enum LearningContentType {
+  ARTICLE
+  VIDEO
+}
+
+enum LearningContentRole {
+  CORE
+  SUPPLEMENTARY
+}
+
+enum Level2QuotaWindowStatus {
+  ACTIVE
+  EXPIRED
+  CLOSED
+}
+
+enum Level2ConsumptionStatus {
+  CONSUMED
+  REVERSED
+  ADJUSTED
+}
+
+enum Level2AccessPath {
+  FREE_QUOTA
+  SUBSCRIPTION_UNLIMITED
+}
+
+enum AccessDecisionStatus {
+  GRANTED
+  DENIED
+  ERROR
+}
+
+enum LearningProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum LearningActivityEventType {
+  ARTICLE_OPENED
+  ARTICLE_PROGRESS_UPDATED
+  ARTICLE_COMPLETED
+  VIDEO_PLAYBACK_STARTED
+  VIDEO_PROGRESS_UPDATED
+  VIDEO_PLAYBACK_ENDED
+  UNIT_OPENED
+  ASSESSMENT_STARTED
+  ASSESSMENT_SUBMITTED
+}
+
+enum ActivityEventProcessingStatus {
+  RECEIVED
+  PROCESSED
+  REJECTED
+  RETRY_PENDING
+}
+
+enum LearningAssessmentStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+  SUPERSEDED
+  ARCHIVED
+}
+
+enum LearningAssessmentQuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+}
+
+enum LearningAssessmentAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADING
+  GRADED
+  ABANDONED
+}
+
+enum SubscriptionPackageCode {
+  FREE
+  BASIC
+  PLUS
+  PREMIUM
+}
+
+enum CatalogMasterStatus {
+  ACTIVE
+  RETIRED
+}
+
+enum PackageVersionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  REJECTED
+  RETIRED
+}
+
+enum PackageAccessTermMode {
+  NO_EXPIRY
+  SUBSCRIPTION_PERIOD
+}
+
+enum SubscriptionBenefitCode {
+  LEVEL_1_ACCESS
+  LEVEL_2_ACCESS
+  LEVEL_3_ACCESS
+  QUIZ_PROGRESS
+  FFS_LAB
+  ADVANCED_SIMULATION
+  SONAR_PREMIUM_INSIGHT
+}
+
+enum BenefitAccessMode {
+  FULL
+  LIMITED
+  PREVIEW_ONLY
+  PURCHASE_SEPARATELY
+  NO_ACCESS
+  BASIC_FEATURES
+}
+
+enum PurchaseOfferVersionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  PAUSED
+  REJECTED
+  RETIRED
+}
+
+enum PurchaseEntitlementStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum OrderType {
+  SUBSCRIPTION
+  CONTENT_PURCHASE
+}
+
+enum OrderStatus {
+  CREATED
+  AWAITING_PAYMENT
+  PAYMENT_CONFIRMED
+  FULFILLMENT_PENDING
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  REVIEW_REQUIRED
+}
+
+enum SubscriptionAction {
+  NEW
+  RENEWAL
+  UPGRADE
+}
+
+enum CheckoutMode {
+  SIMULATED
+  LIVE
+}
+
+enum OrderItemType {
+  SUBSCRIPTION_PACKAGE
+  LEVEL_3_LEARNING_UNIT
+}
+
+enum PaymentMethodType {
+  QRIS
+  VIRTUAL_ACCOUNT
+  E_WALLET
+  SIMULATED
+}
+
+enum PaymentMethodLifecycleStatus {
+  PLANNED
+  PENDING_APPROVAL
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+enum PaymentMethodCheckoutMode {
+  LIVE
+  SIMULATED
+  BOTH
+}
+
+enum ProviderEnvironment {
+  SANDBOX
+  STAGING
+  PRODUCTION
+  DEMO
+}
+
+enum ProviderCapabilityStatus {
+  UNKNOWN
+  PENDING_TEST
+  READY
+  UNAVAILABLE
+  REVOKED
+}
+
+enum PaymentMethodChangeType {
+  CREATE
+  ACTIVATE
+  DEACTIVATE
+  MAINTENANCE
+  REACTIVATE
+  RETIRE
+  CONFIG_UPDATE
+  APPROVAL
+  REJECTION
+  PROVIDER_UNAVAILABLE
+}
+
+// ============================================================================
+// GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
+// ============================================================================
+
+model User {
+  id                String        @id @default(uuid())
+  fullName          String        @map("full_name")
+  contactType       ContactType   @map("contact_type")
+  contactValue      String        @map("contact_value")
+  passwordHash      String        @map("password_hash")
+  role              UserRole      @default(USER)
+  accountStatus     AccountStatus @default(PENDING_VERIFICATION) @map("account_status")
+  contactVerifiedAt DateTime?     @map("contact_verified_at")
+  lastLoginAt       DateTime?     @map("last_login_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  // Relations: PB-02, PB-03, PB-04
+  consents              UserConsent[]
+  verificationChallenges VerificationChallenge[]
+  sessions              UserSession[]
+  contactChangeRequests UserContactChangeRequest[]
+
+  // Relations: PB-05, PB-06, PB-07, PB-08
+  riskAssessmentAttempts          RiskAssessmentAttempt[]
+  approvedRiskScoringRuleSets     RiskScoringRuleSet[]             @relation("RiskScoringRuleSetApprover")
+  approvedReadinessRuleSets       FinancialReadinessRuleSet[]      @relation("ReadinessRuleSetApprover")
+  approvedAllocationSets          AssetAllocationIllustrationSet[] @relation("AllocationSetApprover")
+  financialReadinessResults       FinancialReadinessResult[]
+  approvedLearningPathTemplates   LearningPathTemplate[]           @relation("LearningPathTemplateApprover")
+  learningPathAssignments         UserLearningPathAssignment[]
+
+  // Relations: PB-09, PB-10, PB-11
+  createdTopics           EducationTopic[]                 @relation("EducationTopicCreator")
+  ownedArticles           EducationArticle[]               @relation("ArticleOwner")
+  createdArticles         EducationArticle[]               @relation("ArticleCreator")
+  authoredArticleVersions EducationArticleVersion[]        @relation("ArticleVersionAuthor")
+  reviewedArticleVersions EducationArticleVersion[]        @relation("ArticleVersionReviewer")
+  ownedVideos             EducationVideo[]                 @relation("VideoOwner")
+  createdVideos           EducationVideo[]                 @relation("VideoCreator")
+  authoredVideoVersions   EducationVideoVersion[]          @relation("VideoVersionAuthor")
+  reviewedVideoVersions   EducationVideoVersion[]          @relation("VideoVersionReviewer")
+  createdVideoTracks      EducationVideoVersionTextTrack[] @relation("VideoTrackCreator")
+  verifiedVideoSources    EducationVideoSource[]           @relation("VideoSourceVerifier")
+  ownedLearningUnits      LearningUnit[]                   @relation("LearningUnitOwner")
+  createdLearningUnits    LearningUnit[]                   @relation("LearningUnitCreator")
+  authoredUnitVersions    LearningUnitVersion[]            @relation("LearningUnitVersionAuthor")
+  reviewedUnitVersions    LearningUnitVersion[]            @relation("LearningUnitVersionReviewer")
+
+  // Relations: PB-12, PB-14
+  level2QuotaWindows      LearningLevel2QuotaWindow[]
+  level2QuotaConsumptions LearningLevel2QuotaConsumption[]
+  level2AccessDecisions   LearningLevel2AccessDecision[]
+  unitProgress            UserLearningUnitProgress[]
+  contentProgress         UserLearningContentProgress[]
+  activityEvents          LearningActivityEvent[]
+  createdAssessments      LearningAssessment[]             @relation("LearningAssessmentCreator")
+  reviewedAssessments     LearningAssessment[]             @relation("LearningAssessmentReviewer")
+  assessmentAttempts      LearningAssessmentAttempt[]
+
+  // Relations: PB-15, PB-16, PB-17, PB-18, Audit
+  createdPackageVersions  SubscriptionPackageVersion[]       @relation("PackageVersionCreator")
+  approvedPackageVersions SubscriptionPackageVersion[]       @relation("PackageVersionApprover")
+  createdPurchaseOffers   LearningUnitPurchaseOffer[]        @relation("PurchaseOfferCreator")
+  updatedPurchaseOffers   LearningUnitPurchaseOffer[]        @relation("PurchaseOfferUpdater")
+  createdOfferVersions    LearningUnitPurchaseOfferVersion[] @relation("OfferVersionCreator")
+  approvedOfferVersions   LearningUnitPurchaseOfferVersion[] @relation("OfferVersionApprover")
+  unitPurchases           UserLearningUnitPurchase[]
+  orders                  Order[]
+  paymentMethodHistory    PaymentMethodStatusHistory[]       @relation("PaymentMethodHistoryActor")
+  auditLogs               AuditLog[]                         @relation("AuditLogActor")
+
+  @@unique([contactType, contactValue])
+  @@index([accountStatus])
+  @@map("users")
+}
+
+model UserConsent {
+  id              String      @id @default(uuid())
+  userId          String      @map("user_id")
+  consentType     ConsentType @map("consent_type")
+  documentVersion String      @map("document_version")
+  accepted        Boolean
+  acceptedAt      DateTime?   @map("accepted_at")
+  actionAt        DateTime    @default(now()) @map("action_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, consentType, actionAt])
+  @@map("user_consents")
+}
+
+model UserContactChangeRequest {
+  id              String              @id @default(uuid())
+  userId          String              @map("user_id")
+  newContactType  ContactType         @map("new_contact_type")
+  newContactValue String              @map("new_contact_value")
+  status          ContactChangeStatus @default(PENDING_VERIFICATION)
+  expiresAt       DateTime            @map("expires_at")
+  verifiedAt      DateTime?           @map("verified_at")
+  canceledAt      DateTime?           @map("canceled_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  user       User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  challenges VerificationChallenge[]
+
+  @@index([userId, status])
+  @@index([newContactType, newContactValue])
+  @@map("user_contact_change_requests")
+}
+
+model VerificationChallenge {
+  id                     String              @id @default(uuid())
+  userId                 String              @map("user_id")
+  purpose                VerificationPurpose @default(REGISTRATION)
+  contactChangeRequestId String?             @map("contact_change_request_id")
+  channel                VerificationChannel
+  otpHash                String              @map("otp_hash")
+  expiresAt              DateTime            @map("expires_at")
+  attemptsUsed           Int                 @default(0) @map("attempts_used")
+  maxAttempts            Int                 @default(5) @map("max_attempts")
+  resendCount            Int                 @default(0) @map("resend_count")
+  sentAt                 DateTime?           @map("sent_at")
+  consumedAt             DateTime?           @map("consumed_at")
+  invalidatedAt          DateTime?           @map("invalidated_at")
+  createdAt              DateTime            @default(now()) @map("created_at")
+
+  user                 User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  contactChangeRequest UserContactChangeRequest? @relation(fields: [contactChangeRequestId], references: [id], onDelete: Restrict)
+
+  @@index([userId, purpose, createdAt])
+  @@index([contactChangeRequestId])
+  @@map("verification_challenges")
+}
+
+model UserSession {
+  id               String                   @id @default(uuid())
+  userId           String                   @map("user_id")
+  sessionTokenHash String                   @unique @map("session_token_hash")
+  status           SessionStatus            @default(ACTIVE)
+  issuedAt         DateTime                 @default(now()) @map("issued_at")
+  lastActivityAt   DateTime                 @default(now()) @map("last_activity_at")
+  expiresAt        DateTime                 @map("expires_at")
+  revokedAt        DateTime?                @map("revoked_at")
+  revocationReason SessionRevocationReason? @map("revocation_reason")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status, expiresAt])
+  @@map("user_sessions")
+}
+
+// ============================================================================
+// GRUP 2: RISK PROFILING ASSESSMENT & SCORING (PB-05, PB-06)
+// ============================================================================
+
+model RiskAssessmentTemplate {
+  id                   String                    @id @default(uuid())
+  templateCode         String                    @map("template_code")
+  name                 String
+  version              Int
+  status               TemplatePublicationStatus @default(DRAFT)
+  effectiveFrom        DateTime?                 @map("effective_from")
+  effectiveUntil       DateTime?                 @map("effective_until")
+  publishedAt          DateTime?                 @map("published_at")
+  supersedesTemplateId String?                   @map("supersedes_template_id")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
+
+  supersedesTemplate RiskAssessmentTemplate?  @relation("TemplateSupersedes", fields: [supersedesTemplateId], references: [id], onDelete: SetNull)
+  supersededBy       RiskAssessmentTemplate[] @relation("TemplateSupersedes")
+
+  questions          RiskAssessmentQuestion[]
+  attempts           RiskAssessmentAttempt[]
+  scoringRuleSets    RiskScoringRuleSet[]
+  readinessRuleSets  FinancialReadinessRuleSet[]
+
+  @@unique([templateCode, version])
+  @@index([status, effectiveFrom, effectiveUntil])
+  @@map("risk_assessment_templates")
+}
+
+model RiskAssessmentQuestion {
+  id           String               @id @default(uuid())
+  templateId   String               @map("template_id")
+  questionCode String               @map("question_code")
+  category     RiskQuestionCategory
+  questionText String               @map("question_text")
+  helperText   String?              @map("helper_text")
+  questionType RiskQuestionType     @default(SINGLE_CHOICE) @map("question_type")
+  isRequired   Boolean              @default(true) @map("is_required")
+  displayOrder Int                  @map("display_order")
+  isActive     Boolean              @default(true) @map("is_active")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  template            RiskAssessmentTemplate        @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  options             RiskAssessmentOption[]
+  answers             RiskAssessmentAnswer[]
+  scoringRules        RiskScoringQuestionRule[]
+  scoringOptionRules  RiskScoringOptionRule[]
+  scoreDetails        RiskAssessmentScoreDetail[]
+  readinessCriteria   FinancialReadinessCriterion[]
+
+  @@unique([templateId, questionCode])
+  @@unique([templateId, displayOrder])
+  @@index([templateId, isActive, displayOrder])
+  @@map("risk_assessment_questions")
+}
+
+model RiskAssessmentOption {
+  id           String   @id @default(uuid())
+  questionId   String   @map("question_id")
+  optionCode   String   @map("option_code")
+  optionLabel  String   @map("option_label")
+  helperText   String?  @map("helper_text")
+  displayOrder Int      @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  question                 RiskAssessmentQuestion              @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  answers                  RiskAssessmentAnswer[]
+  scoringOptionRules       RiskScoringOptionRule[]
+  scoreDetails             RiskAssessmentScoreDetail[]
+  readinessCriterionOption FinancialReadinessCriterionOption[]
+
+  @@unique([questionId, optionCode])
+  @@unique([questionId, displayOrder])
+  @@unique([id, questionId])
+  @@map("risk_assessment_options")
+}
+
+model RiskAssessmentAttempt {
+  id          String            @id @default(uuid())
+  userId      String            @map("user_id")
+  templateId  String            @map("template_id")
+  status      RiskAttemptStatus @default(IN_PROGRESS)
+  startedAt   DateTime          @default(now()) @map("started_at")
+  lastSavedAt DateTime?         @map("last_saved_at")
+  submittedAt DateTime?         @map("submitted_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  user             User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  template         RiskAssessmentTemplate     @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  answers          RiskAssessmentAnswer[]
+  scoringResults   RiskAssessmentResult[]
+  readinessResults FinancialReadinessResult[]
+
+  @@index([userId, status, updatedAt])
+  @@index([templateId, status])
+  @@map("risk_assessment_attempts")
+}
+
+model RiskAssessmentAnswer {
+  id               String   @id @default(uuid())
+  attemptId        String   @map("attempt_id")
+  questionId       String   @map("question_id")
+  selectedOptionId String   @map("selected_option_id")
+  answeredAt       DateTime @default(now()) @map("answered_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  attempt        RiskAssessmentAttempt       @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question       RiskAssessmentQuestion      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption RiskAssessmentOption        @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+  scoreDetails   RiskAssessmentScoreDetail[]
+
+  @@unique([attemptId, questionId])
+  @@index([selectedOptionId])
+  @@map("risk_assessment_answers")
+}
+
+model RiskScoringRuleSet {
+  id                       String             @id @default(uuid())
+  templateId               String             @map("template_id")
+  ruleSetCode              String             @map("rule_set_code")
+  version                  Int
+  calculationMethodCode    String?            @map("calculation_method_code")
+  calculationMethodVersion String?            @map("calculation_method_version")
+  scoreScaleMin            Decimal?           @map("score_scale_min")
+  scoreScaleMax            Decimal?           @map("score_scale_max")
+  status                   GovernedRuleStatus @default(DRAFT)
+  effectiveFrom            DateTime?          @map("effective_from")
+  effectiveUntil           DateTime?          @map("effective_until")
+  publishedAt              DateTime?          @map("published_at")
+  archivedAt               DateTime?          @map("archived_at")
+  approvedByUserId         String?            @map("approved_by_user_id")
+  approvedAt               DateTime?          @map("approved_at")
+  changeNote               String?            @map("change_note")
+  createdAt                DateTime           @default(now()) @map("created_at")
+  updatedAt                DateTime           @updatedAt @map("updated_at")
+
+  template            RiskAssessmentTemplate          @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  approvedBy          User?                           @relation("RiskScoringRuleSetApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  questionRules       RiskScoringQuestionRule[]
+  optionRules         RiskScoringOptionRule[]
+  classificationBands RiskScoringClassificationBand[]
+  results             RiskAssessmentResult[]
+
+  @@unique([templateId, ruleSetCode, version])
+  @@index([templateId, status, effectiveFrom, effectiveUntil])
+  @@map("risk_scoring_rule_sets")
+}
+
+model RiskScoringQuestionRule {
+  id           String   @id @default(uuid())
+  ruleSetId    String   @map("rule_set_id")
+  questionId   String   @map("question_id")
+  isScored     Boolean  @default(true) @map("is_scored")
+  weightFactor Decimal? @map("weight_factor")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  ruleSet     RiskScoringRuleSet      @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+  question    RiskAssessmentQuestion  @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  optionRules RiskScoringOptionRule[]
+
+  @@unique([ruleSetId, questionId])
+  @@unique([id, questionId])
+  @@map("risk_scoring_question_rules")
+}
+
+model RiskScoringOptionRule {
+  id             String   @id @default(uuid())
+  ruleSetId      String   @map("rule_set_id")
+  questionRuleId String   @map("question_rule_id")
+  questionId     String   @map("question_id")
+  optionId       String   @map("option_id")
+  scoreValue     Decimal? @map("score_value")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  ruleSet      RiskScoringRuleSet      @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+  questionRule RiskScoringQuestionRule @relation(fields: [questionRuleId], references: [id], onDelete: Restrict)
+  question     RiskAssessmentQuestion  @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  option       RiskAssessmentOption    @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@unique([questionRuleId, optionId])
+  @@index([ruleSetId, questionId, optionId])
+  @@map("risk_scoring_option_rules")
+}
+
+model RiskScoringClassificationBand {
+  id           String       @id @default(uuid())
+  ruleSetId    String       @map("rule_set_id")
+  riskCategory RiskCategory @map("risk_category")
+  scoreMin     Decimal      @map("score_min")
+  scoreMax     Decimal      @map("score_max")
+  minInclusive Boolean      @default(true) @map("min_inclusive")
+  maxInclusive Boolean      @default(true) @map("max_inclusive")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  ruleSet RiskScoringRuleSet @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+
+  @@unique([ruleSetId, riskCategory])
+  @@index([ruleSetId, scoreMin, scoreMax])
+  @@map("risk_scoring_classification_bands")
+}
+
+model RiskAssessmentResult {
+  id                       String       @id @default(uuid())
+  attemptId                String       @map("attempt_id")
+  ruleSetId                String       @map("rule_set_id")
+  totalScore               Decimal      @map("total_score")
+  riskCategory             RiskCategory @map("risk_category")
+  calculationMethodCode    String       @map("calculation_method_code")
+  calculationMethodVersion String       @map("calculation_method_version")
+  calculatedAt             DateTime     @default(now()) @map("calculated_at")
+  isCurrent                Boolean      @default(true) @map("is_current")
+  supersedesResultId       String?      @map("supersedes_result_id")
+  createdAt                DateTime     @default(now()) @map("created_at")
+
+  attempt                 RiskAssessmentAttempt        @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  ruleSet                 RiskScoringRuleSet           @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+  supersedesResult        RiskAssessmentResult?        @relation("ResultSupersedes", fields: [supersedesResultId], references: [id], onDelete: SetNull)
+  supersededBy            RiskAssessmentResult[]       @relation("ResultSupersedes")
+  scoreDetails            RiskAssessmentScoreDetail[]
+  readinessResults        FinancialReadinessResult[]
+  learningPathAssignments UserLearningPathAssignment[]
+
+  @@unique([attemptId, ruleSetId])
+  @@index([attemptId, isCurrent])
+  @@map("risk_assessment_results")
+}
+
+model RiskAssessmentScoreDetail {
+  id                    String   @id @default(uuid())
+  resultId              String   @map("result_id")
+  answerId              String   @map("answer_id")
+  questionId            String   @map("question_id")
+  optionId              String   @map("option_id")
+  scoreValueSnapshot    Decimal? @map("score_value_snapshot")
+  weightFactorSnapshot  Decimal? @map("weight_factor_snapshot")
+  contributionValue     Decimal? @map("contribution_value")
+  calculationDetailCode String?  @map("calculation_detail_code")
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  result   RiskAssessmentResult   @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  answer   RiskAssessmentAnswer   @relation(fields: [answerId], references: [id], onDelete: Restrict)
+  question RiskAssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  option   RiskAssessmentOption   @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@unique([resultId, questionId])
+  @@index([resultId])
+  @@index([answerId])
+  @@index([questionId])
+  @@map("risk_assessment_score_details")
+}
+
+// ============================================================================
+// GRUP 3: FINANCIAL READINESS & ASSET ALLOCATION ILLUSTRATION (PB-07)
+// ============================================================================
+
+model FinancialReadinessRuleSet {
+  id                    String             @id @default(uuid())
+  templateId            String             @map("template_id")
+  ruleSetCode           String             @map("rule_set_code")
+  version               Int
+  evaluationMethodCode  String?            @map("evaluation_method_code")
+  aggregationMethodCode String?            @map("aggregation_method_code")
+  readyStatusCode       String?            @map("ready_status_code")
+  notReadyStatusCode    String?            @map("not_ready_status_code")
+  status                GovernedRuleStatus @default(DRAFT)
+  effectiveFrom         DateTime?          @map("effective_from")
+  effectiveUntil        DateTime?          @map("effective_until")
+  publishedAt           DateTime?          @map("published_at")
+  archivedAt            DateTime?          @map("archived_at")
+  approvedByUserId      String?            @map("approved_by_user_id")
+  approvedAt            DateTime?          @map("approved_at")
+  changeNote            String?            @map("change_note")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  template   RiskAssessmentTemplate        @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  approvedBy User?                         @relation("ReadinessRuleSetApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  criteria   FinancialReadinessCriterion[]
+  results    FinancialReadinessResult[]
+
+  @@unique([templateId, ruleSetCode, version])
+  @@index([templateId, status, effectiveFrom, effectiveUntil])
+  @@map("financial_readiness_rule_sets")
+}
+
+model FinancialReadinessCriterion {
+  id                 String                    @id @default(uuid())
+  ruleSetId          String                    @map("rule_set_id")
+  questionId         String                    @map("question_id")
+  criterionCode      String                    @map("criterion_code")
+  evaluationOperator ReadinessOperator         @map("evaluation_operator")
+  outcomeCode        ReadinessCriterionOutcome @map("outcome_code")
+  priorityOrder      Int?                      @map("priority_order")
+  isRequired         Boolean                   @default(true) @map("is_required")
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+
+  ruleSet  FinancialReadinessRuleSet           @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+  question RiskAssessmentQuestion              @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  options  FinancialReadinessCriterionOption[]
+
+  @@unique([ruleSetId, criterionCode])
+  @@unique([ruleSetId, questionId, criterionCode])
+  @@index([ruleSetId, questionId])
+  @@map("financial_readiness_criteria")
+}
+
+model FinancialReadinessCriterionOption {
+  id          String   @id @default(uuid())
+  criterionId String   @map("criterion_id")
+  optionId    String   @map("option_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  criterion FinancialReadinessCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  option    RiskAssessmentOption        @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@unique([criterionId, optionId])
+  @@index([criterionId])
+  @@index([optionId])
+  @@map("financial_readiness_criterion_options")
+}
+
+model AssetAllocationIllustrationSet {
+  id                    String             @id @default(uuid())
+  allocationSetCode     String             @map("allocation_set_code")
+  version               Int
+  riskCategory          RiskCategory       @map("risk_category")
+  title                 String
+  description           String?
+  allocationModelCode   String             @map("allocation_model_code")
+  status                GovernedRuleStatus @default(DRAFT)
+  effectiveFrom         DateTime?          @map("effective_from")
+  effectiveUntil        DateTime?          @map("effective_until")
+  publishedAt           DateTime?          @map("published_at")
+  archivedAt            DateTime?          @map("archived_at")
+  approvedByUserId      String?            @map("approved_by_user_id")
+  approvedAt            DateTime?          @map("approved_at")
+  disclaimerContentCode String?            @map("disclaimer_content_code")
+  changeNote            String?            @map("change_note")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  approvedBy       User?                                @relation("AllocationSetApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  components       AssetAllocationIllustrationComponent[]
+  readinessResults FinancialReadinessResult[]
+
+  @@unique([allocationSetCode, version, riskCategory])
+  @@index([riskCategory, status, effectiveFrom, effectiveUntil])
+  @@map("asset_allocation_illustration_sets")
+}
+
+model AssetAllocationIllustrationComponent {
+  id                   String   @id @default(uuid())
+  illustrationSetId    String   @map("illustration_set_id")
+  componentCode        String   @map("component_code")
+  displayLabel         String   @map("display_label")
+  allocationPercentage Decimal? @map("allocation_percentage")
+  description          String?
+  displayOrder         Int      @map("display_order")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  illustrationSet AssetAllocationIllustrationSet @relation(fields: [illustrationSetId], references: [id], onDelete: Restrict)
+
+  @@unique([illustrationSetId, componentCode], map: "uq_alloc_comp_code")
+  @@unique([illustrationSetId, displayOrder], map: "uq_alloc_comp_order")
+  @@index([illustrationSetId, displayOrder], map: "idx_alloc_comp_order")
+  @@map("asset_allocation_illustration_components")
+}
+
+model FinancialReadinessResult {
+  id                          String   @id @default(uuid())
+  userId                      String   @map("user_id")
+  attemptId                   String   @map("attempt_id")
+  riskAssessmentResultId      String   @map("risk_assessment_result_id")
+  ruleSetId                   String   @map("rule_set_id")
+  readinessStatus             String   @map("readiness_status")
+  reasonCodes                 Json?    @map("reason_codes")
+  allocationIllustrationSetId String?  @map("allocation_illustration_set_id")
+  evaluatedAt                 DateTime @default(now()) @map("evaluated_at")
+  createdAt                   DateTime @default(now()) @map("created_at")
+  updatedAt                   DateTime @updatedAt @map("updated_at")
+
+  user                      User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  attempt                   RiskAssessmentAttempt           @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  riskAssessmentResult      RiskAssessmentResult            @relation(fields: [riskAssessmentResultId], references: [id], onDelete: Restrict)
+  ruleSet                   FinancialReadinessRuleSet       @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+  allocationIllustrationSet AssetAllocationIllustrationSet? @relation(fields: [allocationIllustrationSetId], references: [id], onDelete: Restrict)
+  learningPathAssignments   UserLearningPathAssignment[]
+
+  @@unique([attemptId, ruleSetId])
+  @@index([userId, evaluatedAt])
+  @@index([attemptId])
+  @@index([ruleSetId, evaluatedAt])
+  @@index([riskAssessmentResultId])
+  @@map("financial_readiness_results")
+}
+
+// ============================================================================
+// GRUP 4: DASHBOARD & PERSONALIZED LEARNING PATH (PB-08)
+// ============================================================================
+
+model LearningPathTemplate {
+  id                        String             @id @default(uuid())
+  templateCode              String             @map("template_code")
+  version                   Int
+  title                     String
+  description               String?
+  targetRiskCategoryCode    RiskCategory?      @map("target_risk_category_code")
+  targetReadinessStatusCode String?            @map("target_readiness_status_code")
+  targetLearningStageCode   String?            @map("target_learning_stage_code")
+  matchPriority             Int                @default(0) @map("match_priority")
+  isFallback                Boolean            @default(false) @map("is_fallback")
+  status                    GovernedRuleStatus @default(DRAFT)
+  effectiveFrom             DateTime?          @map("effective_from")
+  effectiveUntil            DateTime?          @map("effective_until")
+  publishedAt               DateTime?          @map("published_at")
+  archivedAt                DateTime?          @map("archived_at")
+  approvedByUserId          String?            @map("approved_by_user_id")
+  approvedAt                DateTime?          @map("approved_at")
+  changeNote                String?            @map("change_note")
+  createdAt                 DateTime           @default(now()) @map("created_at")
+  updatedAt                 DateTime           @updatedAt @map("updated_at")
+
+  approvedBy  User?                        @relation("LearningPathTemplateApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  items       LearningPathTemplateItem[]
+  assignments UserLearningPathAssignment[]
+
+  @@unique([templateCode, version])
+  @@index([status, effectiveFrom, effectiveUntil])
+  @@index([targetReadinessStatusCode, targetRiskCategoryCode, targetLearningStageCode, matchPriority])
+  @@map("learning_path_templates")
+}
+
+model LearningPathTemplateItem {
+  id               String               @id @default(uuid())
+  templateId       String               @map("template_id")
+  learningUnitId   String               @map("learning_unit_id")
+  sequenceOrder    Int                  @map("sequence_order")
+  itemRole         LearningPathItemRole @default(CORE) @map("item_role")
+  reasonCode       String?              @map("reason_code")
+  displayRationale String?              @map("display_rationale")
+  isActive         Boolean              @default(true) @map("is_active")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  template     LearningPathTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  learningUnit LearningUnit         @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, sequenceOrder])
+  @@unique([templateId, learningUnitId])
+  @@map("learning_path_template_items")
+}
+
+model UserLearningPathAssignment {
+  id                         String                       @id @default(uuid())
+  userId                     String                       @map("user_id")
+  templateId                 String                       @map("template_id")
+  riskAssessmentResultId     String?                      @map("risk_assessment_result_id")
+  financialReadinessResultId String?                      @map("financial_readiness_result_id")
+  learningStageCode          String?                      @map("learning_stage_code")
+  assignmentStatus           LearningPathAssignmentStatus @default(ACTIVE) @map("assignment_status")
+  assignmentReasonCode       String                       @map("assignment_reason_code")
+  idempotencyKey             String                       @unique @map("idempotency_key")
+  sourceContextHash          String?                      @map("source_context_hash")
+  assignedAt                 DateTime                     @default(now()) @map("assigned_at")
+  completedAt                DateTime?                    @map("completed_at")
+  supersededAt               DateTime?                    @map("superseded_at")
+  replacedByAssignmentId     String?                      @map("replaced_by_assignment_id")
+  createdAt                  DateTime                     @default(now()) @map("created_at")
+  updatedAt                  DateTime                     @updatedAt @map("updated_at")
+
+  user                     User                         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  template                 LearningPathTemplate         @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  riskAssessmentResult     RiskAssessmentResult?        @relation(fields: [riskAssessmentResultId], references: [id], onDelete: Restrict)
+  financialReadinessResult FinancialReadinessResult?    @relation(fields: [financialReadinessResultId], references: [id], onDelete: Restrict)
+  replacedByAssignment     UserLearningPathAssignment?  @relation("AssignmentReplacement", fields: [replacedByAssignmentId], references: [id], onDelete: SetNull)
+  replacesAssignments      UserLearningPathAssignment[] @relation("AssignmentReplacement")
+
+  @@index([userId, assignmentStatus, assignedAt])
+  @@index([templateId])
+  @@index([riskAssessmentResultId])
+  @@index([financialReadinessResultId])
+  @@map("user_learning_path_assignments")
+}
+
+// ============================================================================
+// GRUP 5: EDUCATION ARTICLES, VIDEOS & CANONICAL LEARNING UNITS (PB-09, 10, 11, 13)
+// ============================================================================
+
+model EducationTopic {
+  id              String      @id @default(uuid())
+  topicCode       String      @unique @map("topic_code")
+  topicName       String      @map("topic_name")
+  slug            String      @unique
+  description     String?
+  topicStatus     TopicStatus @default(ACTIVE) @map("topic_status")
+  displayOrder    Int         @default(0) @map("display_order")
+  createdByUserId String?     @map("created_by_user_id")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  createdBy       User?                          @relation("EducationTopicCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  articleVersions EducationArticleVersionTopic[]
+  videoVersions   EducationVideoVersionTopic[]
+
+  @@index([topicStatus, displayOrder, topicName])
+  @@map("education_topics")
+}
+
+model EducationArticle {
+  id                String                  @id @default(uuid())
+  articleCode       String                  @unique @map("article_code")
+  slug              String                  @unique
+  ownerUserId       String                  @map("owner_user_id")
+  publicationStatus MasterPublicationStatus @default(DRAFT) @map("publication_status")
+  createdByUserId   String                  @map("created_by_user_id")
+  lastPublishedAt   DateTime?               @map("last_published_at")
+  archivedAt        DateTime?               @map("archived_at")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  owner     User                      @relation("ArticleOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  createdBy User                      @relation("ArticleCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  versions  EducationArticleVersion[]
+
+  @@index([publicationStatus, lastPublishedAt])
+  @@index([ownerUserId])
+  @@map("education_articles")
+}
+
+model EducationArticleVersion {
+  id                         String                 @id @default(uuid())
+  articleId                  String                 @map("article_id")
+  versionNumber              Int                    @map("version_number")
+  title                      String
+  excerpt                    String
+  bodyFormat                 ArticleBodyFormat      @default(MARKDOWN) @map("body_format")
+  bodyContent                String                 @map("body_content")
+  previewContent             String?                @map("preview_content")
+  educationLevelCode         EducationLevelCode     @map("education_level_code")
+  estimatedReadMinutes       Int?                   @map("estimated_read_minutes")
+  coverMediaStorageKey       String?                @map("cover_media_storage_key")
+  versionStatus              EditorialVersionStatus @default(DRAFT) @map("version_status")
+  authorUserId               String                 @map("author_user_id")
+  reviewedByUserId           String?                @map("reviewed_by_user_id")
+  reviewNotes                String?                @map("review_notes")
+  submittedAt                DateTime?              @map("submitted_at")
+  reviewedAt                 DateTime?              @map("reviewed_at")
+  publishedAt                DateTime?              @map("published_at")
+  isSponsored                Boolean                @default(false) @map("is_sponsored")
+  sponsorDisclosureReference String?                @map("sponsor_disclosure_reference")
+  createdAt                  DateTime               @default(now()) @map("created_at")
+  updatedAt                  DateTime               @updatedAt @map("updated_at")
+
+  article             EducationArticle               @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  author              User                           @relation("ArticleVersionAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+  reviewedBy          User?                          @relation("ArticleVersionReviewer", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+  topics              EducationArticleVersionTopic[]
+  sources             EducationArticleSource[]
+  learningUnitMapping LearningUnitVersionContent[]
+
+  @@unique([articleId, versionNumber])
+  @@index([articleId, versionNumber])
+  @@index([versionStatus, submittedAt])
+  @@index([educationLevelCode, versionStatus])
+  @@index([publishedAt])
+  @@map("education_article_versions")
+}
+
+model EducationArticleVersionTopic {
+  articleVersionId String   @map("article_version_id")
+  topicId          String   @map("topic_id")
+  isPrimary        Boolean  @default(false) @map("is_primary")
+  displayOrder     Int      @default(0) @map("display_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  articleVersion EducationArticleVersion @relation(fields: [articleVersionId], references: [id], onDelete: Restrict)
+  topic          EducationTopic          @relation(fields: [topicId], references: [id], onDelete: Restrict)
+
+  @@id([articleVersionId, topicId])
+  @@index([topicId, articleVersionId])
+  @@map("education_article_version_topics")
+}
+
+model EducationArticleSource {
+  id                     String    @id @default(uuid())
+  articleVersionId       String    @map("article_version_id")
+  sourceType             String    @map("source_type")
+  sourceTitle            String    @map("source_title")
+  publisherName          String?   @map("publisher_name")
+  sourceUrl              String?   @map("source_url")
+  sourceStorageReference String?   @map("source_storage_reference")
+  sourcePublishedAt      DateTime? @map("source_published_at")
+  accessedAt             DateTime? @map("accessed_at")
+  citationNote           String?   @map("citation_note")
+  displayOrder           Int       @default(0) @map("display_order")
+  createdAt              DateTime  @default(now()) @map("created_at")
+
+  articleVersion EducationArticleVersion @relation(fields: [articleVersionId], references: [id], onDelete: Restrict)
+
+  @@index([articleVersionId, displayOrder])
+  @@map("education_article_sources")
+}
+
+model EducationVideo {
+  id                String                  @id @default(uuid())
+  videoCode         String                  @unique @map("video_code")
+  slug              String                  @unique
+  ownerUserId       String                  @map("owner_user_id")
+  publicationStatus MasterPublicationStatus @default(DRAFT) @map("publication_status")
+  createdByUserId   String                  @map("created_by_user_id")
+  lastPublishedAt   DateTime?               @map("last_published_at")
+  archivedAt        DateTime?               @map("archived_at")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  owner     User                    @relation("VideoOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  createdBy User                    @relation("VideoCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  versions  EducationVideoVersion[]
+
+  @@index([publicationStatus, lastPublishedAt])
+  @@index([ownerUserId])
+  @@map("education_videos")
+}
+
+model EducationVideoVersion {
+  id                         String                 @id @default(uuid())
+  videoId                    String                 @map("video_id")
+  versionNumber              Int                    @map("version_number")
+  title                      String
+  excerpt                    String
+  educationLevelCode         EducationLevelCode     @map("education_level_code")
+  durationSeconds            Int?                   @map("duration_seconds")
+  thumbnailStorageKey        String?                @map("thumbnail_storage_key")
+  hostingProviderCode        String?                @map("hosting_provider_code")
+  deliveryMode               String                 @map("delivery_mode")
+  providerAssetReference     String?                @map("provider_asset_reference")
+  sourceStorageKey           String?                @map("source_storage_key")
+  previewAssetReference      String?                @map("preview_asset_reference")
+  previewDurationSeconds     Int?                   @map("preview_duration_seconds")
+  mediaProcessingStatus      MediaProcessingStatus  @default(PENDING) @map("media_processing_status")
+  processingStartedAt        DateTime?              @map("processing_started_at")
+  processingCompletedAt      DateTime?              @map("processing_completed_at")
+  processingFailureCode      String?                @map("processing_failure_code")
+  versionStatus              EditorialVersionStatus @default(DRAFT) @map("version_status")
+  authorUserId               String                 @map("author_user_id")
+  reviewedByUserId           String?                @map("reviewed_by_user_id")
+  reviewNotes                String?                @map("review_notes")
+  submittedAt                DateTime?              @map("submitted_at")
+  reviewedAt                 DateTime?              @map("reviewed_at")
+  publishedAt                DateTime?              @map("published_at")
+  isSponsored                Boolean                @default(false) @map("is_sponsored")
+  sponsorDisclosureReference String?                @map("sponsor_disclosure_reference")
+  createdAt                  DateTime               @default(now()) @map("created_at")
+  updatedAt                  DateTime               @updatedAt @map("updated_at")
+
+  video               EducationVideo                   @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  author              User                             @relation("VideoVersionAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+  reviewedBy          User?                            @relation("VideoVersionReviewer", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+  topics              EducationVideoVersionTopic[]
+  textTracks          EducationVideoVersionTextTrack[]
+  sources             EducationVideoSource[]
+  learningUnitMapping LearningUnitVersionContent[]
+
+  @@unique([videoId, versionNumber])
+  @@index([videoId, versionNumber])
+  @@index([versionStatus, submittedAt])
+  @@index([educationLevelCode, versionStatus])
+  @@index([mediaProcessingStatus])
+  @@index([publishedAt])
+  @@map("education_video_versions")
+}
+
+model EducationVideoVersionTopic {
+  videoVersionId String   @map("video_version_id")
+  topicId        String   @map("topic_id")
+  isPrimary      Boolean  @default(false) @map("is_primary")
+  displayOrder   Int      @default(0) @map("display_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  videoVersion EducationVideoVersion @relation(fields: [videoVersionId], references: [id], onDelete: Restrict)
+  topic        EducationTopic        @relation(fields: [topicId], references: [id], onDelete: Restrict)
+
+  @@id([videoVersionId, topicId])
+  @@index([topicId, videoVersionId])
+  @@map("education_video_version_topics")
+}
+
+model EducationVideoVersionTextTrack {
+  id                     String           @id @default(uuid())
+  videoVersionId         String           @map("video_version_id")
+  trackType              VideoTrackType   @map("track_type")
+  languageCode           String           @map("language_code")
+  trackFormat            String           @map("track_format")
+  storageKey             String?          @map("storage_key")
+  providerTrackReference String?          @map("provider_track_reference")
+  trackStatus            VideoTrackStatus @default(DRAFT) @map("track_status")
+  isDefault              Boolean          @default(false) @map("is_default")
+  createdByUserId        String?          @map("created_by_user_id")
+  createdAt              DateTime         @default(now()) @map("created_at")
+  updatedAt              DateTime         @updatedAt @map("updated_at")
+
+  videoVersion EducationVideoVersion @relation(fields: [videoVersionId], references: [id], onDelete: Restrict)
+  createdBy    User?                 @relation("VideoTrackCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([videoVersionId, trackType, languageCode, trackFormat])
+  @@index([videoVersionId, trackStatus])
+  @@index([languageCode, trackType])
+  @@map("education_video_version_text_tracks")
+}
+
+model EducationVideoSource {
+  id                     String    @id @default(uuid())
+  videoVersionId         String    @map("video_version_id")
+  sourceType             String    @map("source_type")
+  sourceTitle            String    @map("source_title")
+  publisherName          String?   @map("publisher_name")
+  sourceUrl              String?   @map("source_url")
+  sourceStorageReference String?   @map("source_storage_reference")
+  rightsBasisCode        String    @map("rights_basis_code")
+  rightsReference        String?   @map("rights_reference")
+  validFrom              DateTime? @map("valid_from")
+  validUntil             DateTime? @map("valid_until")
+  attributionText        String?   @map("attribution_text")
+  verifiedByUserId       String?   @map("verified_by_user_id")
+  verifiedAt             DateTime? @map("verified_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+
+  videoVersion EducationVideoVersion @relation(fields: [videoVersionId], references: [id], onDelete: Restrict)
+  verifiedBy   User?                 @relation("VideoSourceVerifier", fields: [verifiedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([videoVersionId])
+  @@index([rightsBasisCode, validUntil])
+  @@map("education_video_sources")
+}
+
+// Canonical Master Learning Unit (PB-11, digunakan oleh PB-08, PB-12, PB-13, PB-14, PB-16, PB-17)
+model LearningUnit {
+  id                        String                  @id @default(uuid())
+  unitCode                  String                  @unique @map("unit_code")
+  slug                      String                  @unique
+  title                     String?
+  levelCode                 EducationLevelCode?     @map("level_code")
+  publicationStatus         MasterPublicationStatus @default(DRAFT) @map("publication_status")
+  publishedAt               DateTime?               @map("published_at")
+  currentPublishedVersionId String?                 @unique @map("current_published_version_id")
+  ownerUserId               String                  @map("owner_user_id")
+  createdByUserId           String                  @map("created_by_user_id")
+  archivedAt                DateTime?               @map("archived_at")
+  createdAt                 DateTime                @default(now()) @map("created_at")
+  updatedAt                 DateTime                @updatedAt @map("updated_at")
+
+  owner                   User                             @relation("LearningUnitOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  createdBy               User                             @relation("LearningUnitCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  currentPublishedVersion LearningUnitVersion?             @relation("CurrentPublishedLearningUnitVersion", fields: [currentPublishedVersionId], references: [id], onDelete: SetNull)
+  versions                LearningUnitVersion[]            @relation("LearningUnitVersions")
+  learningPathItems       LearningPathTemplateItem[]
+  level2QuotaConsumptions LearningLevel2QuotaConsumption[]
+  level2AccessDecisions   LearningLevel2AccessDecision[]
+  unitProgress            UserLearningUnitProgress[]
+  activityEvents          LearningActivityEvent[]
+  purchaseOffer           LearningUnitPurchaseOffer?
+  userPurchases           UserLearningUnitPurchase[]
+  orderItems              OrderItem[]
+
+  @@index([publicationStatus, publishedAt])
+  @@index([levelCode, publicationStatus])
+  @@index([ownerUserId])
+  @@map("learning_units")
+}
+
+model LearningUnitVersion {
+  id                       String                 @id @default(uuid())
+  learningUnitId           String                 @map("learning_unit_id")
+  versionNumber            Int                    @map("version_number")
+  title                    String
+  summary                  String
+  learningObjectives       Json                   @map("learning_objectives")
+  levelCode                EducationLevelCode     @map("level_code")
+  estimatedDurationMinutes Int?                   @map("estimated_duration_minutes")
+  versionStatus            EditorialVersionStatus @default(DRAFT) @map("version_status")
+  authorUserId             String                 @map("author_user_id")
+  reviewedByUserId         String?                @map("reviewed_by_user_id")
+  reviewNotes              String?                @map("review_notes")
+  submittedAt              DateTime?              @map("submitted_at")
+  reviewedAt               DateTime?              @map("reviewed_at")
+  publishedAt              DateTime?              @map("published_at")
+  createdAt                DateTime               @default(now()) @map("created_at")
+  updatedAt                DateTime               @updatedAt @map("updated_at")
+
+  learningUnit            LearningUnit                     @relation("LearningUnitVersions", fields: [learningUnitId], references: [id], onDelete: Restrict)
+  currentForUnit          LearningUnit?                    @relation("CurrentPublishedLearningUnitVersion")
+  author                  User                             @relation("LearningUnitVersionAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+  reviewedBy              User?                            @relation("LearningUnitVersionReviewer", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+  contents                LearningUnitVersionContent[]
+  level2QuotaConsumptions LearningLevel2QuotaConsumption[]
+  level2AccessDecisions   LearningLevel2AccessDecision[]
+  unitProgress            UserLearningUnitProgress[]
+  activityEvents          LearningActivityEvent[]
+  assessments             LearningAssessment[]
+
+  @@unique([learningUnitId, versionNumber])
+  @@index([learningUnitId, versionNumber])
+  @@index([levelCode, versionStatus])
+  @@index([versionStatus, publishedAt])
+  @@map("learning_unit_versions")
+}
+
+// Termasuk 3 kolom extension PB-13: previewEnabled, previewLimitPercent, previewLimitSeconds
+model LearningUnitVersionContent {
+  id                    String              @id @default(uuid())
+  learningUnitVersionId String              @map("learning_unit_version_id")
+  contentType           LearningContentType @map("content_type")
+  articleVersionId      String?             @map("article_version_id")
+  videoVersionId        String?             @map("video_version_id")
+  displayOrder          Int                 @map("display_order")
+  contentRole           LearningContentRole @default(CORE) @map("content_role")
+  isRequired            Boolean             @default(true) @map("is_required")
+  // Schema extension PB-13 (Level 3 preview policy)
+  previewEnabled        Boolean             @default(false) @map("preview_enabled")
+  previewLimitPercent   Decimal?            @map("preview_limit_percent")
+  previewLimitSeconds   Int?                @map("preview_limit_seconds")
+  createdAt             DateTime            @default(now()) @map("created_at")
+
+  learningUnitVersion LearningUnitVersion           @relation(fields: [learningUnitVersionId], references: [id], onDelete: Restrict)
+  articleVersion      EducationArticleVersion?      @relation(fields: [articleVersionId], references: [id], onDelete: Restrict)
+  videoVersion        EducationVideoVersion?        @relation(fields: [videoVersionId], references: [id], onDelete: Restrict)
+  contentProgress     UserLearningContentProgress[]
+  activityEvents      LearningActivityEvent[]
+
+  @@unique([learningUnitVersionId, displayOrder])
+  @@unique([learningUnitVersionId, articleVersionId])
+  @@unique([learningUnitVersionId, videoVersionId])
+  @@index([learningUnitVersionId, displayOrder])
+  @@index([articleVersionId])
+  @@index([videoVersionId])
+  @@map("learning_unit_version_contents")
+}
+
+// ============================================================================
+// GRUP 6: LEVEL 2 QUOTA & INTERMEDIATE ACCESS (PB-12)
+// ============================================================================
+
+model LearningLevel2QuotaWindow {
+  id              String                  @id @default(uuid())
+  userId          String                  @map("user_id")
+  windowStartedAt DateTime                @default(now()) @map("window_started_at")
+  // DEC-12-01: NULL sampai unit ke-3 dikonsumsi, lalu diset = waktu unit ke-3 + 5 jam
+  windowExpiresAt DateTime?               @map("window_expires_at")
+  quotaLimit      Int                     @default(3) @map("quota_limit")
+  windowStatus    Level2QuotaWindowStatus @default(ACTIVE) @map("window_status")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+
+  user            User                             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  consumptions    LearningLevel2QuotaConsumption[]
+  accessDecisions LearningLevel2AccessDecision[]
+
+  @@index([userId, windowStatus])
+  @@index([userId, windowExpiresAt])
+  @@map("learning_level2_quota_windows")
+}
+
+model LearningLevel2QuotaConsumption {
+  id                    String                  @id @default(uuid())
+  quotaWindowId         String                  @map("quota_window_id")
+  userId                String                  @map("user_id")
+  learningUnitId        String                  @map("learning_unit_id")
+  learningUnitVersionId String                  @map("learning_unit_version_id")
+  consumedAt            DateTime                @default(now()) @map("consumed_at")
+  consumptionStatus     Level2ConsumptionStatus @default(CONSUMED) @map("consumption_status")
+  idempotencyKey        String                  @unique @map("idempotency_key")
+  reversalReason        String?                 @map("reversal_reason")
+  reversedAt            DateTime?               @map("reversed_at")
+  createdAt             DateTime                @default(now()) @map("created_at")
+
+  quotaWindow         LearningLevel2QuotaWindow @relation(fields: [quotaWindowId], references: [id], onDelete: Restrict)
+  user                User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  learningUnit        LearningUnit              @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  learningUnitVersion LearningUnitVersion       @relation(fields: [learningUnitVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([quotaWindowId, learningUnitId])
+  @@index([userId, consumedAt])
+  @@index([quotaWindowId, consumptionStatus])
+  @@index([learningUnitId])
+  @@map("learning_level2_quota_consumptions")
+}
+
+model LearningLevel2AccessDecision {
+  id                    String               @id @default(uuid())
+  userId                String               @map("user_id")
+  learningUnitId        String               @map("learning_unit_id")
+  learningUnitVersionId String?              @map("learning_unit_version_id")
+  quotaWindowId         String?              @map("quota_window_id")
+  accessPath            Level2AccessPath     @map("access_path")
+  decisionStatus        AccessDecisionStatus @map("decision_status")
+  reasonCode            String               @map("reason_code")
+  entitlementReference  String?              @map("entitlement_reference")
+  requestId             String               @unique @map("request_id")
+  decidedAt             DateTime             @default(now()) @map("decided_at")
+  createdAt             DateTime             @default(now()) @map("created_at")
+
+  user                User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  learningUnit        LearningUnit               @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  learningUnitVersion LearningUnitVersion?       @relation(fields: [learningUnitVersionId], references: [id], onDelete: Restrict)
+  quotaWindow         LearningLevel2QuotaWindow? @relation(fields: [quotaWindowId], references: [id], onDelete: Restrict)
+
+  @@index([userId, decidedAt])
+  @@index([learningUnitId, decidedAt])
+  @@index([decisionStatus, decidedAt])
+  @@map("learning_level2_access_decisions")
+}
+
+// ============================================================================
+// GRUP 7: LEARNING PROGRESS & ASSESSMENT (PB-14)
+// ============================================================================
+
+model UserLearningUnitProgress {
+  id                          String                 @id @default(uuid())
+  userId                      String                 @map("user_id")
+  learningUnitId              String                 @map("learning_unit_id")
+  learningUnitVersionId       String                 @map("learning_unit_version_id")
+  progressStatus              LearningProgressStatus @default(IN_PROGRESS) @map("progress_status")
+  progressPercent             Decimal                @default(0) @map("progress_percent")
+  requiredComponentsTotal     Int                    @default(0) @map("required_components_total")
+  requiredComponentsCompleted Int                    @default(0) @map("required_components_completed")
+  startedAt                   DateTime               @default(now()) @map("started_at")
+  lastActivityAt              DateTime               @default(now()) @map("last_activity_at")
+  completedAt                 DateTime?              @map("completed_at")
+  completionPolicyVersion     String?                @map("completion_policy_version")
+  createdAt                   DateTime               @default(now()) @map("created_at")
+  updatedAt                   DateTime               @updatedAt @map("updated_at")
+
+  user                User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  learningUnit        LearningUnit        @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  learningUnitVersion LearningUnitVersion @relation(fields: [learningUnitVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, learningUnitVersionId])
+  @@index([userId, lastActivityAt])
+  @@index([userId, progressStatus])
+  @@index([learningUnitId, progressStatus])
+  @@index([learningUnitVersionId])
+  @@map("user_learning_unit_progress")
+}
+
+model UserLearningContentProgress {
+  id                           String                 @id @default(uuid())
+  userId                       String                 @map("user_id")
+  learningUnitVersionContentId String                 @map("learning_unit_version_content_id")
+  contentProgressStatus        LearningProgressStatus @default(IN_PROGRESS) @map("content_progress_status")
+  progressPercent              Decimal                @default(0) @map("progress_percent")
+  playbackPositionSeconds      Int?                   @map("playback_position_seconds")
+  readingPositionAnchor        String?                @map("reading_position_anchor")
+  readingProgressPercent       Decimal?               @map("reading_progress_percent")
+  watchedDurationSeconds       Int?                   @map("watched_duration_seconds")
+  watchedSegments              Json?                  @map("watched_segments")
+  startedAt                    DateTime               @default(now()) @map("started_at")
+  lastActivityAt               DateTime               @default(now()) @map("last_activity_at")
+  completedAt                  DateTime?              @map("completed_at")
+  createdAt                    DateTime               @default(now()) @map("created_at")
+  updatedAt                    DateTime               @updatedAt @map("updated_at")
+
+  user                       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  learningUnitVersionContent LearningUnitVersionContent @relation(fields: [learningUnitVersionContentId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, learningUnitVersionContentId])
+  @@index([userId, lastActivityAt])
+  @@index([learningUnitVersionContentId])
+  @@index([userId, contentProgressStatus])
+  @@map("user_learning_content_progress")
+}
+
+model LearningActivityEvent {
+  id                           String                        @id @default(uuid())
+  eventId                      String                        @unique @map("event_id")
+  userId                       String                        @map("user_id")
+  learningUnitId               String                        @map("learning_unit_id")
+  learningUnitVersionId        String                        @map("learning_unit_version_id")
+  learningUnitVersionContentId String?                       @map("learning_unit_version_content_id")
+  eventType                    LearningActivityEventType     @map("event_type")
+  sourceModule                 String                        @map("source_module")
+  sourceEventAt                DateTime                      @map("source_event_at")
+  receivedAt                   DateTime                      @default(now()) @map("received_at")
+  progressPercent              Decimal?                      @map("progress_percent")
+  positionSeconds              Int?                          @map("position_seconds")
+  payloadMetadata              Json?                         @map("payload_metadata")
+  processingStatus             ActivityEventProcessingStatus @default(RECEIVED) @map("processing_status")
+  processedAt                  DateTime?                     @map("processed_at")
+  rejectionCode                String?                       @map("rejection_code")
+  createdAt                    DateTime                      @default(now()) @map("created_at")
+
+  user                       User                        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  learningUnit               LearningUnit                @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  learningUnitVersion        LearningUnitVersion         @relation(fields: [learningUnitVersionId], references: [id], onDelete: Restrict)
+  learningUnitVersionContent LearningUnitVersionContent? @relation(fields: [learningUnitVersionContentId], references: [id], onDelete: Restrict)
+
+  @@index([userId, receivedAt])
+  @@index([learningUnitId, sourceEventAt])
+  @@index([processingStatus, receivedAt])
+  @@index([learningUnitVersionContentId, sourceEventAt])
+  @@map("learning_activity_events")
+}
+
+model LearningAssessment {
+  id                         String                   @id @default(uuid())
+  learningUnitVersionId      String                   @map("learning_unit_version_id")
+  assessmentCode             String                   @map("assessment_code")
+  versionNumber              Int                      @map("version_number")
+  title                      String
+  instructions               String?
+  assessmentType             String                   @default("QUIZ") @map("assessment_type")
+  isRequiredForUnitCompletion Boolean                 @default(true) @map("is_required_for_unit_completion")
+  requiresPassForCompletion  Boolean                  @default(true) @map("requires_pass_for_completion")
+  passScorePercent           Decimal                  @default(70) @map("pass_score_percent")
+  maxAttempts                Int?                     @map("max_attempts")
+  timeLimitSeconds           Int?                     @map("time_limit_seconds")
+  assessmentStatus           LearningAssessmentStatus @default(DRAFT) @map("assessment_status")
+  createdByUserId            String                   @map("created_by_user_id")
+  reviewedByUserId           String?                  @map("reviewed_by_user_id")
+  submittedAt                DateTime?                @map("submitted_at")
+  reviewedAt                 DateTime?                @map("reviewed_at")
+  publishedAt                DateTime?                @map("published_at")
+  createdAt                  DateTime                 @default(now()) @map("created_at")
+  updatedAt                  DateTime                 @updatedAt @map("updated_at")
+
+  learningUnitVersion LearningUnitVersion          @relation(fields: [learningUnitVersionId], references: [id], onDelete: Restrict)
+  createdBy           User                         @relation("LearningAssessmentCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  reviewedBy          User?                        @relation("LearningAssessmentReviewer", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+  questions           LearningAssessmentQuestion[]
+  attempts            LearningAssessmentAttempt[]
+
+  @@unique([learningUnitVersionId, assessmentCode, versionNumber])
+  @@index([learningUnitVersionId, assessmentStatus])
+  @@index([assessmentCode, versionNumber])
+  @@map("learning_assessments")
+}
+
+model LearningAssessmentQuestion {
+  id              String                         @id @default(uuid())
+  assessmentId    String                         @map("assessment_id")
+  questionCode    String                         @map("question_code")
+  questionOrder   Int                            @map("question_order")
+  questionType    LearningAssessmentQuestionType @default(SINGLE_CHOICE) @map("question_type")
+  questionText    String                         @map("question_text")
+  explanationText String?                        @map("explanation_text")
+  points          Decimal                        @default(50)
+  isRequired      Boolean                        @default(true) @map("is_required")
+  createdAt       DateTime                       @default(now()) @map("created_at")
+  updatedAt       DateTime                       @updatedAt @map("updated_at")
+
+  assessment LearningAssessment         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  options    LearningAssessmentOption[]
+  answers    LearningAssessmentAnswer[]
+
+  @@unique([assessmentId, questionCode])
+  @@unique([assessmentId, questionOrder])
+  @@map("learning_assessment_questions")
+}
+
+model LearningAssessmentOption {
+  id            String   @id @default(uuid())
+  questionId    String   @map("question_id")
+  optionCode    String   @map("option_code")
+  optionOrder   Int      @map("option_order")
+  optionText    String   @map("option_text")
+  // Server-only: dilarang diekspos ke client sebelum submit & grading
+  isCorrect     Boolean  @default(false) @map("is_correct")
+  rationaleText String?  @map("rationale_text")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  question LearningAssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([questionId, optionCode])
+  @@unique([questionId, optionOrder])
+  @@map("learning_assessment_options")
+}
+
+model LearningAssessmentAttempt {
+  id                        String                          @id @default(uuid())
+  userId                    String                          @map("user_id")
+  assessmentId              String                          @map("assessment_id")
+  attemptNumber             Int                             @map("attempt_number")
+  attemptStatus             LearningAssessmentAttemptStatus @default(IN_PROGRESS) @map("attempt_status")
+  startedAt                 DateTime                        @default(now()) @map("started_at")
+  lastActivityAt            DateTime                        @default(now()) @map("last_activity_at")
+  submittedAt               DateTime?                       @map("submitted_at")
+  gradedAt                  DateTime?                       @map("graded_at")
+  pointsEarned              Decimal?                        @map("points_earned")
+  pointsPossible            Decimal?                        @map("points_possible")
+  scorePercent              Decimal?                        @map("score_percent")
+  passed                    Boolean?
+  idempotencyKey            String                          @unique @map("idempotency_key")
+  submissionIdempotencyKey  String?                         @unique @map("submission_idempotency_key")
+  createdAt                 DateTime                        @default(now()) @map("created_at")
+  updatedAt                 DateTime                        @updatedAt @map("updated_at")
+
+  user       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assessment LearningAssessment         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  answers    LearningAssessmentAnswer[]
+
+  @@unique([userId, assessmentId, attemptNumber])
+  @@index([userId, assessmentId, attemptNumber])
+  @@index([userId, startedAt])
+  @@index([assessmentId, attemptStatus])
+  @@map("learning_assessment_attempts")
+}
+
+model LearningAssessmentAnswer {
+  id            String    @id @default(uuid())
+  attemptId     String    @map("attempt_id")
+  questionId    String    @map("question_id")
+  answerPayload Json      @map("answer_payload")
+  isCorrect     Boolean?  @map("is_correct")
+  pointsAwarded Decimal?  @map("points_awarded")
+  answeredAt    DateTime  @default(now()) @map("answered_at")
+  gradedAt      DateTime? @map("graded_at")
+
+  attempt  LearningAssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question LearningAssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@map("learning_assessment_answers")
+}
+
+// ============================================================================
+// GRUP 8: SUBSCRIPTION, PREMIUM PURCHASE, CHECKOUT/ORDERS, PAYMENT METHODS (PB-15..18)
+// ============================================================================
+
+model SubscriptionPackage {
+  id                 String                  @id @default(uuid())
+  packageCode        SubscriptionPackageCode @unique @map("package_code")
+  packageName        String                  @map("package_name")
+  packageDescription String                  @map("package_description")
+  isDefault          Boolean                 @default(false) @map("is_default")
+  displayOrder       Int                     @unique @map("display_order")
+  packageStatus      CatalogMasterStatus     @default(ACTIVE) @map("package_status")
+  createdAt          DateTime                @default(now()) @map("created_at")
+  updatedAt          DateTime                @updatedAt @map("updated_at")
+
+  versions SubscriptionPackageVersion[]
+
+  @@map("subscription_packages")
+}
+
+model SubscriptionPackageVersion {
+  id                    String                @id @default(uuid())
+  subscriptionPackageId String                @map("subscription_package_id")
+  versionNumber         Int                   @map("version_number")
+  priceAmount           BigInt                @map("price_amount")
+  currencyCode          String                @default("IDR") @map("currency_code")
+  billingIntervalUnit   String?               @map("billing_interval_unit")
+  billingIntervalCount  Int?                  @map("billing_interval_count")
+  accessTermMode        PackageAccessTermMode @map("access_term_mode")
+  termsSummary          String                @map("terms_summary")
+  effectiveFrom         DateTime              @map("effective_from")
+  effectiveTo           DateTime?             @map("effective_to")
+  versionStatus         PackageVersionStatus  @default(DRAFT) @map("version_status")
+  createdByUserId       String                @map("created_by_user_id")
+  approvedByUserId      String?               @map("approved_by_user_id")
+  approvedAt            DateTime?             @map("approved_at")
+  publishedAt           DateTime?             @map("published_at")
+  createdAt             DateTime              @default(now()) @map("created_at")
+
+  subscriptionPackage SubscriptionPackage          @relation(fields: [subscriptionPackageId], references: [id], onDelete: Restrict)
+  createdBy           User                         @relation("PackageVersionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  approvedBy          User?                        @relation("PackageVersionApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  benefits            SubscriptionPackageBenefit[]
+  orderItems          OrderItem[]
+
+  @@unique([subscriptionPackageId, versionNumber])
+  @@index([subscriptionPackageId, versionStatus, effectiveFrom])
+  @@map("subscription_package_versions")
+}
+
+model SubscriptionPackageBenefit {
+  id               String                  @id @default(uuid())
+  packageVersionId String                  @map("package_version_id")
+  benefitCode      SubscriptionBenefitCode @map("benefit_code")
+  accessMode       BenefitAccessMode       @map("access_mode")
+  limitValue       Decimal?                @map("limit_value")
+  limitUnit        String?                 @map("limit_unit")
+  periodValue      Int?                    @map("period_value")
+  periodUnit       String?                 @map("period_unit")
+  rolloverAllowed  Boolean                 @default(false) @map("rollover_allowed")
+  displayLabel     String                  @map("display_label")
+  termsText        String?                 @map("terms_text")
+  displayOrder     Int                     @map("display_order")
+  createdAt        DateTime                @default(now()) @map("created_at")
+
+  packageVersion SubscriptionPackageVersion @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([packageVersionId, benefitCode])
+  @@index([packageVersionId, displayOrder])
+  @@map("subscription_package_benefits")
+}
+
+model LearningUnitPurchaseOffer {
+  id              String              @id @default(uuid())
+  learningUnitId  String              @unique @map("learning_unit_id")
+  offerCode       String              @unique @map("offer_code")
+  offerStatus     CatalogMasterStatus @default(ACTIVE) @map("offer_status")
+  createdByUserId String              @map("created_by_user_id")
+  updatedByUserId String?             @map("updated_by_user_id")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  learningUnit LearningUnit                       @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  createdBy    User                               @relation("PurchaseOfferCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy    User?                              @relation("PurchaseOfferUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  versions     LearningUnitPurchaseOfferVersion[]
+
+  @@map("learning_unit_purchase_offers")
+}
+
+model LearningUnitPurchaseOfferVersion {
+  id               String                     @id @default(uuid())
+  purchaseOfferId  String                     @map("purchase_offer_id")
+  versionNumber    Int                        @map("version_number")
+  priceAmount      BigInt                     @map("price_amount")
+  currencyCode     String                     @default("IDR") @map("currency_code")
+  billingType      String                     @default("ONE_TIME") @map("billing_type")
+  accessScope      String                     @default("LEARNING_UNIT") @map("access_scope")
+  termsVersion     String                     @map("terms_version")
+  termsText        String                     @map("terms_text")
+  effectiveFrom    DateTime                   @map("effective_from")
+  effectiveTo      DateTime?                  @map("effective_to")
+  versionStatus    PurchaseOfferVersionStatus @default(DRAFT) @map("version_status")
+  createdByUserId  String                     @map("created_by_user_id")
+  approvedByUserId String?                    @map("approved_by_user_id")
+  approvedAt       DateTime?                  @map("approved_at")
+  publishedAt      DateTime?                  @map("published_at")
+  createdAt        DateTime                   @default(now()) @map("created_at")
+
+  purchaseOffer LearningUnitPurchaseOffer  @relation(fields: [purchaseOfferId], references: [id], onDelete: Restrict)
+  createdBy     User                       @relation("OfferVersionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  approvedBy    User?                      @relation("OfferVersionApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  userPurchases UserLearningUnitPurchase[]
+  orderItems    OrderItem[]
+
+  @@unique([purchaseOfferId, versionNumber])
+  @@index([purchaseOfferId, versionStatus, effectiveFrom])
+  @@map("learning_unit_purchase_offer_versions")
+}
+
+// Source of Truth untuk My Library (My Library adalah read model atas tabel ini)
+model UserLearningUnitPurchase {
+  id                     String                    @id @default(uuid())
+  userId                 String                    @map("user_id")
+  learningUnitId         String                    @map("learning_unit_id")
+  purchaseOfferVersionId String                    @map("purchase_offer_version_id")
+  sourceOrderId          String                    @map("source_order_id")
+  sourceOrderItemId      String                    @unique @map("source_order_item_id")
+  verifiedPaymentEventId String                    @unique @map("verified_payment_event_id")
+  paymentReference       String                    @map("payment_reference")
+  entitlementStatus      PurchaseEntitlementStatus @default(ACTIVE) @map("entitlement_status")
+  purchasedAt            DateTime                  @default(now()) @map("purchased_at")
+  suspendedAt            DateTime?                 @map("suspended_at")
+  revokedAt              DateTime?                 @map("revoked_at")
+  statusReasonCode       String?                   @map("status_reason_code")
+  statusReasonNote       String?                   @map("status_reason_note")
+  createdAt              DateTime                  @default(now()) @map("created_at")
+  updatedAt              DateTime                  @updatedAt @map("updated_at")
+
+  user                 User                             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  learningUnit         LearningUnit                     @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  purchaseOfferVersion LearningUnitPurchaseOfferVersion @relation(fields: [purchaseOfferVersionId], references: [id], onDelete: Restrict)
+  sourceOrder          Order                            @relation(fields: [sourceOrderId], references: [id], onDelete: Restrict)
+  sourceOrderItem      OrderItem                        @relation(fields: [sourceOrderItemId], references: [id], onDelete: Restrict)
+
+  @@index([userId, entitlementStatus, purchasedAt])
+  @@index([userId, learningUnitId, entitlementStatus])
+  @@map("user_learning_unit_purchases")
+}
+
+model Order {
+  id                 String              @id @default(uuid())
+  orderNumber        String              @unique @map("order_number")
+  userId             String              @map("user_id")
+  orderType          OrderType           @map("order_type")
+  orderStatus        OrderStatus         @default(CREATED) @map("order_status")
+  subscriptionAction SubscriptionAction? @map("subscription_action")
+  subtotalAmount     BigInt              @map("subtotal_amount")
+  discountAmount     BigInt              @default(0) @map("discount_amount")
+  feeAmount          BigInt              @default(0) @map("fee_amount")
+  taxAmount          BigInt              @default(0) @map("tax_amount")
+  totalAmount        BigInt              @map("total_amount")
+  currencyCode       String              @default("IDR") @map("currency_code")
+  idempotencyKey     String              @map("idempotency_key")
+  invoiceNumber      String              @unique @map("invoice_number")
+  invoiceIssuedAt    DateTime            @default(now()) @map("invoice_issued_at")
+  invoiceDueAt       DateTime            @map("invoice_due_at")
+  checkoutMode       CheckoutMode        @default(SIMULATED) @map("checkout_mode")
+  termsVersion       String              @map("terms_version")
+  termsAcceptedAt    DateTime            @map("terms_accepted_at")
+  expiresAt          DateTime            @map("expires_at")
+  completedAt        DateTime?           @map("completed_at")
+  cancelledAt        DateTime?           @map("cancelled_at")
+  expiredAt          DateTime?           @map("expired_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  item          OrderItem?
+  statusHistory OrderStatusHistory[]
+  unitPurchases UserLearningUnitPurchase[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([orderStatus, expiresAt])
+  @@index([orderType, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                      String        @id @default(uuid())
+  orderId                 String        @unique @map("order_id")
+  itemType                OrderItemType @map("item_type")
+  packageVersionId        String?       @map("package_version_id")
+  purchaseOfferVersionId  String?       @map("purchase_offer_version_id")
+  learningUnitId          String?       @map("learning_unit_id")
+  packageCodeSnapshot     String?       @map("package_code_snapshot")
+  itemNameSnapshot        String        @map("item_name_snapshot")
+  itemDescriptionSnapshot String?       @map("item_description_snapshot")
+  itemVersionSnapshot     String?       @map("item_version_snapshot")
+  benefitSnapshot         Json?         @map("benefit_snapshot")
+  accessScopeSnapshot     String        @map("access_scope_snapshot")
+  quantity                Int           @default(1)
+  unitPriceAmount         BigInt        @map("unit_price_amount")
+  lineDiscountAmount      BigInt        @default(0) @map("line_discount_amount")
+  lineTotalAmount         BigInt        @map("line_total_amount")
+  currencyCode            String        @default("IDR") @map("currency_code")
+  termsSnapshot           Json          @map("terms_snapshot")
+  createdAt               DateTime      @default(now()) @map("created_at")
+
+  order                Order                             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  packageVersion       SubscriptionPackageVersion?       @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+  purchaseOfferVersion LearningUnitPurchaseOfferVersion? @relation(fields: [purchaseOfferVersionId], references: [id], onDelete: Restrict)
+  learningUnit         LearningUnit?                     @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
+  unitPurchase         UserLearningUnitPurchase?
+
+  @@index([packageVersionId])
+  @@index([purchaseOfferVersionId])
+  @@index([learningUnitId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id             String       @id @default(uuid())
+  orderId        String       @map("order_id")
+  fromStatus     OrderStatus? @map("from_status")
+  toStatus       OrderStatus  @map("to_status")
+  reasonCode     String       @map("reason_code")
+  actorType      String       @map("actor_type")
+  actorReference String?      @map("actor_reference")
+  sourceEventId  String?      @map("source_event_id")
+  correlationId  String?      @map("correlation_id")
+  note           String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceEventId, toStatus])
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model PaymentMethod {
+  id                  String                       @id @default(uuid())
+  methodCode          String                       @unique @map("method_code")
+  displayName         String                       @map("display_name")
+  methodType          PaymentMethodType            @map("method_type")
+  institutionCode     String?                      @map("institution_code")
+  description         String?
+  logoAssetKey        String?                      @map("logo_asset_key")
+  lifecycleStatus     PaymentMethodLifecycleStatus @default(PLANNED) @map("lifecycle_status")
+  checkoutMode        PaymentMethodCheckoutMode    @default(LIVE) @map("checkout_mode")
+  supportedOrderTypes Json                         @map("supported_order_types")
+  supportedCurrencies Json                         @map("supported_currencies")
+  displayOrder        Int                          @default(0) @map("display_order")
+  userFeeAmount       BigInt                       @default(0) @map("user_fee_amount")
+  feeDisclosure       String?                      @map("fee_disclosure")
+  effectiveFrom       DateTime?                    @map("effective_from")
+  effectiveUntil      DateTime?                    @map("effective_until")
+  configVersion       Int                          @default(1) @map("config_version")
+  isDeleted           Boolean                      @default(false) @map("is_deleted")
+  createdAt           DateTime                     @default(now()) @map("created_at")
+  updatedAt           DateTime                     @updatedAt @map("updated_at")
+
+  providerMappings PaymentMethodProviderMapping[]
+  statusHistory    PaymentMethodStatusHistory[]
+
+  @@index([lifecycleStatus, displayOrder])
+  @@map("payment_methods")
+}
+
+model PaymentMethodProviderMapping {
+  id                          String                   @id @default(uuid())
+  paymentMethodId             String                   @map("payment_method_id")
+  providerCode                String                   @map("provider_code")
+  providerChannelCode         String                   @map("provider_channel_code")
+  environment                 ProviderEnvironment
+  currencyCode                String                   @default("IDR") @map("currency_code")
+  supportedOrderTypes         Json                     @map("supported_order_types")
+  minimumAmount               BigInt?                  @map("minimum_amount")
+  maximumAmount               BigInt?                  @map("maximum_amount")
+  providerFeeModel            String?                  @map("provider_fee_model")
+  providerFeeReference        String?                  @map("provider_fee_reference")
+  // Opaque reference ke secret manager; dilarang menyimpan secret/API key plaintext
+  secretReference             String?                  @map("secret_reference")
+  activationEvidenceReference String?                  @map("activation_evidence_reference")
+  agreementReference          String?                  @map("agreement_reference")
+  capabilityStatus            ProviderCapabilityStatus @default(UNKNOWN) @map("capability_status")
+  lastHealthCheckedAt         DateTime?                @map("last_health_checked_at")
+  availabilityValidUntil      DateTime?                @map("availability_valid_until")
+  isEnabled                   Boolean                  @default(false) @map("is_enabled")
+  effectiveFrom               DateTime?                @map("effective_from")
+  effectiveUntil              DateTime?                @map("effective_until")
+  createdAt                   DateTime                 @default(now()) @map("created_at")
+  updatedAt                   DateTime                 @updatedAt @map("updated_at")
+
+  paymentMethod PaymentMethod                @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  statusHistory PaymentMethodStatusHistory[]
+
+  @@unique([providerCode, providerChannelCode, environment, currencyCode])
+  @@index([paymentMethodId, environment, currencyCode, isEnabled])
+  @@index([capabilityStatus, availabilityValidUntil])
+  @@map("payment_method_provider_mappings")
+}
+
+model PaymentMethodStatusHistory {
+  id                String                        @id @default(uuid())
+  paymentMethodId   String                        @map("payment_method_id")
+  providerMappingId String?                       @map("provider_mapping_id")
+  fromStatus        PaymentMethodLifecycleStatus? @map("from_status")
+  toStatus          PaymentMethodLifecycleStatus  @map("to_status")
+  changeType        PaymentMethodChangeType       @map("change_type")
+  reason            String
+  actorUserId       String?                       @map("actor_user_id")
+  actorType         String                        @map("actor_type")
+  approvalReference String?                       @map("approval_reference")
+  configVersion     Int                           @map("config_version")
+  correlationId     String?                       @map("correlation_id")
+  createdAt         DateTime                      @default(now()) @map("created_at")
+
+  paymentMethod   PaymentMethod                 @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  providerMapping PaymentMethodProviderMapping? @relation(fields: [providerMappingId], references: [id], onDelete: Restrict)
+  actor           User?                         @relation("PaymentMethodHistoryActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([paymentMethodId, createdAt])
+  @@index([providerMappingId, createdAt])
+  @@map("payment_method_status_history")
+}
+
+// ============================================================================
+// GRUP 9: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-18 / PB-30)
+// ============================================================================
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  eventType     String   @map("event_type")
+  moduleCode    String   @map("module_code")
+  actorUserId   String?  @map("actor_user_id")
+  actorType     String   @default("USER") @map("actor_type")
+  targetEntity  String?  @map("target_entity")
+  targetId      String?  @map("target_id")
+  result        String   @default("SUCCESS")
+  correlationId String?  @map("correlation_id")
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([moduleCode, eventType, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetEntity, targetId])
+  @@map("audit_logs")
+}

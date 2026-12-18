@@ -27,6 +27,7 @@ const fixtureJobs = [
   { id: "RPA-482910", ruleset: "RS-1.0", status: "Diproses", time: "08:42", retryable: false },
   { id: "RPA-482877", ruleset: "RS-1.0", status: "Berhasil", time: "08:31", retryable: false },
   { id: "RPA-482844", ruleset: "RS-1.0", status: "Gagal", time: "08:20", retryable: true },
+  { id: "RPA-482811", ruleset: "—", status: "Konfigurasi-belum-siap", time: "08:05", retryable: true },
 ];
 
 export function RiskScoringClassificationPage() {
@@ -42,6 +43,15 @@ export function RiskScoringClassificationPage() {
   const [toast, setToast] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [bands, setBands] = useState({ conservative: 39, moderate: 69 });
+  const [jobFilter, setJobFilter] = useState<string>("Semua");
+
+  const filteredJobs = useMemo(
+    () =>
+      jobFilter === "Semua"
+        ? fixtureJobs
+        : fixtureJobs.filter((j) => j.status === jobFilter),
+    [jobFilter]
+  );
 
   useEffect(() => {
     const rawSession = window.sessionStorage.getItem(SESSION_KEY);
@@ -254,6 +264,40 @@ export function RiskScoringClassificationPage() {
           <p className="mt-5 text-center text-xs text-[#475569]">
             ID attempt <span className="font-semibold tabular-nums">RPA-482910</span>
           </p>
+
+          <details className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-[#0F172A]">
+              Panel Demo — simulasi status pemrosesan (WF-06)
+            </summary>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(
+                [
+                  ["processing", "Memproses"],
+                  ["completed", "Selesai"],
+                  ["slow", "Proses lambat"],
+                  ["configuration", "Konfigurasi belum siap"],
+                  ["failed", "Gagal"],
+                ] as Array<[ProcessingStatus, string]>
+              ).map(([st, label]) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => {
+                    setDraftOnly(false);
+                    setProcessingStatus(st);
+                    setCompletedStep(st === "completed" ? 4 : 2);
+                  }}
+                  className={`min-h-12 rounded-xl border px-3 text-xs font-semibold ${
+                    processingStatus === st
+                      ? "border-[#0D9488] bg-[#0D9488] text-white"
+                      : "border-[#E2E8F0] bg-white text-[#475569]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
         </main>
       ) : (
         <main className="mx-auto max-w-6xl px-4 py-8">
@@ -286,6 +330,22 @@ export function RiskScoringClassificationPage() {
 
           {activeTab === "jobs" && (
             <section className="mt-6 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
+              <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] bg-[#F9FAFB] p-4" role="group" aria-label="Filter status job">
+                {["Semua", "Berhasil", "Diproses", "Gagal", "Konfigurasi-belum-siap"].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setJobFilter(st)}
+                    className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
+                      jobFilter === st
+                        ? "border-[#0D9488] bg-[#0D9488] text-white"
+                        : "border-[#E2E8F0] bg-white text-[#475569]"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#F9FAFB] text-xs text-[#475569]">
@@ -298,7 +358,7 @@ export function RiskScoringClassificationPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {fixtureJobs.map((job) => (
+                    {filteredJobs.map((job) => (
                       <tr key={job.id} className="border-t border-[#E2E8F0]">
                         <td className="px-5 py-4 font-semibold tabular-nums">{job.id}</td>
                         <td className="px-5 py-4">{job.ruleset}</td>
@@ -380,6 +440,9 @@ export function RiskScoringClassificationPage() {
           )}
         </main>
       )}
+      <footer className="border-t border-[#E2E8F0] bg-white px-4 py-5 text-center text-xs leading-5 text-[#475569]">
+        OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+      </footer>
     </div>
   );
 }

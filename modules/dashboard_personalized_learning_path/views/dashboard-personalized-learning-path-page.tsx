@@ -82,31 +82,69 @@ export function DashboardPersonalizedLearningPathPage() {
   const [partialReloading, setPartialReloading] = useState(false);
 
   useEffect(() => {
-    const rawSession = window.sessionStorage.getItem(SESSION_KEY);
-    if (!rawSession) {
-      router.replace("/masuk?reason=required");
-      return;
-    }
+    let cancelled = false;
+    const init = async () => {
+      try {
+        const res = await fetch("/api/auth/session");
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.authenticated && data.user) {
+            if (cancelled) return;
+            setUserName(data.user.fullName);
+            const expMs = data.expiresAt
+              ? new Date(data.expiresAt).getTime()
+              : Date.now() + 30 * 60 * 1000;
+            setSecondsLeft(Math.max(0, Math.floor((expMs - Date.now()) / 1000)));
+            window.sessionStorage.setItem(
+              SESSION_KEY,
+              JSON.stringify({
+                name: data.user.fullName,
+                identifier: data.user.contactValue,
+                expiresAt: expMs,
+              })
+            );
+            const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
+            if (savedScenario && ["free", "notready", "noassess", "quota0", "premium", "partial"].includes(savedScenario)) {
+              setScenario(savedScenario as Scenario);
+            }
+            setSessionReady(true);
+            return;
+          }
+        }
+      } catch {
+        // fallback ke sessionStorage demo
+      }
 
-    try {
-      const session = JSON.parse(rawSession) as { name?: string; expiresAt: number };
-      if (session.expiresAt <= Date.now()) {
-        window.sessionStorage.removeItem(SESSION_KEY);
-        router.replace("/masuk?reason=ended");
+      const rawSession = window.sessionStorage.getItem(SESSION_KEY);
+      if (!rawSession) {
+        router.replace("/masuk?reason=required");
         return;
       }
-      if (typeof session.name === "string" && session.name.trim()) setUserName(session.name);
-      setSecondsLeft(Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000)));
 
-      const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
-      if (savedScenario && ["free", "notready", "noassess", "quota0", "premium", "partial"].includes(savedScenario)) {
-        setScenario(savedScenario as Scenario);
+      try {
+        const session = JSON.parse(rawSession) as { name?: string; expiresAt: number };
+        if (session.expiresAt <= Date.now()) {
+          window.sessionStorage.removeItem(SESSION_KEY);
+          router.replace("/masuk?reason=ended");
+          return;
+        }
+        if (typeof session.name === "string" && session.name.trim()) setUserName(session.name);
+        setSecondsLeft(Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000)));
+
+        const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
+        if (savedScenario && ["free", "notready", "noassess", "quota0", "premium", "partial"].includes(savedScenario)) {
+          setScenario(savedScenario as Scenario);
+        }
+        setSessionReady(true);
+      } catch {
+        window.sessionStorage.removeItem(SESSION_KEY);
+        router.replace("/masuk?reason=required");
       }
-      setSessionReady(true);
-    } catch {
-      window.sessionStorage.removeItem(SESSION_KEY);
-      router.replace("/masuk?reason=required");
-    }
+    };
+    init();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -141,7 +179,12 @@ export function DashboardPersonalizedLearningPathPage() {
     window.sessionStorage.setItem(SCENARIO_KEY, value);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // tetap bersihkan sesi lokal
+    }
     window.sessionStorage.removeItem(SESSION_KEY);
     setToast("Anda sudah keluar.");
     window.setTimeout(() => router.replace("/masuk"), 700);
@@ -291,8 +334,15 @@ export function DashboardPersonalizedLearningPathPage() {
             <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">Progres belajar</p>
               <div className="mt-4 flex items-center gap-5">
-                <div className="relative grid h-20 w-20 shrink-0 place-items-center rounded-full" style={{ background: "conic-gradient(#0D9488 33%, #E2E8F0 0)" }}>
-                  <div className="grid h-14 w-14 place-items-center rounded-full bg-white font-heading text-lg font-bold tabular-nums">33%</div>
+                <div
+                  className="relative grid h-20 w-20 shrink-0 place-items-center rounded-full"
+                  style={{
+                    background: `conic-gradient(#0D9488 ${scenario === "noassess" ? 0 : 33}%, #E2E8F0 0)`,
+                  }}
+                >
+                  <div className="grid h-14 w-14 place-items-center rounded-full bg-white font-heading text-lg font-bold tabular-nums">
+                    {scenario === "noassess" ? "0%" : "33%"}
+                  </div>
                 </div>
                 <div>
                   <p className="font-heading text-xl font-bold tabular-nums">{scenario === "noassess" ? "0" : "2"} dari 6</p>

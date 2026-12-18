@@ -842,7 +842,7 @@ export function EducationArticleManagementPage({
                             <div>
                               <h2 className="font-heading text-lg font-bold">Lanjutan artikel ini berbayar</h2>
                               <p className="mt-2 text-sm leading-6 text-[#475569]">Anda sedang membaca preview. Isi lengkap Level 3 memerlukan hak akses dari layanan paket atau pembelian konten.</p>
-                              <button type="button" onClick={() => router.push("/dashboard")} className="mt-3 min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold">Lihat paket (demo)</button>
+                              <button type="button" onClick={() => router.push("/paket")} className="mt-3 min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold">Lihat paket (demo)</button>
                             </div>
                           </div>
                         </div>

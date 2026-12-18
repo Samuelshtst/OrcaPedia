@@ -26,7 +26,8 @@ import {
   getProgressStorageKey,
   parseProgress,
 } from "@/modules/learning_progress_assessment/actions/progress-storage";
-import { assessmentQuestions } from "@/modules/learning_progress_assessment/data/assessment-content";
+import { gradeUnitQuizAction } from "@/modules/learning_progress_assessment/actions/grade-quiz";
+import { getAssessmentQuestionsForUnit } from "@/modules/learning_progress_assessment/data/assessment-content";
 import type {
   AssessmentAttempt,
   LearningAccess,
@@ -121,6 +122,12 @@ export function LearningProgressAssessmentPage({
   const [questionIndex, setQuestionIndex] = useState(0);
   const [versionNotice, setVersionNotice] = useState<LearningVersionNotice>("NORMAL");
   const [learningAccess, setLearningAccess] = useState<LearningAccess>("OPEN");
+  const [supplementaryOpened, setSupplementaryOpened] = useState(false);
+
+  const assessmentQuestions = useMemo(
+    () => getAssessmentQuestionsForUnit(unit.slug),
+    [unit.slug],
+  );
 
   const article = unit.media.find((medium) => medium.type === "ARTICLE");
   const video = unit.media.find((medium) => medium.type === "VIDEO");
@@ -491,23 +498,22 @@ export function LearningProgressAssessmentPage({
     applyProgress({ ...progress, attempts, lastActivityAt: now });
   }
 
-  function submitQuiz() {
+  async function submitQuiz() {
     if (!activeAttempt || activeAttempt.answers.some((answer) => answer === null)) return;
     setGrading(true);
-    window.setTimeout(() => {
-      const correctAnswers = assessmentQuestions.reduce(
-        (count, question, index) =>
-          count + (activeAttempt.answers[index] === question.correctOption ? 1 : 0),
-        0,
-      );
-      const scorePercent = Math.round((correctAnswers / assessmentQuestions.length) * 100);
+    try {
+      const result = await gradeUnitQuizAction({
+        slug: unit.slug,
+        answers: activeAttempt.answers.map((a) => a ?? -1),
+      });
       const now = new Date().toISOString();
       const gradedAttempt: AssessmentAttempt = {
         ...activeAttempt,
         status: "GRADED",
-        scorePercent,
-        correctAnswers,
-        passed: scorePercent >= PASS_SCORE,
+        scorePercent: result.scorePercent,
+        correctAnswers: result.correctAnswers,
+        passed: result.passed,
+        feedback: result.feedback,
         lastActivityAt: now,
       };
       const attempts = progress.attempts.map((attempt) =>
@@ -515,11 +521,17 @@ export function LearningProgressAssessmentPage({
       );
       if (applyProgress({ ...progress, attempts, lastActivityAt: now })) {
         setGrading(false);
+        if (result.persistedToDb) {
+          setToast("Hasil kuis dinilai di server dan tersimpan ke akun Anda.");
+        }
       } else {
         setGrading(false);
         setToast(getStorageErrorMessage());
       }
-    }, 500);
+    } catch {
+      setGrading(false);
+      setToast("Penilaian server sementara gagal. Silakan kirim ulang jawaban.");
+    }
   }
 
   function closeQuiz() {
@@ -871,6 +883,56 @@ export function LearningProgressAssessmentPage({
                 </div>
               )}
             </section>
+
+            {/* C3 Pelengkap (SupplementaryRow — WF-14 & DEC-14-01: tidak dihitung ke bobot wajib 100%) */}
+            <section
+              className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-5"
+              aria-labelledby="supplementary-title"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2
+                    id="supplementary-title"
+                    className="flex items-center gap-2 font-heading text-base font-bold text-[#0F172A]"
+                  >
+                    <Info className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+                    Pelengkap · Ringkasan Glosarium & Catatan Istilah
+                  </h2>
+                  <p className="mt-1 text-xs text-[#475569]">
+                    Opsional · Tidak memengaruhi persentase penyelesaian wajib 100% unit ini.
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#475569]">
+                  {supplementaryOpened ? "Sudah dibaca (opsional)" : "Pelengkap"}
+                </span>
+              </div>
+              <details
+                onToggle={(e) => {
+                  if ((e.currentTarget as HTMLDetailsElement).open) {
+                    setSupplementaryOpened(true);
+                  }
+                }}
+                className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3.5 text-sm text-[#475569]"
+              >
+                <summary className="cursor-pointer font-semibold text-[#0F172A]">
+                  Buka glosarium ringkas unit {unit.code}
+                </summary>
+                <dl className="mt-3 space-y-2 text-xs leading-5">
+                  <div>
+                    <dt className="font-semibold text-[#0F172A]">NAB (Nilai Aktiva Bersih)</dt>
+                    <dd>Total nilai aset bersih reksa dana setelah dikurangi kewajiban pada hari bursa.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-[#0F172A]">Bank Kustodian</dt>
+                    <dd>Bank umum yang mendapat persetujuan OJK untuk menyimpan dan mengadministrasikan aset reksa dana secara terpisah.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-[#0F172A]">APERD</dt>
+                    <dd>Agen Penjual Efek Reksa Dana tempat investor melakukan registrasi, KYC, dan transaksi unit penyertaan.</dd>
+                  </div>
+                </dl>
+              </details>
+            </section>
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
@@ -1002,11 +1064,16 @@ export function LearningProgressAssessmentPage({
               </div>
               <ul className="mt-5 space-y-3">
                 {assessmentQuestions.map((question, index) => {
-                  const isCorrect = activeAttempt.answers[index] === question.correctOption;
+                  const fb = activeAttempt.feedback?.[index];
+                  const isCorrect = fb?.isCorrect ?? false;
                   return (
                     <li key={question.question} className="rounded-xl border border-[#E2E8F0] p-4 text-sm">
-                      <p className={`font-semibold ${isCorrect ? "text-[#0B5E57]" : "text-[#854D0E]"}`}>{isCorrect ? "Jawaban tepat" : "Belum tepat"} · Soal {index + 1}</p>
-                      <p className="mt-2 text-[#475569]">{question.explanation}</p>
+                      <p className={`font-semibold ${isCorrect ? "text-[#0B5E57]" : "text-[#854D0E]"}`}>
+                        {isCorrect ? "Jawaban tepat" : "Belum tepat"} · Soal {index + 1}
+                      </p>
+                      <p className="mt-2 text-[#475569]">
+                        {fb?.explanation ?? "Pembahasan tersedia setelah penilaian server."}
+                      </p>
                     </li>
                   );
                 })}

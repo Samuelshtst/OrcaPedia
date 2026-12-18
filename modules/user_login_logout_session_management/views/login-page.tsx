@@ -46,48 +46,72 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
   const formatTime = (value: number) =>
     `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setCredentialsError("");
     setSystemError(false);
+    setBanner(null);
     setIdentifierError(!normalized || (!isEmail && !isPhone) ? "Masukkan email atau nomor HP yang valid." : "");
     setPasswordError(!password ? "Kata sandi wajib diisi." : "");
     if (!normalized || (!isEmail && !isPhone) || !password) return;
     if (rateLimitSeconds > 0) return;
 
-    setLoading(true);
-    window.setTimeout(() => {
-      setLoading(false);
-      const lowerIdentifier = normalized.toLowerCase();
+    if (normalized.toLowerCase().includes("gagal")) {
+      setSystemError(true);
+      return;
+    }
 
-      if (lowerIdentifier.includes("gagal")) {
-        setSystemError(true);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact: normalized, password }),
+      });
+      const data = await res.json();
+
+      if (res.status === 429 || data.code === "RATE_LIMITED") {
+        setRateLimitSeconds(data.retryAfterSeconds ?? 60);
+        setCredentialsError(data.message ?? "Terlalu banyak percobaan masuk.");
         return;
       }
-      if (lowerIdentifier.includes("pending")) {
+
+      if (data.code === "ACCOUNT_PENDING_VERIFICATION") {
         setBanner("pending");
         return;
       }
-      if (lowerIdentifier.includes("suspended")) {
+
+      if (data.code === "ACCOUNT_SUSPENDED") {
         setBanner("suspended");
         return;
       }
-      if (password.toLowerCase() === "salah" || password.length < 8) {
+
+      if (res.status === 401 || data.code === "INVALID_CREDENTIALS") {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
         if (nextAttempts >= 5) setRateLimitSeconds(30);
-        setCredentialsError("Email/nomor HP atau kata sandi tidak sesuai. Periksa lagi, ya.");
+        setCredentialsError(data.message ?? "Email/nomor HP atau kata sandi tidak sesuai. Periksa lagi, ya.");
         return;
       }
 
+      if (!res.ok || !data.ok) {
+        setSystemError(true);
+        return;
+      }
+
+      // Sinkronkan juga ke sessionStorage agar modul prototipe lokal tetap konsisten bersama cookie httpOnly
       const session = {
-        name: "Raka",
-        identifier: normalized,
-        expiresAt: Date.now() + 30 * 60 * 1000,
+        name: data.user?.fullName ?? "Pengguna",
+        identifier: data.user?.contactValue ?? normalized,
+        expiresAt: data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 24 * 60 * 60 * 1000,
       };
       window.sessionStorage.setItem("orcapedia-demo-session", JSON.stringify(session));
       router.push("/dashboard");
-    }, 650);
+    } catch {
+      setSystemError(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -206,12 +230,13 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
           </p>
 
           <details className="mt-8 rounded-xl border border-[#E2E8F0] bg-white p-4">
-            <summary className="cursor-pointer text-sm font-semibold">Panel Demo (skenario uji)</summary>
+            <summary className="cursor-pointer text-sm font-semibold">Akun Seed Database (skenario uji)</summary>
             <div className="mt-3 grid gap-2 text-xs text-[#475569]">
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("raka@email.com")}>Aktif: <b>raka@email.com</b>, sandi minimal 8 karakter</button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("pending@email.com")}>Pending: <b>pending@email.com</b></button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("suspended@email.com")}>Suspended: <b>suspended@email.com</b></button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("gagal@email.com")}>Gagal sistem: <b>gagal@email.com</b></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("raka@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Aktif (DB): <b>raka@orcapedia.id</b> / <code>OrcaBelajar1!</code></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("admin@orcapedia.id"); setPassword("OrcaAdmin1!"); }}>Admin (DB): <b>admin@orcapedia.id</b> / <code>OrcaAdmin1!</code></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("pending@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Menunggu Verifikasi (DB): <b>pending@orcapedia.id</b></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("suspended@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Ditangguhkan (DB): <b>suspended@orcapedia.id</b></button>
+              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("gagal@orcapedia.id")}>Simulasi Gagal Sistem: <b>gagal@orcapedia.id</b></button>
             </div>
           </details>
         </div>
