@@ -248,7 +248,7 @@ export function InvoiceReceiptModal({
           className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-5 text-sm"
         >
           <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
-            <BrandLogo />
+            <BrandLogo asLink={false} />
             <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
               MODE DEMO / SIMULASI
             </span>

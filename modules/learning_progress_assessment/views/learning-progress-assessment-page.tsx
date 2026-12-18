@@ -603,7 +603,7 @@ export function LearningProgressAssessmentPage({
       <div className="min-h-screen bg-[#F9FAFB]">
         <header className="border-b border-[#E2E8F0] bg-white">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-            <Link href="/" aria-label="Beranda OrcaPedia"><BrandLogo /></Link>
+            <BrandLogo />
             <span className="text-sm text-[#475569]">Akses materi · simulasi demo</span>
           </div>
         </header>
@@ -638,7 +638,7 @@ export function LearningProgressAssessmentPage({
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
           <div className="flex items-center gap-5">
-            <Link href="/" aria-label="Beranda OrcaPedia"><BrandLogo /></Link>
+            <BrandLogo />
             <nav className="hidden items-center gap-1 text-sm font-medium md:flex" aria-label="Navigasi belajar">
               <Link href="/dashboard" className="rounded-lg px-3 py-2 text-[#475569] hover:bg-[#F9FAFB]">Dashboard</Link>
               <Link href="/foundation" className="rounded-lg bg-[#0D9488]/10 px-3 py-2 text-[#0D9488]">Belajar</Link>

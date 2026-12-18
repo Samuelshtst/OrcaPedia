@@ -481,13 +481,7 @@ export function SubscriptionCheckoutPage() {
       {/* Header navigasi */}
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-3 px-4 py-2">
-          <Link
-            href="/"
-            aria-label="OrcaPedia — Beranda"
-            className="shrink-0 py-1"
-          >
-            <BrandLogo />
-          </Link>
+          <BrandLogo className="py-1" />
 
           <nav
             aria-label="Navigasi checkout dan riwayat order"

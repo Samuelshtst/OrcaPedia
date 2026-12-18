@@ -393,9 +393,7 @@ export function IntermediateLearningPage() {
 
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" aria-label="OrcaPedia, ke beranda" className="shrink-0">
-            <BrandLogo />
-          </Link>
+          <BrandLogo />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Navigasi utama">
             <Link href="/dashboard" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
               Dashboard

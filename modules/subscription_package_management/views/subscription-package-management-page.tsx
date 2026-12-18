@@ -364,9 +364,7 @@ export function SubscriptionPackageManagementPage({
 
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-5 px-4">
-          <Link href="/" aria-label="OrcaPedia, ke beranda" className="shrink-0">
-            <BrandLogo />
-          </Link>
+          <BrandLogo />
           <nav
             aria-label="Navigasi utama"
             className="hidden items-center gap-1 text-sm font-medium text-[#475569] md:flex"

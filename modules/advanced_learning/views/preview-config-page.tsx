@@ -165,9 +165,7 @@ export function Level3PreviewConfigPage() {
     <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Link href="/" aria-label="Beranda OrcaPedia">
-            <BrandLogo />
-          </Link>
+          <BrandLogo />
           <Link
             href="/belajar/level-3"
             className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#475569] hover:text-[#0D9488]"

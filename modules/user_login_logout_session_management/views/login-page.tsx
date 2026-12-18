@@ -124,9 +124,7 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
           ))}
         </div>
         <div className="relative z-10">
-          <Link href="/" aria-label="OrcaPedia, ke beranda" className="inline-flex">
-            <BrandLogo reverse />
-          </Link>
+          <BrandLogo reverse />
         </div>
         <div className="relative z-10 max-w-sm">
           <h2 className="font-heading text-3xl font-bold leading-tight">Paham Reksa Dana Sebelum Melangkah.</h2>
@@ -144,9 +142,7 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
         <div className="mx-auto max-w-xl">
           <header className="mb-8 flex items-center justify-between lg:justify-end">
             <div className="lg:hidden">
-              <Link href="/" aria-label="OrcaPedia, ke beranda" className="inline-flex">
-                <BrandLogo />
-              </Link>
+              <BrandLogo />
             </div>
             <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">MODE DEMO</span>
           </header>

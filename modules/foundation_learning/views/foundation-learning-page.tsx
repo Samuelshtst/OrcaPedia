@@ -86,7 +86,7 @@ export function FoundationLearningPage({
     <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4">
         <div className="flex items-center gap-5">
-          <Link href="/" aria-label="Beranda OrcaPedia"><BrandLogo /></Link>
+          <BrandLogo />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Navigasi Foundation">
             <Link href="/foundation" className="rounded-lg bg-[#0D9488]/10 px-3 py-2 text-sm font-semibold text-[#0D9488]">Foundation</Link>
             {isStaff && <Link href="/foundation/editorial" className="rounded-lg px-3 py-2 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">Kurikulum</Link>}

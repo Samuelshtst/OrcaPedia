@@ -203,9 +203,7 @@ export function PaymentMethodManagementPage() {
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
           <div className="flex items-center gap-4">
-            <Link href="/" className="shrink-0">
-              <BrandLogo />
-            </Link>
+            <BrandLogo />
             <nav
               aria-label="Navigasi utama"
               className="hidden items-center gap-4 text-sm font-medium text-[#475569] md:flex"

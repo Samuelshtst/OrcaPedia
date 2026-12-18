@@ -170,3 +170,13 @@
 - **Prompt pengguna:** `buat logo orcapedia linkto landing_page` (dengan tangkapan layar halaman Buat Akun OrcaPedia).
 - **Perubahan yang dilakukan:** Membungkus komponen `<BrandLogo />` (desktop & mobile) dengan `<Link href="/" aria-label="OrcaPedia, ke beranda">` pada [registration-page.tsx](file:///c:/OrcaPedia/modules/user_registration/views/registration-page.tsx) dan [login-page.tsx](file:///c:/OrcaPedia/modules/user_login_logout_session_management/views/login-page.tsx) agar logo OrcaPedia langsung mengarah ke landing page (`/`).
 - **Status verifikasi:** Pemeriksaan TypeScript (`npx tsc --noEmit`) dijalankan.
+
+
+## 2026-12-19 — Arah Tautan Logo OrcaPedia Berbasis Status Login
+
+- **Prompt pengguna:** `Mengenai logo orcapedia, - Jika belum login, arahkan ke landing page, - Jika sudah login, arahkan ke dashboard.`
+- **Perubahan yang dilakukan:**
+  - Membuat hook bersama [use-auth-status.ts](file:///c:/OrcaPedia/shared/lib/use-auth-status.ts) yang memeriksa status autentikasi via `GET /api/auth/session` (dengan deduplikasi permintaan per rute, penyegaran saat ganti rute/fokus jendela, dan fallback sesi demo lokal).
+  - Memperbarui [brand-logo.tsx](file:///c:/OrcaPedia/modules/landing_page/components/brand-logo.tsx) agar secara default (`asLink = true`) merender `<Link>` menuju `/` saat belum login dan menuju `/dashboard` saat sudah login, lengkap dengan `aria-label` dinamis dan target sentuh minimum `48px`.
+  - Menghapus wrapper `<Link>`, `<a>`, atau `<button>` statis pada 18 halaman view modul agar seluruh logo di header, sidebar, dan footer mengikuti aturan yang sama tanpa tautan bersarang, serta menambahkan `asLink={false}` pada logo pratinjau dokumen invoice/receipt di [checkout-modals.tsx](file:///c:/OrcaPedia/modules/subscription_checkout_order_management/components/checkout-modals.tsx).
+- **Status verifikasi:** `npx tsc --noEmit` lolos tanpa galat, `git diff --check` bersih, dan `npm run build` berhasil membangun seluruh `47/47` halaman serta 23 API routes.

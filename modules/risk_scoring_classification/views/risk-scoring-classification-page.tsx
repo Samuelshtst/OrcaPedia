@@ -133,9 +133,7 @@ export function RiskScoringClassificationPage() {
     <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
       <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-          <button type="button" onClick={() => router.push("/dashboard")} aria-label="Kembali ke dashboard">
-            <BrandLogo />
-          </button>
+          <BrandLogo />
           <div className="ml-auto flex items-center gap-2">
             <div className="flex rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-1" aria-label="Pilih tampilan">
               <button

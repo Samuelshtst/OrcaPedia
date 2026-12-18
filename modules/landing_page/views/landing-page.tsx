@@ -141,9 +141,7 @@ export function LandingPage() {
 
       <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-[#F9FAFB]/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
-          <a href="#" aria-label="OrcaPedia, ke beranda" className="shrink-0">
-            <BrandLogo />
-          </a>
+          <BrandLogo />
           <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-sm font-medium text-[#475569] lg:flex">
             {navLinks.map(([label, href]) => (
               <a key={href} href={href} className="min-h-12 content-center hover:text-[#0D9488]">

@@ -604,9 +604,7 @@ export function AccountManagementPage() {
     <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-5 px-4">
-          <Link href="/dashboard" aria-label="OrcaPedia, ke dashboard">
-            <BrandLogo />
-          </Link>
+          <BrandLogo />
           <nav className="ml-auto flex items-center gap-2 text-sm font-medium text-[#475569]" aria-label="Navigasi akun">
             <Link href="/dashboard" className="inline-flex min-h-12 items-center rounded-lg px-3 hover:bg-[#F9FAFB]">
               Dashboard

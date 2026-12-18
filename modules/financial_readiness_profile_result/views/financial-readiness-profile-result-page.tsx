@@ -197,9 +197,7 @@ export function FinancialReadinessProfileResultPage() {
     <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
       <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
-          <button type="button" onClick={() => router.push("/dashboard")} aria-label="Kembali ke dashboard">
-            <BrandLogo />
-          </button>
+          <BrandLogo />
           <nav className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex" aria-label="Navigasi utama">
             <button type="button" onClick={() => router.push("/dashboard")} className="min-h-12 content-center">Beranda</button>
             <button type="button" onClick={() => router.push("/dashboard")} className="min-h-12 content-center">Belajar</button>
