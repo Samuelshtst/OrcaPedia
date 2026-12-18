@@ -77,3 +77,9 @@
 - **Prompt pengguna:** `/education logo orcapedia-nya jadi shortcut ke /#`
 - **Perubahan yang dilakukan:** Membungkus logo OrcaPedia pada header Education Center dengan tautan Next.js menuju `/#`, tanpa mengubah penggunaan logo di halaman lain.
 - **Status verifikasi:** `npm run build` dan `git diff --check` berhasil.
+
+## 2026-12-18 — Implementasi Foundation Learning
+
+- **Prompt pengguna:** `Baca @AGENTS.md @prd.md , kerjakan fitur foundation_learning`
+- **Perubahan yang dilakukan:** Membaca aturan proyek, PRD, brand guideline, persona, tech stack, serta seluruh artefak PB-11 yang tersedia (WF-11, DT-11, dan mockup). Menambahkan rute tipis `/foundation`, `/foundation/[slug]`, dan `/foundation/editorial`; membuat tipe dan data 12 learning unit dalam 6 modul; mengimplementasikan katalog Foundation gratis-unlimited, filter format, toggle jalur belajar, banner konteks, kartu unit, halaman detail dengan akordeon artikel/video, navigasi unit, sidebar disclaimer, serta permukaan kurikulum/editorial dan modal susun unit. Implementasi mengikuti bahasa Indonesia, palet brand, font, minimum sentuh, akses keyboard dasar, dan larangan paywall/kuota pada Level 1.
+- **Status verifikasi:** `npm run build` berhasil dengan pemeriksaan TypeScript dan menghasilkan rute `/foundation`, `/foundation/[slug]`, serta `/foundation/editorial`; smoke test mengembalikan HTTP 200 untuk `/foundation`, `/foundation/pengertian-dan-tujuan`, dan `/foundation/editorial`; `git diff --check` berhasil. `npm run lint` tidak dapat dijalankan karena proyek belum memiliki `eslint.config.*` yang diperlukan ESLint 9. Backend database, RBAC produksi, PB-14, dan penyimpanan kurikulum belum terhubung sehingga pengalaman PB-11 saat ini menggunakan data demo klien.
