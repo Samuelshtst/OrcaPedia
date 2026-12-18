@@ -149,6 +149,8 @@ export function DashboardPersonalizedLearningPathPage() {
   const openLearning = (title: string) => {
     if (title === "Mengenal Fund Fact Sheet") {
       router.push("/belajar/level-2");
+    } else if (title === "Mengenal Risiko Reksa Dana" || title === "Memahami Risiko Reksa Dana") {
+      router.push("/belajar/progres/risiko-likuiditas-dan-horizon");
     } else {
       setToast(`Materi “${title}” siap dibuka.`);
     }

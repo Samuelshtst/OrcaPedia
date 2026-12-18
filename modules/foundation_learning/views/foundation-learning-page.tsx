@@ -251,6 +251,9 @@ export function FoundationLearningPage({
                 </div>
               </section>
               <p className="mt-5 flex items-start gap-2 rounded-xl bg-[#F9FAFB] p-3 text-xs text-[#475569]"><Info className="mt-0.5 h-4 w-4 shrink-0" />Artikel dan video dalam unit ini dihitung sebagai satu unit pembelajaran.</p>
+              <Link href={`/belajar/progres/${selectedUnit.slug}`} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]">
+                Lihat progres & kerjakan kuis <ArrowRight className="h-4 w-4" />
+              </Link>
               <div className="mt-6 grid grid-cols-2 gap-3">
                 {previous ? <Link href={`/foundation/${previous.slug}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] px-3 text-sm font-semibold"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Sebelumnya</span></Link> : <span />}
                 {next ? <Link href={`/foundation/${next.slug}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-3 text-sm font-semibold text-white"><span className="hidden sm:inline">Berikutnya</span><ArrowRight className="h-4 w-4" /></Link> : <span />}
