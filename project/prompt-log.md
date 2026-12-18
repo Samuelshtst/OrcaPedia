@@ -156,3 +156,10 @@
   - `npx prisma migrate dev` (2 migrasi) & `npx tsx db/seed.ts` (uji 2× idempoten) berhasil.
   - `npx tsc --noEmit` & `npm run build` berhasil (`46/46` halaman + 23 API routes).
   - Smoke test `next start` lokal mengembalikan HTTP 200 untuk 10 rute halaman utama/baru dan memverifikasi alur end-to-end DB: login JWT `httpOnly` → session → dashboard (`LP-GENERAL v2`) → risk assessment (6 pertanyaan) → submit → profile result (`CONSERVATIVE` + `BELUM_SIAP_BERINVESTASI` terpisah) → dashboard otomatis beralih ke `LP-READINESS v1` → kuota L2 (`3/3`) → PB-14 tanpa kebocoran `isCorrect` → PB-18 (`3` kanal simulasi, `0` kanal live fail-closed) → logout mencabut sesi.
+
+
+## 2026-12-18 — Penambahan Favicon / Logo Tab Browser OrcaPedia
+
+- **Prompt pengguna:** `Masukkan logo OrcaPedia` (dengan tangkapan layar tab browser tanpa favicon).
+- **Perubahan yang dilakukan:** Menyalin logomark resmi [public/embedded-logo-1.png](file:///c:/OrcaPedia/public/embedded-logo-1.png) ke [app/icon.png](file:///c:/OrcaPedia/app/icon.png) serta menambahkan properti `icons` (`icon`, `shortcut`, `apple`) pada `metadata` di [app/layout.tsx](file:///c:/OrcaPedia/app/layout.tsx).
+- **Status verifikasi:** `npm run build` berhasil dan rute `/icon.png` terbangun otomatis oleh Next.js App Router.
