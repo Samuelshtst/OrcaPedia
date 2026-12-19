@@ -380,3 +380,28 @@
   - Uji integrasi domain PB-28 (`verify-pb28.ts`) terhadap database SQLite lokal (`db/dev.db`) lulus **10/10** skenario (Zod allow-list & tolak override client, mixed fee units `%` vs nominal tetap, sort minimum awal + pemisahan non-comparable, partial failure isolation + `EXPLICIT_ZERO` vs `NOT_PROVIDED`, DB runtime `PRD-0004-SIM` 5 APERD & `MINIMUM_INITIAL_ASC`, `PRD-0011-SIM` & `PRD-0001-SIM` + unmapped list, isolasi `DEMO`/`LIVE` + 404, `getComparableTerms`, serta `checkAperdHandoffEligibility` + stale terms + mixed currency).
   - `db/schema.prisma` diverifikasi tetap `provider = "postgresql"` tanpa perubahan, `npx prisma validate` (dengan URL PostgreSQL uji) dan `npx prisma generate` lulus.
   - `npm run build` (Turbopack) lulus (`84/84` halaman statis + `/katalog/[id]/bandingkan` + 4 API route PB-28); `git diff --check` bersih.
+
+
+## 2026-12-20 — Implementasi Referral Code & APERD Handoff (PB-29)
+
+- **Prompt pengguna:** `Baca @[file:///c:/OrcaPedia/AGENTS.md] dan @[c:\OrcaPedia\product\general\prd.md], implementasikan @[product/referral_code_aperd_handoff]`
+- **Perubahan yang dilakukan:**
+  - **Skema Database (`db/schema.prisma`) & Seed (`db/seed.ts`):**
+    - Menambahkan 4 entitas baru sesuai DT-29 (`aperd_referral_configurations`, `aperd_handoff_sessions`, `aperd_data_forwarding_authorizations`, `aperd_handoff_events`) beserta 11 enum PB-29 (`ReferralMechanismType`, `ReferralConfigApprovalStatus`, `ReferralEntryPointScope`, `ReferralChannelScope`, `HandoffSourceEntryPoint`, `HandoffSessionStatus`, `DataForwardingAuthorizationStatus`, `DataForwardingDecisionChannel`, `HandoffEventType`, `HandoffEventSource`, `HandoffEventProcessingStatus`) dan relasi balik pada `User`, `MutualFundProduct`, `ProductAperdAvailability`, serta `ProductAperdTermsVersion`. Skema tetap `provider = "postgresql"` tanpa sintaks khusus SQLite.
+    - Menambahkan fungsi seed idempoten `seedReferralConfigurations` di `db/seed.ts` (khusus data `DEMO`/`SIMULASI` untuk APERD Contoh A–E mencakup varian `PARTNER_CODE` terenkripsi AES-256-GCM, `PARTNER_URL`, `DEEP_LINK` + fallback HTTPS, `TRACKED_REDIRECT`, serta `PENDING_APPROVAL`; tanpa seed kode/URL `LIVE` palsu).
+  - **Modul Domain, Keamanan & API (`modules/referral_code_aperd_handoff/`):**
+    - `types/handoff.ts` & `schemas/handoff.ts` (Zod allow-list; mengabaikan `redirect_uri`/`next` dari client).
+    - `lib/security.ts` (opaque `publicReference`, hash nonce one-time SHA-256, `idempotencyScopeKey` null-safe, dekripsi AES-256-GCM kode referral DEMO, validator template URL/host HTTPS & app scheme allowlist anti open-redirect/injection, verifikasi HMAC-SHA256 webhook timing-safe + timestamp skew).
+    - `lib/policy-ref.ts` (adapter policy disclosure & partner gate stub PB-30 untuk `DEMO`/`SANDBOX`, isolasi ketat terhadap `LIVE`, serta larangan kategori data sensitif KYC/SID/risk profile).
+    - `lib/handoff-service.ts` mencakup `checkAperdHandoffEligibility` (4 cek ulang PB-24, PB-30, PB-27, PB-29), `createAperdHandoffSession` (idempoten, TTL server 15 menit), `getAperdHandoffStatus`, `getHandoffDisclosureAndDataPolicy`, `recordAperdDataForwardingDecision` (accept/decline/revoke, menolak consent tetap lanjut tanpa data pribadi), `cancelAperdHandoffSession`, `resolveAperdRedirect` (revalidasi ulang, konsumsi nonce sekali pakai, `REDIRECT_ISSUED` ≠ konversi, audit log PB-30), dan `receiveAperdConversionEvent` (feature-gated `APERD_CONVERSION_CALLBACK_ENABLED`, dedup `providerEventId`, karantina unmatched event tanpa raw payload).
+    - `lib/mock-scenarios.ts` (9 skenario simulasi WF-29: `normal`, `consent`, `basis`, `no-referral`, `deep-link`, `blocked-unverified`, `blocked-partner`, `failed`, `expired`).
+    - `api/handoff.ts` dan 8 *thin API routes* di `app/api/aperd-handoff/` (`eligibility`, `sessions`, `sessions/[ref]`, `sessions/[ref]/disclosure`, `sessions/[ref]/authorization`, `sessions/[ref]/cancel`, `sessions/[ref]/redirect`, `callbacks/conversion`).
+  - **Antarmuka UI (`/katalog/[id]/lanjut`) & Integrasi PB-28:**
+    - *Thin route* `app/katalog/[id]/lanjut/page.tsx`, view utama `views/aperd-handoff-page.tsx`, dan 4 komponen modular (`handoff-badges.tsx`, `handoff-stepper.tsx`, `handoff-sidebar.tsx`, `handoff-review-panel.tsx`, `handoff-result-panel.tsx`) mengikuti WF-29 & MO-29 (banner `MODE DEMO / SANDBOX` permanen, stepper 3 langkah, 4 cek berurutan, 3 poin perpindahan, 4 varian mekanisme referral + tombol Salin kode, 3 varian blok data pribadi dengan tombol setuju/tolak setara tanpa default tercentang, catatan amber, CTA eksplisit tanpa auto-redirect, panel hasil status tracking jujur, countdown `.tabular-nums`, `min-h-[48px]`, `lucide-react` strokeWidth 2, panel simulasi skenario WF-29, dan footer kepatuhan Navy).
+    - Memperbarui `modules/multi_aperd_product_comparison/views/multi-aperd-comparison-page.tsx` (PB-28) agar tombol `Lanjutkan` pada modal konfirmasi kelayakan langsung mengarahkan pengguna ke `/katalog/[id]/lanjut`.
+- **Status verifikasi:**
+  - `npx prisma validate --schema db/schema.prisma` (dengan `DATABASE_URL` PostgreSQL uji) lulus (`The schema at db\schema.prisma is valid`).
+  - `npm run db:generate` lulus (`Generated Prisma Client v6.19.3`).
+  - `npx tsc --noEmit` dan `git diff --check` lulus tanpa galat (exit code 0).
+  - ESLint (`npx eslint`) tidak dapat dijalankan karena proyek belum memiliki `eslint.config.*` yang diperlukan ESLint 9.
+  - Migrasi database lokal tidak dijalankan karena `db/schema.prisma` berada pada `provider = "postgresql"` sesuai aturan produksi Vercel/Neon (`AGENTS.md`); gunakan `prisma db push` saat terhubung ke PostgreSQL atau sesuaikan sementara untuk SQLite lokal.

@@ -890,6 +890,101 @@ enum AperdSourceStatus {
   REJECTED
 }
 
+// PB-29: Referral Code & APERD Handoff (DT-29)
+enum ReferralMechanismType {
+  PARTNER_CODE
+  PARTNER_URL
+  DEEP_LINK
+  TRACKED_REDIRECT
+}
+
+enum ReferralConfigApprovalStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SUSPENDED
+  EXPIRED
+  REVOKED
+  REJECTED
+}
+
+enum ReferralEntryPointScope {
+  PRODUCT_DETAIL
+  MULTI_APERD_COMPARISON
+  BOTH
+}
+
+enum ReferralChannelScope {
+  WEB
+  IOS
+  ANDROID
+  UNIVERSAL
+}
+
+enum HandoffSourceEntryPoint {
+  PRODUCT_DETAIL
+  MULTI_APERD_COMPARISON
+}
+
+enum HandoffSessionStatus {
+  INITIATED
+  ELIGIBILITY_PENDING
+  AWAITING_AUTHORIZATION
+  READY
+  REDIRECT_ISSUED
+  CANCELED
+  EXPIRED
+  FAILED
+  BLOCKED
+}
+
+enum DataForwardingAuthorizationStatus {
+  NOT_REQUIRED
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+}
+
+enum DataForwardingDecisionChannel {
+  WEB
+  MOBILE_WEB
+  APP
+  SYSTEM_POLICY
+}
+
+enum HandoffEventType {
+  HANDOFF_REQUESTED
+  ELIGIBILITY_PASSED
+  DISCLOSURE_PRESENTED
+  AUTHORIZATION_RECORDED
+  REDIRECT_ISSUED
+  REDIRECT_FAILED
+  OUTBOUND_CLICK
+  PROVIDER_CONVERSION_RECEIVED
+  PROVIDER_CONVERSION_VERIFIED
+  PROVIDER_CONVERSION_REJECTED
+  SESSION_CANCELED
+  SESSION_EXPIRED
+  SESSION_BLOCKED
+}
+
+enum HandoffEventSource {
+  SYSTEM
+  USER_ACTION
+  APERD_SERVER
+  WORKER
+}
+
+enum HandoffEventProcessingStatus {
+  RECEIVED
+  VERIFIED
+  REJECTED
+  DUPLICATE
+  QUARANTINED
+  PROCESSED
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -990,6 +1085,10 @@ model User {
   approvedAperdRecords             ProductAperdVerificationRecord[]  @relation("AperdVerificationApprover")
   createdAperdSourceRefs           ProductAperdSourceRef[]           @relation("AperdSourceCreator")
   reviewedAperdSourceRefs          ProductAperdSourceRef[]           @relation("AperdSourceReviewer")
+  createdReferralConfigs           AperdReferralConfiguration[]      @relation("ReferralConfigCreator")
+  approvedReferralConfigs          AperdReferralConfiguration[]      @relation("ReferralConfigApprover")
+  aperdHandoffSessions             AperdHandoffSession[]
+  aperdDataAuthorizations          AperdDataForwardingAuthorization[]
   auditLogs                        AuditLog[]                        @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -3317,6 +3416,8 @@ model MutualFundProduct {
   dataSources       ProductDataSource[]
   detailVersions    ProductDetailVersion[]
   aperdMappings     ProductAperdAvailability[]
+  referralConfigs   AperdReferralConfiguration[]
+  handoffSessions   AperdHandoffSession[]
 
   @@unique([sourceNamespace, externalProductCode, environment, dataMode], map: "uq_mfp_ns_code_env_mode")
   @@index([categoryCode, catalogueStatus, environment, dataMode], map: "idx_mfp_cat_stat_env_mode")
@@ -3546,6 +3647,7 @@ model ProductAperdAvailability {
   termsVersions       ProductAperdTermsVersion[]
   verificationRecords ProductAperdVerificationRecord[]
   sourceRefs          ProductAperdSourceRef[]
+  handoffSessions     AperdHandoffSession[]
 
   @@unique([productId, aperdId, environment], map: "uq_paa_prod_aperd_env")
   @@index([productId, availabilityStatus, publicationStatus, environment], map: "idx_paa_prod_stat_pub_env")
@@ -3586,6 +3688,7 @@ model ProductAperdTermsVersion {
   sourceRef    ProductAperdSourceRef?   @relation(fields: [sourceRefId], references: [id], onDelete: SetNull)
   creator      User?                    @relation("AperdTermsCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   reviewer     User?                    @relation("AperdTermsReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  handoffSessions AperdHandoffSession[]
 
   @@unique([availabilityId, versionNumber], map: "uq_patv_avail_ver")
   @@unique([availabilityId, termsFingerprint, publicationStatus], map: "uq_patv_avail_fp_pub")
@@ -3665,7 +3768,164 @@ model ProductAperdSourceRef {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-27 / PB-30)
+// GRUP 9J: REFERRAL CODE & APERD HANDOFF (PB-29 / DT-29)
+// ============================================================================
+
+model AperdReferralConfiguration {
+  id                            String                       @id @default(uuid())
+  // Logical FK ke canonical APERD master (PB-30; tidak membuat tabel aperds duplikat)
+  aperdId                       String                       @map("aperd_id")
+  productId                     String?                      @map("product_id")
+  configurationCode             String                       @map("configuration_code")
+  configurationVersion          Int                          @map("configuration_version")
+  mechanismType                 ReferralMechanismType        @map("mechanism_type")
+  partnerReferralCodeCiphertext String?                      @map("partner_referral_code_ciphertext")
+  destinationTemplate           String?                      @map("destination_template")
+  destinationHost               String?                      @map("destination_host")
+  allowedAppScheme              String?                      @map("allowed_app_scheme")
+  fallbackDestinationTemplate   String?                      @map("fallback_destination_template")
+  credentialSecretRef           String?                      @map("credential_secret_ref")
+  campaignReference             String?                      @map("campaign_reference")
+  entryPointScope               ReferralEntryPointScope      @map("entry_point_scope")
+  channelScope                  ReferralChannelScope         @map("channel_scope")
+  partnerContractRef            String                       @map("partner_contract_ref")
+  governanceApprovalRef         String                       @map("governance_approval_ref")
+  approvalStatus                ReferralConfigApprovalStatus @default(DRAFT) @map("approval_status")
+  environment                   CatalogueEnvironment         @default(DEMO)
+  dataMode                      CatalogueDataMode            @default(DEMO) @map("data_mode")
+  validFrom                     DateTime                     @map("valid_from")
+  validUntil                    DateTime?                    @map("valid_until")
+  createdBy                     String?                      @map("created_by")
+  approvedBy                    String?                      @map("approved_by")
+  approvedAt                    DateTime?                    @map("approved_at")
+  reviewNote                    String?                      @map("review_note")
+  supersedesConfigurationId     String?                      @map("supersedes_configuration_id")
+  createdAt                     DateTime                     @default(now()) @map("created_at")
+  updatedAt                     DateTime                     @updatedAt @map("updated_at")
+
+  product                 MutualFundProduct?           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  creator                 User?                        @relation("ReferralConfigCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  approver                User?                        @relation("ReferralConfigApprover", fields: [approvedBy], references: [id], onDelete: Restrict)
+  supersedesConfiguration AperdReferralConfiguration?  @relation("ReferralConfigSupersession", fields: [supersedesConfigurationId], references: [id], onDelete: SetNull)
+  supersededBy            AperdReferralConfiguration[] @relation("ReferralConfigSupersession")
+  handoffSessions         AperdHandoffSession[]
+
+  @@unique([aperdId, configurationCode, configurationVersion, environment, dataMode], map: "uq_arc_aperd_code_ver_env_mode")
+  @@index([aperdId, approvalStatus, environment, dataMode, validFrom, validUntil], map: "idx_arc_resolver")
+  @@index([productId, aperdId, entryPointScope, channelScope], map: "idx_arc_scope_lookup")
+  @@index([approvalStatus, validUntil], map: "idx_arc_status_valid_until")
+  @@map("aperd_referral_configurations")
+}
+
+model AperdHandoffSession {
+  id                      String                  @id @default(uuid())
+  publicReference         String                  @unique(map: "uq_ahs_public_ref") @map("public_reference")
+  userId                  String?                 @map("user_id")
+  productId               String                  @map("product_id")
+  aperdId                 String                  @map("aperd_id")
+  availabilityMappingId   String                  @map("availability_mapping_id")
+  termsVersionId          String?                 @map("terms_version_id")
+  referralConfigurationId String                  @map("referral_configuration_id")
+  sourceEntryPoint        HandoffSourceEntryPoint @map("source_entry_point")
+  sessionStatus           HandoffSessionStatus    @default(INITIATED) @map("session_status")
+  environment             CatalogueEnvironment    @default(DEMO)
+  dataMode                CatalogueDataMode       @default(DEMO) @map("data_mode")
+  idempotencyKey          String                  @map("idempotency_key")
+  // Key deterministik null-safe untuk uniqueness lintas SQLite & PostgreSQL
+  idempotencyScopeKey     String                  @unique(map: "uq_ahs_idem_scope") @map("idempotency_scope_key")
+  correlationId           String                  @map("correlation_id")
+  redirectNonceHash       String?                 @unique(map: "uq_ahs_nonce_hash") @map("redirect_nonce_hash")
+  destinationHost         String?                 @map("destination_host")
+  destinationReference    String?                 @map("destination_reference")
+  eligibilityCheckedAt    DateTime?               @map("eligibility_checked_at")
+  authorizationCheckedAt  DateTime?               @map("authorization_checked_at")
+  redirectIssuedAt        DateTime?               @map("redirect_issued_at")
+  redirectConsumedAt      DateTime?               @map("redirect_consumed_at")
+  expiresAt               DateTime                @map("expires_at")
+  terminalReasonCode      String?                 @map("terminal_reason_code")
+  createdAt               DateTime                @default(now()) @map("created_at")
+  updatedAt               DateTime                @updatedAt @map("updated_at")
+
+  user                  User?                              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  product               MutualFundProduct                  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  availabilityMapping   ProductAperdAvailability           @relation(fields: [availabilityMappingId], references: [id], onDelete: Restrict)
+  termsVersion          ProductAperdTermsVersion?          @relation(fields: [termsVersionId], references: [id], onDelete: SetNull)
+  referralConfiguration AperdReferralConfiguration         @relation(fields: [referralConfigurationId], references: [id], onDelete: Restrict)
+  authorizations        AperdDataForwardingAuthorization[]
+  events                AperdHandoffEvent[]
+
+  @@index([userId, createdAt], map: "idx_ahs_user_created")
+  @@index([productId, aperdId, sessionStatus], map: "idx_ahs_prod_aperd_stat")
+  @@index([expiresAt, sessionStatus], map: "idx_ahs_exp_stat")
+  @@index([correlationId], map: "idx_ahs_corr")
+  @@map("aperd_handoff_sessions")
+}
+
+model AperdDataForwardingAuthorization {
+  id                  String                            @id @default(uuid())
+  handoffSessionId    String                            @map("handoff_session_id")
+  userId              String?                           @map("user_id")
+  recipientAperdId    String                            @map("recipient_aperd_id")
+  purposeCode         String                            @map("purpose_code")
+  legalBasisCode      String                            @map("legal_basis_code")
+  legalPolicyRef      String                            @map("legal_policy_reference")
+  noticeVersion       String                            @map("notice_version")
+  noticeContentHash   String?                           @map("notice_content_hash")
+  dataCategories      Json                              @map("data_categories")
+  consentRequired     Boolean                           @map("consent_required")
+  authorizationStatus DataForwardingAuthorizationStatus @default(PENDING) @map("authorization_status")
+  decisionChannel     DataForwardingDecisionChannel?    @map("decision_channel")
+  decidedAt           DateTime?                         @map("decided_at")
+  revokedAt           DateTime?                         @map("revoked_at")
+  policyCheckedAt     DateTime                          @map("policy_checked_at")
+  forwardingStartedAt DateTime?                         @map("forwarding_started_at")
+  createdAt           DateTime                          @default(now()) @map("created_at")
+  updatedAt           DateTime                          @updatedAt @map("updated_at")
+
+  handoffSession AperdHandoffSession @relation(fields: [handoffSessionId], references: [id], onDelete: Restrict)
+  user           User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([handoffSessionId, recipientAperdId, purposeCode, noticeVersion], map: "uq_adfa_sess_rec_purp_notice")
+  @@index([userId, createdAt], map: "idx_adfa_user_created")
+  @@index([recipientAperdId, purposeCode, authorizationStatus], map: "idx_adfa_rec_purp_stat")
+  @@index([handoffSessionId, authorizationStatus], map: "idx_adfa_sess_stat")
+  @@map("aperd_data_forwarding_authorizations")
+}
+
+model AperdHandoffEvent {
+  id                  String                       @id @default(uuid())
+  handoffSessionId    String?                      @map("handoff_session_id")
+  aperdId             String                       @map("aperd_id")
+  eventType           HandoffEventType             @map("event_type")
+  eventSource         HandoffEventSource           @map("event_source")
+  stateBefore         String?                      @map("state_before")
+  stateAfter          String?                      @map("state_after")
+  providerEventId     String?                      @map("provider_event_id")
+  providerEventType   String?                      @map("provider_event_type")
+  idempotencyKey      String?                      @map("idempotency_key")
+  correlationId       String                       @map("correlation_id")
+  providerPayloadHash String?                      @map("provider_payload_hash")
+  signatureVerified   Boolean?                     @map("signature_verified")
+  processingStatus    HandoffEventProcessingStatus @default(RECEIVED) @map("processing_status")
+  reasonCode          String?                      @map("reason_code")
+  providerOccurredAt  DateTime?                    @map("provider_occurred_at")
+  receivedAt          DateTime                     @default(now()) @map("received_at")
+  processedAt         DateTime?                    @map("processed_at")
+  createdAt           DateTime                     @default(now()) @map("created_at")
+
+  handoffSession AperdHandoffSession? @relation(fields: [handoffSessionId], references: [id], onDelete: Restrict)
+
+  @@unique([aperdId, providerEventId], map: "uq_ahe_aperd_provider_event")
+  @@unique([idempotencyKey, aperdId], map: "uq_ahe_idem_aperd")
+  @@index([handoffSessionId, receivedAt], map: "idx_ahe_sess_recv")
+  @@index([aperdId, eventType, receivedAt], map: "idx_ahe_aperd_type_recv")
+  @@index([processingStatus, receivedAt], map: "idx_ahe_proc_recv")
+  @@index([correlationId], map: "idx_ahe_corr")
+  @@map("aperd_handoff_events")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-29 / PB-30)
 // ============================================================================
 
 model AuditLog {

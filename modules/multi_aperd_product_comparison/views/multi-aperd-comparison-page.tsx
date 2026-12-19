@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -58,6 +59,7 @@ export function MultiAperdComparisonPage({
   productId: string;
   backHref?: string;
 }) {
+  const router = useRouter();
   const isAuthenticated = useAuthStatus();
 
   const [prototypeMode, setPrototypeMode] = useState(false);
@@ -161,22 +163,30 @@ export function MultiAperdComparisonPage({
   const detailBackHref = backHref || `/katalog/${encodeURIComponent(productId)}`;
 
   const handleConfirmProceed = async (provider: ComparisonProviderRowDTO) => {
+    const qs = new URLSearchParams({
+      aperdId: provider.aperdId,
+      source: "MULTI_APERD_COMPARISON",
+    });
+    if (provider.mappingId) qs.set("mappingId", provider.mappingId);
+    if (provider.termsVersionId) qs.set("termsVersionId", provider.termsVersionId);
+
     if (prototypeMode) {
       setModalProvider(null);
-      showToast(
-        `DEMO: kelayakan ${provider.shortName} terkonfirmasi. Persetujuan & tautan rujukan diproses oleh PB-29.`
+      router.push(
+        `/katalog/${encodeURIComponent(productId)}/lanjut?${qs.toString()}`
       );
       return;
     }
 
     setCheckingEligibility(true);
     try {
-      const qs = new URLSearchParams({ aperdId: provider.aperdId });
-      if (provider.mappingId) qs.set("mappingId", provider.mappingId);
-      if (provider.termsVersionId) qs.set("termsVersionId", provider.termsVersionId);
+      const checkQs = new URLSearchParams({ aperdId: provider.aperdId });
+      if (provider.mappingId) checkQs.set("mappingId", provider.mappingId);
+      if (provider.termsVersionId)
+        checkQs.set("termsVersionId", provider.termsVersionId);
 
       const res = await fetch(
-        `/api/multi-aperd-comparison/${encodeURIComponent(productId)}/eligibility?${qs.toString()}`,
+        `/api/multi-aperd-comparison/${encodeURIComponent(productId)}/eligibility?${checkQs.toString()}`,
         { cache: "no-store" }
       );
       const json = (await res.json()) as {
@@ -190,8 +200,8 @@ export function MultiAperdComparisonPage({
         void fetchRuntimeComparison();
         return;
       }
-      showToast(
-        `Kelayakan ${provider.shortName} terkonfirmasi. Persetujuan dan tautan rujukan resmi diproses pada modul PB-29.`
+      router.push(
+        `/katalog/${encodeURIComponent(productId)}/lanjut?${qs.toString()}`
       );
     } catch {
       setModalProvider(null);
