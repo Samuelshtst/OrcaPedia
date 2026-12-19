@@ -475,18 +475,13 @@ export function AperdAvailabilityPage({
                       onSelectHandoff={setHandoffItem}
                     />
                   ))}
-                  {isLoggedInView && effectiveViewData.counts.AVAILABLE > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        showToast(
-                          "Perbandingan Multi-APERD akan tersedia pada modul PB-28."
-                        )
-                      }
-                      className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] md:col-span-2"
+                  {effectiveViewData.counts.total > 0 ? (
+                    <Link
+                      href={`/katalog/${encodeURIComponent(productId)}/bandingkan`}
+                      className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] md:col-span-2"
                     >
                       Bandingkan APERD
-                    </button>
+                    </Link>
                   ) : null}
                 </>
               )}

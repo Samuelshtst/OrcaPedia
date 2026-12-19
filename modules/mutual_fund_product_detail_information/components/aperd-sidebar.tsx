@@ -142,7 +142,14 @@ export function AperdAvailabilityCard({
         </Link>
       ) : null}
 
-      {isAuthenticated && availability.items.length > 0 ? (
+      {availability.items.length > 0 && productId ? (
+        <Link
+          href={`/katalog/${encodeURIComponent(productId)}/bandingkan`}
+          className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC]"
+        >
+          Bandingkan APERD
+        </Link>
+      ) : isAuthenticated && availability.items.length > 0 ? (
         <button
           type="button"
           onClick={onCompareAperd}
