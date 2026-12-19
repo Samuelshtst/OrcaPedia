@@ -6,11 +6,14 @@ export interface AuditLogInput {
   eventType: string;
   moduleCode: string;
   actorUserId?: string | null;
-  actorType?: "USER" | "ADMIN" | "SYSTEM" | "PROVIDER" | "REVIEWER";
+  actorType?: "USER" | "ADMIN" | "SYSTEM" | "PROVIDER" | "REVIEWER" | "INTEGRATION";
   targetEntity?: string | null;
   targetId?: string | null;
-  result?: "SUCCESS" | "FAILED" | "BLOCKED";
+  result?: "SUCCESS" | "FAILED" | "BLOCKED" | "DENIED" | "PENDING";
   correlationId?: string | null;
+  requestId?: string | null;
+  reasonCode?: string | null;
+  changeSummary?: string | null;
   metadata?: Record<string, unknown>;
 }
 
@@ -21,9 +24,16 @@ const FORBIDDEN_KEYS = new Set([
   "otpCode",
   "token",
   "secret",
+  "apiKey",
+  "api_key",
+  "privateKey",
+  "private_key",
+  "accessToken",
+  "refreshToken",
   "rawAnswer",
   "answers",
   "cookie",
+  "authorization",
 ]);
 
 function sanitizeMetadata(
@@ -32,7 +42,18 @@ function sanitizeMetadata(
   if (!raw) return undefined;
   const clean: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw)) {
-    if (FORBIDDEN_KEYS.has(k)) continue;
+    const lk = k.toLowerCase();
+    if (
+      FORBIDDEN_KEYS.has(k) ||
+      lk.includes("password") ||
+      lk.includes("secret") ||
+      lk.includes("token") ||
+      lk.includes("apikey") ||
+      lk.includes("api_key") ||
+      lk.includes("privatekey")
+    ) {
+      continue;
+    }
     clean[k] = v;
   }
   return clean as Prisma.InputJsonValue;
@@ -50,6 +71,9 @@ export async function recordAuditLog(input: AuditLogInput): Promise<void> {
         targetId: input.targetId ?? null,
         result: input.result ?? "SUCCESS",
         correlationId: input.correlationId ?? crypto.randomUUID(),
+        requestId: input.requestId ?? null,
+        reasonCode: input.reasonCode ?? null,
+        changeSummary: input.changeSummary ?? null,
         metadata: sanitizeMetadata(input.metadata),
       },
     });

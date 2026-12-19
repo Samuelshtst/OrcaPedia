@@ -1091,24 +1091,42 @@ model User {
   aperdDataAuthorizations          AperdDataForwardingAuthorization[]
   auditLogs                        AuditLog[]                        @relation("AuditLogActor")
 
+  // Relations: PB-30 (Admin, Partnership, Compliance & System Management)
+  grantedRolePermissions           AdminRolePermission[]             @relation("AdminRolePermissionGrantor")
+  adminRoleAssignments             AdminUserRole[]                   @relation("AdminUserRoleAssignee")
+  grantedAdminRoleAssignments      AdminUserRole[]                   @relation("AdminUserRoleGrantor")
+  revokedAdminRoleAssignments      AdminUserRole[]                   @relation("AdminUserRoleRevoker")
+  createdSystemConfigs             SystemConfigurationVersion[]      @relation("SystemConfigCreator")
+  reviewedSystemConfigs            SystemConfigurationVersion[]      @relation("SystemConfigReviewer")
+  createdPolicyVersions            PolicyDocumentVersion[]           @relation("PolicyVersionCreator")
+  reviewedPolicyVersions           PolicyDocumentVersion[]           @relation("PolicyVersionReviewer")
+  approvedPolicyVersions           PolicyDocumentVersion[]           @relation("PolicyVersionApprover")
+  ownedB2bPartners                 B2bPartner[]                      @relation("B2bPartnerOwner")
+  reviewedB2bAgreements            B2bPartnerAgreement[]             @relation("B2bAgreementReviewer")
+  ownedB2bPrograms                 B2bEducationProgram[]             @relation("B2bProgramOwner")
+  approvedB2bDisclosures           B2bProgramSponsorDisclosure[]     @relation("B2bDisclosureApprover")
+
   @@unique([contactType, contactValue])
   @@index([accountStatus])
   @@map("users")
 }
 
 model UserConsent {
-  id              String      @id @default(uuid())
-  userId          String      @map("user_id")
-  consentType     ConsentType @map("consent_type")
-  documentVersion String      @map("document_version")
-  accepted        Boolean
-  acceptedAt      DateTime?   @map("accepted_at")
-  actionAt        DateTime    @default(now()) @map("action_at")
-  createdAt       DateTime    @default(now()) @map("created_at")
+  id                      String                 @id @default(uuid())
+  userId                  String                 @map("user_id")
+  consentType             ConsentType            @map("consent_type")
+  documentVersion         String                 @map("document_version")
+  policyDocumentVersionId String?                @map("policy_document_version_id")
+  accepted                Boolean
+  acceptedAt              DateTime?              @map("accepted_at")
+  actionAt                DateTime               @default(now()) @map("action_at")
+  createdAt               DateTime               @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  policyDocumentVersion PolicyDocumentVersion? @relation(fields: [policyDocumentVersionId], references: [id], onDelete: SetNull)
 
   @@index([userId, consentType, actionAt])
+  @@index([policyDocumentVersionId])
   @@map("user_consents")
 }
 
@@ -1945,6 +1963,7 @@ model LearningUnit {
   versions                LearningUnitVersion[]            @relation("LearningUnitVersions")
   learningPathItems       LearningPathTemplateItem[]
   level2QuotaConsumptions LearningLevel2QuotaConsumption[]
+  b2bProgramMaterials     B2bProgramMaterial[]
   level2AccessDecisions   LearningLevel2AccessDecision[]
   unitProgress            UserLearningUnitProgress[]
   activityEvents          LearningActivityEvent[]
@@ -3925,7 +3944,351 @@ model AperdHandoffEvent {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-29 / PB-30)
+// GRUP 10: ADMIN, PARTNERSHIP, COMPLIANCE & SYSTEM MANAGEMENT (PB-30 / DT-30)
+// ============================================================================
+
+enum AdminRoleStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum AdminRoleAssignmentStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum SystemConfigStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum PolicyDocumentType {
+  TERMS
+  PRIVACY_NOTICE
+  CONSENT_TEXT
+  DISCLAIMER
+  SPONSOR_DISCLOSURE
+  OTHER
+}
+
+enum PolicyDocumentStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum PolicyReviewStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum PolicyPublicationStatus {
+  UNPUBLISHED
+  PUBLISHED
+  SUPERSEDED
+  ARCHIVED
+}
+
+enum B2bPartnerStatus {
+  PROSPECT
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum B2bAgreementStatus {
+  DRAFT
+  IN_REVIEW
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum B2bProgramType {
+  WORKSHOP
+  WEBINAR
+  CONTENT_LICENSE
+  CONTENT_PROVISION
+  LITERACY_PROGRAM
+  SPONSORED_EDUCATION
+  OTHER
+}
+
+enum B2bProgramStatus {
+  DRAFT
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum B2bMaterialType {
+  LEARNING_UNIT
+  WORKSHOP_DECK
+  WEBINAR
+  ARTICLE
+  VIDEO
+  OTHER
+}
+
+enum B2bDisclosureStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+model AdminRole {
+  id           String          @id @default(uuid())
+  roleCode     String          @unique(map: "uq_admin_roles_code") @map("role_code")
+  roleName     String          @map("role_name")
+  description  String?
+  isSystemRole Boolean         @default(false) @map("is_system_role")
+  status       AdminRoleStatus @default(ACTIVE)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  rolePermissions AdminRolePermission[]
+  userAssignments AdminUserRole[]
+
+  @@index([status])
+  @@map("admin_roles")
+}
+
+model AdminPermission {
+  id                 String   @id @default(uuid())
+  permissionCode     String   @unique(map: "uq_admin_permissions_code") @map("permission_code")
+  resourceCode       String   @map("resource_code")
+  actionCode         String   @map("action_code")
+  description        String?
+  isSystemPermission Boolean  @default(false) @map("is_system_permission")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  rolePermissions AdminRolePermission[]
+
+  @@unique([resourceCode, actionCode], map: "uq_admin_permissions_res_act")
+  @@map("admin_permissions")
+}
+
+model AdminRolePermission {
+  id              String   @id @default(uuid())
+  roleId          String   @map("role_id")
+  permissionId    String   @map("permission_id")
+  grantedAt       DateTime @default(now()) @map("granted_at")
+  grantedByUserId String?  @map("granted_by_user_id")
+
+  role       AdminRole       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission AdminPermission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  grantedBy  User?           @relation("AdminRolePermissionGrantor", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([roleId, permissionId], map: "uq_admin_role_permissions_pair")
+  @@map("admin_role_permissions")
+}
+
+model AdminUserRole {
+  id               String                    @id @default(uuid())
+  userId           String                    @map("user_id")
+  roleId           String                    @map("role_id")
+  assignmentStatus AdminRoleAssignmentStatus @default(ACTIVE) @map("assignment_status")
+  validFrom        DateTime                  @default(now()) @map("valid_from")
+  validUntil       DateTime?                 @map("valid_until")
+  grantedByUserId  String                    @map("granted_by_user_id")
+  revokedByUserId  String?                   @map("revoked_by_user_id")
+  grantReason      String                    @map("grant_reason")
+  revokeReason     String?                   @map("revoke_reason")
+  grantedAt        DateTime                  @default(now()) @map("granted_at")
+  revokedAt        DateTime?                 @map("revoked_at")
+  createdAt        DateTime                  @default(now()) @map("created_at")
+  updatedAt        DateTime                  @updatedAt @map("updated_at")
+
+  user      User      @relation("AdminUserRoleAssignee", fields: [userId], references: [id], onDelete: Restrict)
+  role      AdminRole @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantedBy User      @relation("AdminUserRoleGrantor", fields: [grantedByUserId], references: [id], onDelete: Restrict)
+  revokedBy User?     @relation("AdminUserRoleRevoker", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, assignmentStatus, validFrom], map: "idx_aur_user_stat_from")
+  @@index([roleId, assignmentStatus], map: "idx_aur_role_stat")
+  @@map("admin_user_roles")
+}
+
+model SystemConfigurationVersion {
+  id               String             @id @default(uuid())
+  configurationKey String             @map("configuration_key")
+  versionNumber    Int                @map("version_number")
+  valueJson        Json               @map("value_json")
+  environmentCode  String             @default("development") @map("environment_code")
+  status           SystemConfigStatus @default(DRAFT)
+  effectiveAt      DateTime?          @map("effective_at")
+  createdByUserId  String             @map("created_by_user_id")
+  reviewedByUserId String?            @map("reviewed_by_user_id")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  createdBy  User  @relation("SystemConfigCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  reviewedBy User? @relation("SystemConfigReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([configurationKey, versionNumber, environmentCode], map: "uq_scv_key_ver_env")
+  @@index([configurationKey, environmentCode, status], map: "idx_scv_key_env_stat")
+  @@map("system_configuration_versions")
+}
+
+model PolicyDocument {
+  id            String               @id @default(uuid())
+  documentCode  String               @unique(map: "uq_policy_docs_code") @map("document_code")
+  documentName  String               @map("document_name")
+  documentType  PolicyDocumentType   @map("document_type")
+  ownerRoleCode String               @map("owner_role_code")
+  status        PolicyDocumentStatus @default(ACTIVE)
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  versions PolicyDocumentVersion[]
+
+  @@index([documentType, status])
+  @@map("policy_documents")
+}
+
+model PolicyDocumentVersion {
+  id                String                  @id @default(uuid())
+  policyDocumentId  String                  @map("policy_document_id")
+  versionCode       String                  @map("version_code")
+  contentReference  String                  @map("content_reference")
+  contentHash       String                  @map("content_hash")
+  reviewStatus      PolicyReviewStatus      @default(DRAFT) @map("review_status")
+  publicationStatus PolicyPublicationStatus @default(UNPUBLISHED) @map("publication_status")
+  effectiveFrom     DateTime?               @map("effective_from")
+  effectiveUntil    DateTime?               @map("effective_until")
+  createdByUserId   String                  @map("created_by_user_id")
+  reviewedByUserId  String?                 @map("reviewed_by_user_id")
+  approvedByUserId  String?                 @map("approved_by_user_id")
+  publishedAt       DateTime?               @map("published_at")
+  createdAt         DateTime                @default(now()) @map("created_at")
+
+  policyDocument PolicyDocument @relation(fields: [policyDocumentId], references: [id], onDelete: Restrict)
+  createdBy      User           @relation("PolicyVersionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  reviewedBy     User?          @relation("PolicyVersionReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  approvedBy     User?          @relation("PolicyVersionApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  userConsents   UserConsent[]
+
+  @@unique([policyDocumentId, versionCode], map: "uq_pdv_doc_ver")
+  @@index([policyDocumentId, publicationStatus], map: "idx_pdv_doc_pub")
+  @@map("policy_document_versions")
+}
+
+model B2bPartner {
+  id            String           @id @default(uuid())
+  partnerCode   String           @unique(map: "uq_b2b_partners_code") @map("partner_code")
+  partnerName   String           @map("partner_name")
+  partnerType   String           @map("partner_type")
+  contactName   String?          @map("contact_name")
+  contactEmail  String?          @map("contact_email")
+  contactPhone  String?          @map("contact_phone")
+  partnerStatus B2bPartnerStatus @default(PROSPECT) @map("partner_status")
+  ownerUserId   String?          @map("owner_user_id")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  owner              User?                         @relation("B2bPartnerOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  agreements         B2bPartnerAgreement[]
+  programs           B2bEducationProgram[]
+  sponsorDisclosures B2bProgramSponsorDisclosure[]
+
+  @@index([partnerStatus])
+  @@map("b2b_partners")
+}
+
+model B2bPartnerAgreement {
+  id                String             @id @default(uuid())
+  partnerId         String             @map("partner_id")
+  agreementCode     String             @unique(map: "uq_b2b_agreements_code") @map("agreement_code")
+  agreementType     String             @map("agreement_type")
+  documentReference String?            @map("document_reference")
+  agreementStatus   B2bAgreementStatus @default(DRAFT) @map("agreement_status")
+  effectiveFrom     DateTime?          @map("effective_from")
+  effectiveUntil    DateTime?          @map("effective_until")
+  reviewedByUserId  String?            @map("reviewed_by_user_id")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  partner    B2bPartner            @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  reviewedBy User?                 @relation("B2bAgreementReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  programs   B2bEducationProgram[]
+
+  @@index([partnerId, agreementStatus])
+  @@map("b2b_partner_agreements")
+}
+
+model B2bEducationProgram {
+  id                 String           @id @default(uuid())
+  partnerId          String           @map("partner_id")
+  agreementId        String?          @map("agreement_id")
+  programCode        String           @unique(map: "uq_b2b_programs_code") @map("program_code")
+  programName        String           @map("program_name")
+  programType        B2bProgramType   @map("program_type")
+  programStatus      B2bProgramStatus @default(DRAFT) @map("program_status")
+  startAt            DateTime?        @map("start_at")
+  endAt              DateTime?        @map("end_at")
+  programOwnerUserId String           @map("program_owner_user_id")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  partner            B2bPartner                    @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  agreement          B2bPartnerAgreement?          @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+  owner              User                          @relation("B2bProgramOwner", fields: [programOwnerUserId], references: [id], onDelete: Restrict)
+  materials          B2bProgramMaterial[]
+  sponsorDisclosures B2bProgramSponsorDisclosure[]
+
+  @@index([partnerId, programStatus])
+  @@map("b2b_education_programs")
+}
+
+model B2bProgramMaterial {
+  id                    String          @id @default(uuid())
+  programId             String          @map("program_id")
+  learningUnitId        String?         @map("learning_unit_id")
+  materialReference     String?         @map("material_reference")
+  materialTitleSnapshot String          @map("material_title_snapshot")
+  materialType          B2bMaterialType @map("material_type")
+  displayOrder          Int             @map("display_order")
+  createdAt             DateTime        @default(now()) @map("created_at")
+
+  program      B2bEducationProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  learningUnit LearningUnit?       @relation(fields: [learningUnitId], references: [id], onDelete: SetNull)
+
+  @@index([programId, displayOrder])
+  @@map("b2b_program_materials")
+}
+
+model B2bProgramSponsorDisclosure {
+  id                  String              @id @default(uuid())
+  programId           String              @map("program_id")
+  sponsorPartnerId    String?             @map("sponsor_partner_id")
+  sponsorNameSnapshot String              @map("sponsor_name_snapshot")
+  disclosureText      String              @map("disclosure_text")
+  displayContext      String              @map("display_context")
+  disclosureStatus    B2bDisclosureStatus @default(DRAFT) @map("disclosure_status")
+  approvedByUserId    String?             @map("approved_by_user_id")
+  publishedAt         DateTime?           @map("published_at")
+  createdAt           DateTime            @default(now()) @map("created_at")
+
+  program        B2bEducationProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  sponsorPartner B2bPartner?         @relation(fields: [sponsorPartnerId], references: [id], onDelete: SetNull)
+  approvedBy     User?               @relation("B2bDisclosureApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([programId, disclosureStatus])
+  @@map("b2b_program_sponsor_disclosures")
+}
+
+// ============================================================================
+// GRUP 11: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-30)
 // ============================================================================
 
 model AuditLog {
@@ -3938,6 +4301,9 @@ model AuditLog {
   targetId      String?  @map("target_id")
   result        String   @default("SUCCESS")
   correlationId String?  @map("correlation_id")
+  requestId     String?  @map("request_id")
+  reasonCode    String?  @map("reason_code")
+  changeSummary String?  @map("change_summary")
   metadata      Json?
   createdAt     DateTime @default(now()) @map("created_at")
 
@@ -3946,5 +4312,6 @@ model AuditLog {
   @@index([moduleCode, eventType, createdAt])
   @@index([actorUserId, createdAt])
   @@index([targetEntity, targetId])
+  @@index([correlationId])
   @@map("audit_logs")
 }

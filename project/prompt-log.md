@@ -405,3 +405,27 @@
   - `npx tsc --noEmit` dan `git diff --check` lulus tanpa galat (exit code 0).
   - ESLint (`npx eslint`) tidak dapat dijalankan karena proyek belum memiliki `eslint.config.*` yang diperlukan ESLint 9.
   - Migrasi database lokal tidak dijalankan karena `db/schema.prisma` berada pada `provider = "postgresql"` sesuai aturan produksi Vercel/Neon (`AGENTS.md`); gunakan `prisma db push` saat terhubung ke PostgreSQL atau sesuaikan sementara untuk SQLite lokal.
+
+
+## 2026-12-20 — Implementasi Admin, Partnership, Compliance & System Management (PB-30)
+
+- **Prompt pengguna:** `Baca @[file:///c:/OrcaPedia/AGENTS.md] dan @[c:\OrcaPedia\product\general\prd.md], implementasikan @[product/admin_partnership_compliance_system_management]`
+- **Perubahan yang dilakukan:**
+  - **Skema Database (`db/schema.prisma`) & Seed (`db/seed.ts`):**
+    - Menambahkan 12 entitas baru sesuai DT-30: fondasi Phase 1 (`admin_roles`, `admin_permissions`, `admin_role_permissions`, `admin_user_roles`, `system_configuration_versions`, `policy_documents`, `policy_document_versions`) dan B2B Phase 3 (`b2b_partners`, `b2b_partner_agreements`, `b2b_education_programs`, `b2b_program_materials`, `b2b_program_sponsor_disclosures`) beserta 13 enum PB-30.
+    - Menggunakan kembali tabel existing `audit_logs` (hanya menambah 3 kolom opsional nullable `request_id`, `reason_code`, `change_summary` + indeks `correlation_id`) dan `user_consents` (menambah FK opsional `policy_document_version_id`) agar tetap 100% *backward-compatible* dengan PB-02–PB-29. Skema tetap `provider = "postgresql"` tanpa sintaks khusus SQLite.
+    - Memperbarui `shared/lib/audit.ts` dengan dukungan `requestId`, `reasonCode`, `changeSummary`, status `DENIED`/`PENDING`, serta penyaringan metadata sensitif yang diperluas.
+    - Menambahkan fungsi seed idempoten `seedAdminComplianceData` di `db/seed.ts` (6 role sistem, 18 permission + matriks, assignment awal petugas internal, 4 versi konfigurasi non-secret, 4 dokumen kebijakan/disclaimer, dan contoh mitra/perjanjian/program/disclosure B2B Phase 3 simulasi).
+  - **Modul Domain, RBAC, Keamanan & Service (`modules/admin_partnership_compliance_system_management/`):**
+    - `types/admin.ts`, `schemas/admin.ts` (Zod allow-list kunci konfigurasi, validasi referensi dokumen internal, alasan wajib RBAC), `lib/security.ts` (correlation ID `REQ-XXXXXX`, masking kontak/PII, pendeteksi secret `CONFIG_SECRET_REJECTED`, sanitizer audit metadata), `lib/rbac.ts` (default deny, matriks 6 peran, anti eskalasi diri `SELF_ESCALATION_BLOCKED`), `lib/mock-demo.ts` (fallback data fiktif jelas berlabel `Sumber: Simulasi Demo` bila DB belum di-push/di-seed), `lib/admin-service.ts`, dan `api/admin.ts`.
+  - **Thin API Routes (`app/api/admin/`):**
+    - 15 *thin route handlers* yang mendelegasikan penuh ke modul PB-30 (`dashboard`, `rbac/roles`, `rbac/assignments`, `rbac/assignments/[id]/revoke`, `operational`, `operational/guard`, `policies`, `policies/[id]/versions`, `policies/versions/[versionId]/status`, `consents`, `audit`, `monitoring-config`, `monitoring-config/versions`, `monitoring-config/versions/[id]/activate`, `b2b`, `b2b/partners`, `gates`, `gates/activate`).
+  - **Antarmuka Konsol Admin (`/admin`):**
+    - *Thin route* `app/admin/page.tsx`, view utama `views/admin-console-page.tsx`, serta komponen modular (`admin-badges.tsx`, `admin-sidebar.tsx`, `admin-modals.tsx`, dan 8 section view: `dashboard`, `rbac`, `operational`, `policies`, `audit`, `monitoring-config`, `b2b`, `gate`).
+    - Mengikuti WF-30 & MO-30: banner `LINGKUNGAN DEMO` permanen, header `<BrandLogo />` + toggle simulasi `Fase B2B aktif (sim)` + pemilih peran (simulasi RBAC), sidebar 8 menu dengan ikon gembok di luar peran (drawer mobile), state 403 tercatat, modal penolakan kode alasan + correlation ID, drawer detail audit append-only, kontrol `min-h-[48px]`, angka `.tabular-nums`, ikon `lucide-react` strokeWidth 2, toast dengan Ref correlation ID, dan footer kepatuhan Navy.
+- **Status verifikasi:**
+  - `npx prisma validate --schema db/schema.prisma` (dengan `DATABASE_URL` PostgreSQL uji) lulus (`The schema at db\schema.prisma is valid`).
+  - `npm run db:generate` lulus (`Generated Prisma Client v6.19.3`).
+  - `npx tsc --noEmit` lulus tanpa galat (exit code 0) setelah perbaikan nama field query `Order`, `PaymentAttempt`, dan `UserSubscription` serta tipe parameter `seedAdminComplianceData`.
+  - `git diff --check` lulus tanpa error whitespace/conflict.
+  - Migrasi database lokal tidak dijalankan karena `db/schema.prisma` berada pada `provider = "postgresql"` sesuai aturan produksi Vercel/Neon (`AGENTS.md`); gunakan `npx prisma db push` saat terhubung ke PostgreSQL atau sesuaikan sementara untuk SQLite lokal.

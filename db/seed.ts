@@ -3566,8 +3566,374 @@ async function seedReferralConfigurations(adminId: string, reviewerId: string) {
   }
 }
 
+async function seedAdminComplianceData(
+  users: Record<string, { id: string; contactValue: string }>
+) {
+  const adminId = users["admin@orcapedia.id"].id;
+  const reviewerId = users["reviewer@orcapedia.id"].id;
+  const contentManagerId = users["content@orcapedia.id"].id;
+  const now = new Date();
+
+  const roleDefs = [
+    {
+      roleCode: "SUPER_ADMIN",
+      roleName: "Super Admin",
+      description: "Kewenangan penuh konsol termasuk pengelolaan role dan penugasan petugas.",
+      isSystemRole: true,
+    },
+    {
+      roleCode: "ADMIN",
+      roleName: "Admin",
+      description: "Memantau operasional, konfigurasi non-rahasia, dan status layanan.",
+      isSystemRole: true,
+    },
+    {
+      roleCode: "CONTENT_MANAGER",
+      roleName: "Content Manager",
+      description: "Mengelola artikel, video, kurikulum, dan kuis melalui modul pemilik konten.",
+      isSystemRole: true,
+    },
+    {
+      roleCode: "COMPLIANCE_OFFICER",
+      roleName: "Compliance Officer",
+      description: "Menerbitkan versi kebijakan/disclaimer, meninjau audit, dan mengelola compliance gate.",
+      isSystemRole: true,
+    },
+    {
+      roleCode: "PARTNERSHIP_MANAGER",
+      roleName: "Partnership Manager",
+      description: "Mengelola institusi mitra, perjanjian, program edukasi B2B, dan disclosure sponsor.",
+      isSystemRole: true,
+    },
+    {
+      roleCode: "SUPPORT_OPERATOR",
+      roleName: "Support Operator",
+      description: "Membantu pemeriksaan status akun dan order secara hanya-baca dengan data dimasking.",
+      isSystemRole: true,
+    },
+  ];
+
+  const roleByCode = new Map<string, string>();
+  for (const r of roleDefs) {
+    const saved = await prisma.adminRole.upsert({
+      where: { roleCode: r.roleCode },
+      update: {
+        roleName: r.roleName,
+        description: r.description,
+        isSystemRole: r.isSystemRole,
+        status: "ACTIVE",
+      },
+      create: {
+        roleCode: r.roleCode,
+        roleName: r.roleName,
+        description: r.description,
+        isSystemRole: r.isSystemRole,
+        status: "ACTIVE",
+      },
+    });
+    roleByCode.set(r.roleCode, saved.id);
+  }
+
+  const permDefs = [
+    { code: "DASHBOARD_READ", resource: "DASHBOARD", action: "READ", desc: "Membaca ringkasan dasbor operasional." },
+    { code: "RBAC_READ", resource: "RBAC", action: "READ", desc: "Membaca daftar role dan penugasan petugas." },
+    { code: "RBAC_WRITE", resource: "RBAC", action: "WRITE", desc: "Memberi dan mencabut penugasan role petugas." },
+    { code: "OPERATIONAL_READ", resource: "OPERATIONAL", action: "READ", desc: "Membaca ringkasan operasional lintas modul pemilik." },
+    { code: "CONTENT_READ", resource: "CONTENT", action: "READ", desc: "Melihat antrean review konten edukasi." },
+    { code: "CONTENT_PUBLISH", resource: "CONTENT", action: "PUBLISH", desc: "Meneruskan aksi publikasi konten ke modul PB-09–PB-14." },
+    { code: "POLICY_READ", resource: "POLICY", action: "READ", desc: "Membaca dokumen kebijakan, disclaimer, dan consent read-only." },
+    { code: "POLICY_WRITE", resource: "POLICY", action: "WRITE", desc: "Membuat draf versi dokumen kebijakan baru." },
+    { code: "POLICY_APPROVE", resource: "POLICY", action: "APPROVE", desc: "Menyetujui dan menerbitkan versi dokumen kebijakan." },
+    { code: "CONSENT_READ", resource: "CONSENT", action: "READ", desc: "Menelusuri riwayat persetujuan pengguna secara hanya-baca." },
+    { code: "AUDIT_READ", resource: "AUDIT", action: "READ", desc: "Membaca dan mencari audit log terpusat append-only." },
+    { code: "MONITORING_READ", resource: "MONITORING", action: "READ", desc: "Memantau status layanan dan kesehatan sistem." },
+    { code: "SYSTEM_CONFIG_READ", resource: "SYSTEM_CONFIG", action: "READ", desc: "Membaca versi konfigurasi sistem non-secret." },
+    { code: "SYSTEM_CONFIG_WRITE", resource: "SYSTEM_CONFIG", action: "WRITE", desc: "Membuat dan mengaktifkan versi konfigurasi non-secret." },
+    { code: "B2B_READ", resource: "B2B", action: "READ", desc: "Membaca data kemitraan dan program edukasi B2B." },
+    { code: "B2B_WRITE", resource: "B2B", action: "WRITE", desc: "Mengelola mitra, perjanjian, program B2B, dan disclosure." },
+    { code: "GATE_READ", resource: "GATE", action: "READ", desc: "Melihat status prasyarat compliance gate komersial." },
+    { code: "GATE_APPROVE", resource: "GATE", action: "APPROVE", desc: "Mengaktifkan compliance gate komersial setelah prasyarat terpenuhi." },
+  ];
+
+  const permByCode = new Map<string, string>();
+  for (const p of permDefs) {
+    const saved = await prisma.adminPermission.upsert({
+      where: { permissionCode: p.code },
+      update: {
+        resourceCode: p.resource,
+        actionCode: p.action,
+        description: p.desc,
+        isSystemPermission: true,
+      },
+      create: {
+        permissionCode: p.code,
+        resourceCode: p.resource,
+        actionCode: p.action,
+        description: p.desc,
+        isSystemPermission: true,
+      },
+    });
+    permByCode.set(p.code, saved.id);
+  }
+
+  const matrix: Record<string, string[]> = {
+    SUPER_ADMIN: permDefs.map((p) => p.code),
+    ADMIN: [
+      "DASHBOARD_READ",
+      "RBAC_READ",
+      "OPERATIONAL_READ",
+      "CONTENT_READ",
+      "POLICY_READ",
+      "CONSENT_READ",
+      "AUDIT_READ",
+      "MONITORING_READ",
+      "SYSTEM_CONFIG_READ",
+      "SYSTEM_CONFIG_WRITE",
+      "B2B_READ",
+      "GATE_READ",
+    ],
+    CONTENT_MANAGER: ["DASHBOARD_READ", "CONTENT_READ", "CONTENT_PUBLISH"],
+    COMPLIANCE_OFFICER: [
+      "DASHBOARD_READ",
+      "POLICY_READ",
+      "POLICY_WRITE",
+      "POLICY_APPROVE",
+      "CONSENT_READ",
+      "AUDIT_READ",
+      "GATE_READ",
+      "GATE_APPROVE",
+    ],
+    PARTNERSHIP_MANAGER: ["DASHBOARD_READ", "B2B_READ", "B2B_WRITE"],
+    SUPPORT_OPERATOR: ["DASHBOARD_READ", "OPERATIONAL_READ", "MONITORING_READ"],
+  };
+
+  for (const [roleCode, permCodes] of Object.entries(matrix)) {
+    const roleId = roleByCode.get(roleCode);
+    if (!roleId) continue;
+    for (const pc of permCodes) {
+      const permissionId = permByCode.get(pc);
+      if (!permissionId) continue;
+      await prisma.adminRolePermission.upsert({
+        where: { roleId_permissionId: { roleId, permissionId } },
+        update: {},
+        create: { roleId, permissionId, grantedByUserId: adminId },
+      });
+    }
+  }
+
+  const initialAssignments = [
+    { userId: adminId, roleCode: "SUPER_ADMIN", reason: "Inisialisasi petugas Super Admin platform (DEMO)." },
+    { userId: reviewerId, roleCode: "COMPLIANCE_OFFICER", reason: "Penunjukan reviewer kepatuhan untuk kebijakan dan gate." },
+    { userId: contentManagerId, roleCode: "CONTENT_MANAGER", reason: "Penunjukan pengelola konten edukasi." },
+  ];
+
+  for (const a of initialAssignments) {
+    const roleId = roleByCode.get(a.roleCode);
+    if (!roleId) continue;
+    const existing = await prisma.adminUserRole.findFirst({
+      where: { userId: a.userId, roleId, assignmentStatus: "ACTIVE" },
+    });
+    if (!existing) {
+      await prisma.adminUserRole.create({
+        data: {
+          userId: a.userId,
+          roleId,
+          assignmentStatus: "ACTIVE",
+          validFrom: now,
+          grantedByUserId: adminId,
+          grantReason: a.reason,
+        },
+      });
+    }
+  }
+
+  const configs = [
+    {
+      key: "b2b.module.enabled",
+      env: "development",
+      value: { enabled: false, phase: "PHASE_3", payrollAllowed: false },
+    },
+    {
+      key: "level2.quota.policy",
+      env: "development",
+      value: { freeUnitsPerWindow: 3, windowHours: 5 },
+    },
+    {
+      key: "compliance.gate.pajk_aggregation",
+      env: "development",
+      value: { active: false, legalApprovalRef: null, pseRegistrationRef: null },
+    },
+    {
+      key: "compliance.gate.referral_commercial",
+      env: "development",
+      value: { active: false, partnerContractsReady: false },
+    },
+  ];
+
+  for (const cfg of configs) {
+    await prisma.systemConfigurationVersion.upsert({
+      where: {
+        configurationKey_versionNumber_environmentCode: {
+          configurationKey: cfg.key,
+          versionNumber: 1,
+          environmentCode: cfg.env,
+        },
+      },
+      update: {},
+      create: {
+        configurationKey: cfg.key,
+        versionNumber: 1,
+        valueJson: cfg.value,
+        environmentCode: cfg.env,
+        status: "ACTIVE",
+        effectiveAt: now,
+        createdByUserId: adminId,
+        reviewedByUserId: reviewerId,
+      },
+    });
+  }
+
+  const docs = [
+    {
+      code: "TERMS_OF_SERVICE",
+      name: "Syarat dan Ketentuan Penggunaan OrcaPedia",
+      type: "TERMS" as const,
+      ownerRole: "COMPLIANCE_OFFICER",
+      versionCode: "v1.0",
+      contentRef: "internal://policies/terms-of-service-v1.0.md",
+      reviewStatus: "APPROVED" as const,
+      pubStatus: "PUBLISHED" as const,
+    },
+    {
+      code: "PRIVACY_NOTICE",
+      name: "Pemberitahuan Privasi (UU PDP No. 27/2022)",
+      type: "PRIVACY_NOTICE" as const,
+      ownerRole: "COMPLIANCE_OFFICER",
+      versionCode: "v2.0",
+      contentRef: "internal://policies/privacy-notice-v2.0.md",
+      reviewStatus: "APPROVED" as const,
+      pubStatus: "PUBLISHED" as const,
+    },
+    {
+      code: "EDU_DISCLAIMER",
+      name: "Disclaimer Edukasi & Non-Nasihat Investasi",
+      type: "DISCLAIMER" as const,
+      ownerRole: "COMPLIANCE_OFFICER",
+      versionCode: "v1.2",
+      contentRef: "internal://policies/edu-disclaimer-v1.2.md",
+      reviewStatus: "APPROVED" as const,
+      pubStatus: "PUBLISHED" as const,
+    },
+    {
+      code: "SPONSOR_DISCLOSURE_STD",
+      name: "Standar Pelabelan Sponsorship & Netralitas Perbandingan",
+      type: "SPONSOR_DISCLOSURE" as const,
+      ownerRole: "COMPLIANCE_OFFICER",
+      versionCode: "v1.0-draft",
+      contentRef: "internal://policies/sponsor-disclosure-v1.0-draft.md",
+      reviewStatus: "IN_REVIEW" as const,
+      pubStatus: "UNPUBLISHED" as const,
+    },
+  ];
+
+  for (const d of docs) {
+    const doc = await prisma.policyDocument.upsert({
+      where: { documentCode: d.code },
+      update: { documentName: d.name, documentType: d.type, ownerRoleCode: d.ownerRole },
+      create: {
+        documentCode: d.code,
+        documentName: d.name,
+        documentType: d.type,
+        ownerRoleCode: d.ownerRole,
+        status: "ACTIVE",
+      },
+    });
+    const hash = crypto.createHash("sha256").update(`${d.code}|${d.versionCode}|${d.contentRef}`).digest("hex");
+    await prisma.policyDocumentVersion.upsert({
+      where: {
+        policyDocumentId_versionCode: {
+          policyDocumentId: doc.id,
+          versionCode: d.versionCode,
+        },
+      },
+      update: {},
+      create: {
+        policyDocumentId: doc.id,
+        versionCode: d.versionCode,
+        contentReference: d.contentRef,
+        contentHash: hash,
+        reviewStatus: d.reviewStatus,
+        publicationStatus: d.pubStatus,
+        effectiveFrom: d.pubStatus === "PUBLISHED" ? now : null,
+        createdByUserId: adminId,
+        reviewedByUserId: reviewerId,
+        approvedByUserId: d.reviewStatus === "APPROVED" ? reviewerId : null,
+        publishedAt: d.pubStatus === "PUBLISHED" ? now : null,
+      },
+    });
+  }
+
+  // Sample B2B Phase 3 (simulasi)
+  const partner = await prisma.b2bPartner.upsert({
+    where: { partnerCode: "B2B-SIM-001" },
+    update: {},
+    create: {
+      partnerCode: "B2B-SIM-001",
+      partnerName: "Universitas Contoh Nusantara (Simulasi)",
+      partnerType: "UNIVERSITAS",
+      contactName: "Koordinator Literasi (Fiktif)",
+      contactEmail: "literasi@univ-simulasi.id",
+      partnerStatus: "PROSPECT",
+      ownerUserId: adminId,
+    },
+  });
+
+  const agreement = await prisma.b2bPartnerAgreement.upsert({
+    where: { agreementCode: "AGR-SIM-2026-01" },
+    update: {},
+    create: {
+      partnerId: partner.id,
+      agreementCode: "AGR-SIM-2026-01",
+      agreementType: "LITERACY_PROGRAM",
+      documentReference: "internal://b2b/agreements/agr-sim-2026-01.pdf",
+      agreementStatus: "IN_REVIEW",
+      reviewedByUserId: reviewerId,
+    },
+  });
+
+  const program = await prisma.b2bEducationProgram.upsert({
+    where: { programCode: "PRG-SIM-2026-01" },
+    update: {},
+    create: {
+      partnerId: partner.id,
+      agreementId: agreement.id,
+      programCode: "PRG-SIM-2026-01",
+      programName: "Kelas Literasi Reksa Dana Mahasiswa (Simulasi)",
+      programType: "LITERACY_PROGRAM",
+      programStatus: "DRAFT",
+      programOwnerUserId: adminId,
+    },
+  });
+
+  const existingDisc = await prisma.b2bProgramSponsorDisclosure.findFirst({
+    where: { programId: program.id },
+  });
+  if (!existingDisc) {
+    await prisma.b2bProgramSponsorDisclosure.create({
+      data: {
+        programId: program.id,
+        sponsorPartnerId: partner.id,
+        sponsorNameSnapshot: partner.partnerName,
+        disclosureText: "Program ini didukung oleh mitra edukasi. Sponsorship tidak memengaruhi peringkat atau perbandingan produk.",
+        displayContext: "PROGRAM_BANNER",
+        disclosureStatus: "DRAFT",
+      },
+    });
+  }
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-29)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-30)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -3585,6 +3951,7 @@ async function main() {
   await seedRiskBasedProductFilterDraft(adminId);
   await seedProductAperdAvailabilityData(adminId, reviewerId);
   await seedReferralConfigurations(adminId, reviewerId);
+  await seedAdminComplianceData(users);
 
   console.log("Seed selesai dengan sukses.");
 }
