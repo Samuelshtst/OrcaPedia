@@ -753,6 +753,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
               <aside className="space-y-4">
                 <div className="space-y-4 lg:sticky lg:top-32">
                   <AperdAvailabilityCard
+                    productId={detail.productIdentity.id}
                     availability={detail.aperdAvailability}
                     isAuthenticated={isAuthenticated}
                     onRetry={() => {

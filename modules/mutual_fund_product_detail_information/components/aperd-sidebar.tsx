@@ -10,12 +10,14 @@ import { formatDetailDate } from "./detail-badges";
 import { PartialErrorCard } from "./detail-sections";
 
 export function AperdAvailabilityCard({
+  productId,
   availability,
   isAuthenticated,
   onRetry,
   onSelectHandoff,
   onCompareAperd,
 }: {
+  productId?: string;
   availability: DetailAperdAvailabilityDTO;
   isAuthenticated: boolean;
   onRetry: () => void;
@@ -65,10 +67,15 @@ export function AperdAvailabilityCard({
                         text: "Menunggu verifikasi",
                         cls: "bg-[#F59E0B]/20 text-[#92400E]",
                       }
-                    : {
-                        text: "Tidak tersedia",
-                        cls: "bg-[#F1F5F9] text-[#475569]",
-                      };
+                    : item.status === "OUTDATED_NEEDS_UPDATE"
+                      ? {
+                          text: "Perlu pembaruan",
+                          cls: "bg-[#F59E0B]/15 text-[#92400E] border border-dashed border-[#F59E0B]",
+                        }
+                      : {
+                          text: "Tidak tersedia",
+                          cls: "bg-[#F1F5F9] text-[#475569]",
+                        };
               return (
                 <li
                   key={item.aperdId}
@@ -113,6 +120,10 @@ export function AperdAvailabilityCard({
                     <p className="mt-2 text-xs text-[#64748B]">
                       Belum bisa dipastikan. Tidak ditampilkan sebagai tersedia.
                     </p>
+                  ) : item.status === "OUTDATED_NEEDS_UPDATE" ? (
+                    <p className="mt-2 text-xs text-[#64748B]">
+                      Masa berlaku habis. Tidak ditampilkan sebagai terkini.
+                    </p>
                   ) : null}
                 </li>
               );
@@ -120,6 +131,16 @@ export function AperdAvailabilityCard({
           </ul>
         )}
       </div>
+
+      {productId ? (
+        <Link
+          href={`/katalog/${encodeURIComponent(productId)}/aperd`}
+          className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC]"
+        >
+          <span>Lihat semua ketersediaan APERD</span>
+          <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        </Link>
+      ) : null}
 
       {isAuthenticated && availability.items.length > 0 ? (
         <button

@@ -2994,8 +2994,426 @@ async function seedRiskBasedProductFilterDraft(adminId: string) {
   });
 }
 
+async function seedProductAperdAvailabilityData(
+  adminId: string,
+  reviewerId: string
+) {
+  // Canonical IDs dari modules/product_aperd_availability_mapping/lib/aperd-master-ref.ts
+  const APERD_A = "27000000-0000-4000-8000-000000000001";
+  const APERD_B = "27000000-0000-4000-8000-000000000002";
+  const APERD_C = "27000000-0000-4000-8000-000000000003";
+  const APERD_D = "27000000-0000-4000-8000-000000000004";
+  const APERD_E = "27000000-0000-4000-8000-000000000005";
+
+  const findProduct = async (code: string) =>
+    prisma.mutualFundProduct.findUnique({
+      where: {
+        sourceNamespace_externalProductCode_environment_dataMode: {
+          sourceNamespace: "ORCAPEDIA_SIM",
+          externalProductCode: code,
+          environment: "DEMO",
+          dataMode: "DEMO",
+        },
+      },
+    });
+
+  const prdRdpt = await findProduct("PRD-0004-SIM"); // Sim Pendapatan Tetap Stabil
+  const prdSaham = await findProduct("PRD-0011-SIM"); // Sim Saham Indeks Kompas
+  // PRD-0001-SIM (Sim Pasar Uang Likuid) sengaja tanpa mapping untuk menguji Empty State.
+
+  const hashTerms = (payload: Record<string, unknown>) =>
+    crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+
+  type SeedPairSpec = {
+    productId: string;
+    aperdId: string;
+    status: "AVAILABLE" | "NOT_AVAILABLE" | "PENDING_VERIFICATION" | "OUTDATED_NEEDS_UPDATE";
+    source?: {
+      type: "OFFICIAL_APERD_DOCUMENT" | "PARTNER_CONFIRMATION" | "OFFICIAL_APERD_PAGE";
+      name: string;
+      url: string | null;
+      ref: string;
+      coverage: string[];
+      dataAsOf: string;
+      retrievedAt: string;
+      validUntil: string;
+      sourceStatus: "ACTIVE" | "EXPIRED";
+    };
+    verification?: {
+      result: "CONFIRMED_AVAILABLE" | "CONFIRMED_NOT_AVAILABLE";
+      method: "OFFICIAL_DOCUMENT" | "PARTNER_CONFIRMATION" | "OFFICIAL_API";
+      verifiedAt: string;
+      validUntil: string;
+      note: string;
+    };
+    terms?: {
+      initialMin: number | null;
+      subsequentMin: number | null;
+      currency: string | null;
+      minStatus: "PROVIDED" | "NOT_PROVIDED" | "NOT_APPLICABLE";
+      fees: Array<{
+        feeCode: string;
+        feeType: "SUBSCRIPTION" | "REDEMPTION" | "SWITCHING" | "OTHER";
+        value: number;
+        unit: "PERCENT" | "FIXED_AMOUNT";
+        currencyCode: string | null;
+        basis: string;
+        description?: string;
+      }> | null;
+      feeStatus: "PROVIDED" | "NOT_PROVIDED" | "NOT_APPLICABLE";
+      paymentMethods: string[] | null;
+      payStatus: "PROVIDED" | "NOT_PROVIDED" | "NOT_APPLICABLE";
+      notes: string | null;
+      dataAsOf: string;
+      validFrom: string;
+      validUntil: string;
+    };
+  };
+
+  const specs: SeedPairSpec[] = [];
+
+  if (prdRdpt) {
+    specs.push(
+      {
+        productId: prdRdpt.id,
+        aperdId: APERD_A,
+        status: "AVAILABLE",
+        source: {
+          type: "OFFICIAL_APERD_DOCUMENT",
+          name: "Dokumen APERD Contoh A (Simulasi)",
+          url: "https://simulasi.orcapedia.id/aperd/contoh-a/prd-0004",
+          ref: "SIM-DOC-APERD-A-202612",
+          coverage: ["AVAILABILITY", "MINIMUM_PURCHASE", "FEE_COMPONENTS", "PAYMENT_METHODS"],
+          dataAsOf: "2026-12-12T00:00:00.000Z",
+          retrievedAt: "2026-12-13T00:00:00.000Z",
+          validUntil: "2027-03-14T00:00:00.000Z",
+          sourceStatus: "ACTIVE",
+        },
+        verification: {
+          result: "CONFIRMED_AVAILABLE",
+          method: "OFFICIAL_DOCUMENT",
+          verifiedAt: "2026-12-14T00:00:00.000Z",
+          validUntil: "2027-03-14T00:00:00.000Z",
+          note: "Ketersediaan dan ketentuan diverifikasi berdasarkan dokumen simulasi.",
+        },
+        terms: {
+          initialMin: 10000,
+          subsequentMin: 10000,
+          currency: "IDR",
+          minStatus: "PROVIDED",
+          fees: [
+            {
+              feeCode: "SUBSCRIPTION_FEE",
+              feeType: "SUBSCRIPTION",
+              value: 0,
+              unit: "FIXED_AMOUNT",
+              currencyCode: "IDR",
+              basis: "Per transaksi pembelian (simulasi)",
+              description: "Dinyatakan eksplisit Rp0 oleh sumber simulasi.",
+            },
+          ],
+          feeStatus: "PROVIDED",
+          paymentMethods: ["TRANSFER_BANK", "E_WALLET"],
+          payStatus: "PROVIDED",
+          notes: "Ketentuan hanya berlaku pada APERD Contoh A (simulasi).",
+          dataAsOf: "2026-12-12T00:00:00.000Z",
+          validFrom: "2026-12-14T00:00:00.000Z",
+          validUntil: "2027-03-14T00:00:00.000Z",
+        },
+      },
+      {
+        productId: prdRdpt.id,
+        aperdId: APERD_B,
+        status: "NOT_AVAILABLE",
+        source: {
+          type: "PARTNER_CONFIRMATION",
+          name: "Konfirmasi tertulis APERD Contoh B (Simulasi)",
+          url: null,
+          ref: "SIM-CONF-APERD-B-202612",
+          coverage: ["AVAILABILITY"],
+          dataAsOf: "2026-12-08T00:00:00.000Z",
+          retrievedAt: "2026-12-09T00:00:00.000Z",
+          validUntil: "2027-03-10T00:00:00.000Z",
+          sourceStatus: "ACTIVE",
+        },
+        verification: {
+          result: "CONFIRMED_NOT_AVAILABLE",
+          method: "PARTNER_CONFIRMATION",
+          verifiedAt: "2026-12-10T00:00:00.000Z",
+          validUntil: "2027-03-10T00:00:00.000Z",
+          note: "Dikonfirmasi tidak disediakan oleh APERD Contoh B (simulasi).",
+        },
+      },
+      {
+        productId: prdRdpt.id,
+        aperdId: APERD_C,
+        status: "PENDING_VERIFICATION",
+      },
+      {
+        productId: prdRdpt.id,
+        aperdId: APERD_D,
+        // Disimpan AVAILABLE dengan validUntil lewat agar engine efektif mengubah ke OUTDATED_NEEDS_UPDATE saat read
+        status: "AVAILABLE",
+        source: {
+          type: "OFFICIAL_APERD_DOCUMENT",
+          name: "Dokumen APERD Contoh D (Simulasi)",
+          url: "https://simulasi.orcapedia.id/aperd/contoh-d/prd-0004",
+          ref: "SIM-DOC-APERD-D-202608",
+          coverage: ["AVAILABILITY", "MINIMUM_PURCHASE", "PAYMENT_METHODS"],
+          dataAsOf: "2026-08-18T00:00:00.000Z",
+          retrievedAt: "2026-08-19T00:00:00.000Z",
+          validUntil: "2026-11-20T00:00:00.000Z",
+          sourceStatus: "EXPIRED",
+        },
+        verification: {
+          result: "CONFIRMED_AVAILABLE",
+          method: "OFFICIAL_DOCUMENT",
+          verifiedAt: "2026-08-20T00:00:00.000Z",
+          validUntil: "2026-11-20T00:00:00.000Z",
+          note: "Verifikasi simulasi lama — masa berlaku sudah lewat.",
+        },
+        terms: {
+          initialMin: 25000,
+          subsequentMin: null,
+          currency: "IDR",
+          minStatus: "PROVIDED",
+          fees: null,
+          feeStatus: "NOT_PROVIDED",
+          paymentMethods: ["TRANSFER_BANK"],
+          payStatus: "PROVIDED",
+          notes: "Biaya tidak disediakan oleh sumber simulasi.",
+          dataAsOf: "2026-08-18T00:00:00.000Z",
+          validFrom: "2026-08-20T00:00:00.000Z",
+          validUntil: "2026-11-20T00:00:00.000Z",
+        },
+      },
+      {
+        productId: prdRdpt.id,
+        aperdId: APERD_E,
+        status: "AVAILABLE",
+        source: {
+          type: "OFFICIAL_APERD_PAGE",
+          name: "Halaman produk APERD Contoh E (Simulasi)",
+          url: "https://simulasi.orcapedia.id/aperd/contoh-e/prd-0004",
+          ref: "SIM-WEB-APERD-E-202612",
+          coverage: ["AVAILABILITY", "MINIMUM_PURCHASE", "PAYMENT_METHODS"],
+          dataAsOf: "2026-12-14T00:00:00.000Z",
+          retrievedAt: "2026-12-15T00:00:00.000Z",
+          validUntil: "2027-03-15T00:00:00.000Z",
+          sourceStatus: "ACTIVE",
+        },
+        verification: {
+          result: "CONFIRMED_AVAILABLE",
+          method: "OFFICIAL_DOCUMENT",
+          verifiedAt: "2026-12-15T00:00:00.000Z",
+          validUntil: "2027-03-15T00:00:00.000Z",
+          note: "Tersedia; biaya pembelian belum disediakan sumber.",
+        },
+        terms: {
+          initialMin: 100000,
+          subsequentMin: null,
+          currency: "IDR",
+          minStatus: "PROVIDED",
+          fees: null,
+          feeStatus: "NOT_PROVIDED",
+          paymentMethods: ["TRANSFER_BANK"],
+          payStatus: "PROVIDED",
+          notes: "Sebagian ketentuan belum disediakan sumber simulasi.",
+          dataAsOf: "2026-12-14T00:00:00.000Z",
+          validFrom: "2026-12-15T00:00:00.000Z",
+          validUntil: "2027-03-15T00:00:00.000Z",
+        },
+      }
+    );
+  }
+
+  if (prdSaham) {
+    specs.push(
+      {
+        productId: prdSaham.id,
+        aperdId: APERD_A,
+        status: "PENDING_VERIFICATION",
+      },
+      {
+        productId: prdSaham.id,
+        aperdId: APERD_C,
+        status: "AVAILABLE",
+        source: {
+          type: "OFFICIAL_APERD_DOCUMENT",
+          name: "Dokumen APERD Contoh C (Simulasi)",
+          url: "https://simulasi.orcapedia.id/aperd/contoh-c/prd-0011",
+          ref: "SIM-DOC-APERD-C-202612",
+          coverage: ["AVAILABILITY", "MINIMUM_PURCHASE", "PAYMENT_METHODS"],
+          dataAsOf: "2026-11-28T00:00:00.000Z",
+          retrievedAt: "2026-12-01T00:00:00.000Z",
+          validUntil: "2027-03-01T00:00:00.000Z",
+          sourceStatus: "ACTIVE",
+        },
+        verification: {
+          result: "CONFIRMED_AVAILABLE",
+          method: "OFFICIAL_DOCUMENT",
+          verifiedAt: "2026-12-01T00:00:00.000Z",
+          validUntil: "2027-03-01T00:00:00.000Z",
+          note: "Diverifikasi tersedia pada APERD Contoh C (simulasi).",
+        },
+        terms: {
+          initialMin: 50000,
+          subsequentMin: 25000,
+          currency: "IDR",
+          minStatus: "PROVIDED",
+          fees: null,
+          feeStatus: "NOT_PROVIDED",
+          paymentMethods: ["TRANSFER_BANK", "E_WALLET"],
+          payStatus: "PROVIDED",
+          notes: "Biaya belum tersedia di dokumen sumber.",
+          dataAsOf: "2026-11-28T00:00:00.000Z",
+          validFrom: "2026-12-01T00:00:00.000Z",
+          validUntil: "2027-03-01T00:00:00.000Z",
+        },
+      }
+    );
+  }
+
+  for (const spec of specs) {
+    const existing = await prisma.productAperdAvailability.findUnique({
+      where: {
+        productId_aperdId_environment: {
+          productId: spec.productId,
+          aperdId: spec.aperdId,
+          environment: "DEMO",
+        },
+      },
+    });
+    if (existing) continue;
+
+    const mapping = await prisma.productAperdAvailability.create({
+      data: {
+        productId: spec.productId,
+        aperdId: spec.aperdId,
+        environment: "DEMO",
+        dataMode: "DEMO",
+        availabilityStatus: spec.status,
+        lastVerifiedAt: spec.verification ? new Date(spec.verification.verifiedAt) : null,
+        validUntil: spec.verification ? new Date(spec.verification.validUntil) : null,
+        nextReviewAt: spec.verification
+          ? new Date(new Date(spec.verification.validUntil).getTime() - 14 * 86_400_000)
+          : null,
+        publicationStatus: "PUBLISHED",
+        environmentKey: "DEMO",
+        createdBy: adminId,
+        updatedBy: spec.verification ? reviewerId : adminId,
+      },
+    });
+
+    let sourceRefId: string | null = null;
+    if (spec.source) {
+      const src = await prisma.productAperdSourceRef.create({
+        data: {
+          availabilityId: mapping.id,
+          sourceType: spec.source.type,
+          sourceName: spec.source.name,
+          sourceUrl: spec.source.url,
+          sourceReference: spec.source.ref,
+          fieldCoverage: spec.source.coverage,
+          dataAsOf: new Date(spec.source.dataAsOf),
+          retrievedAt: new Date(spec.source.retrievedAt),
+          validUntil: new Date(spec.source.validUntil),
+          sourceStatus: spec.source.sourceStatus,
+          accessBasisRef: "DEMO_CURATED_SIMULATION",
+          createdBy: adminId,
+          reviewedBy: reviewerId,
+          reviewedAt: spec.verification ? new Date(spec.verification.verifiedAt) : null,
+        },
+      });
+      sourceRefId = src.id;
+    }
+
+    let currentVerificationId: string | null = null;
+    const ver = await prisma.productAperdVerificationRecord.create({
+      data: {
+        availabilityId: mapping.id,
+        verificationSequence: 1,
+        verificationType: "INITIAL",
+        verificationMethod: spec.verification?.method ?? "MANUAL_REVIEW",
+        previousStatus: null,
+        resultStatus: spec.status,
+        verificationResult: spec.verification?.result ?? "INCONCLUSIVE",
+        reasonCode: spec.verification ? "EVIDENCE_VERIFIED" : "AWAITING_EVIDENCE",
+        reviewNotes:
+          spec.verification?.note ??
+          "Mapping dibuat tanpa bukti memadai — status awal Menunggu verifikasi.",
+        primarySourceRefId: sourceRefId,
+        dataAsOf: spec.source ? new Date(spec.source.dataAsOf) : null,
+        retrievedAt: spec.source
+          ? new Date(spec.source.retrievedAt)
+          : new Date("2026-11-30T00:00:00.000Z"),
+        verifiedAt: spec.verification ? new Date(spec.verification.verifiedAt) : null,
+        validUntil: spec.verification ? new Date(spec.verification.validUntil) : null,
+        verifiedBy: spec.verification ? reviewerId : adminId,
+        approvedBy: spec.verification ? reviewerId : null,
+        approvalStatus: spec.verification ? "APPROVED" : "PENDING",
+        idempotencyKey: `seed-pb27-${spec.productId}-${spec.aperdId}`,
+        correlationId: `seed-pb27-corr-${spec.aperdId}`,
+      },
+    });
+    currentVerificationId = ver.id;
+
+    let currentTermsVersionId: string | null = null;
+    if (spec.terms) {
+      const fp = hashTerms({
+        initialMin: spec.terms.initialMin,
+        subsequentMin: spec.terms.subsequentMin,
+        currency: spec.terms.currency,
+        minStatus: spec.terms.minStatus,
+        fees: spec.terms.fees,
+        feeStatus: spec.terms.feeStatus,
+        paymentMethods: spec.terms.paymentMethods,
+        payStatus: spec.terms.payStatus,
+        notes: spec.terms.notes,
+      });
+      const tv = await prisma.productAperdTermsVersion.create({
+        data: {
+          availabilityId: mapping.id,
+          versionNumber: 1,
+          initialMinimumAmount: spec.terms.initialMin,
+          subsequentMinimumAmount: spec.terms.subsequentMin,
+          currencyCode: spec.terms.currency,
+          minimumTermsStatus: spec.terms.minStatus,
+          feeComponents: spec.terms.fees ?? undefined,
+          feeTermsStatus: spec.terms.feeStatus,
+          aperdPaymentMethods: spec.terms.paymentMethods ?? undefined,
+          paymentMethodsStatus: spec.terms.payStatus,
+          termsNotes: spec.terms.notes,
+          sourceRefId,
+          termsFingerprint: fp,
+          publicationStatus: "PUBLISHED",
+          validFrom: new Date(spec.terms.validFrom),
+          validUntil: new Date(spec.terms.validUntil),
+          dataAsOf: new Date(spec.terms.dataAsOf),
+          retrievedAt: spec.source
+            ? new Date(spec.source.retrievedAt)
+            : new Date(spec.terms.dataAsOf),
+          verifiedAt: spec.verification ? new Date(spec.verification.verifiedAt) : null,
+          createdBy: adminId,
+          reviewedBy: reviewerId,
+          publishedAt: new Date(spec.terms.validFrom),
+        },
+      });
+      currentTermsVersionId = tv.id;
+    }
+
+    await prisma.productAperdAvailability.update({
+      where: { id: mapping.id },
+      data: {
+        currentVerificationId,
+        currentTermsVersionId,
+      },
+    });
+  }
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-26)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-27)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -3011,6 +3429,7 @@ async function main() {
   await seedFfsAnalysisNavData();
   await seedMutualFundCatalogueData(reviewerId);
   await seedRiskBasedProductFilterDraft(adminId);
+  await seedProductAperdAvailabilityData(adminId, reviewerId);
 
   console.log("Seed selesai dengan sukses.");
 }

@@ -59,7 +59,8 @@ export type FieldResolutionStatus =
 export type AperdAvailabilityStatus =
   | "AVAILABLE"
   | "PENDING_VERIFICATION"
-  | "NOT_AVAILABLE";
+  | "NOT_AVAILABLE"
+  | "OUTDATED_NEEDS_UPDATE";
 
 export interface ProductIdentityDTO {
   id: string;

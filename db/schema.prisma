@@ -806,6 +806,90 @@ enum RiskLabelMappingReviewStatus {
   RETIRED
 }
 
+// PB-27: Product & APERD Availability Mapping (DT-27)
+enum AperdAvailabilityStatus {
+  PENDING_VERIFICATION
+  AVAILABLE
+  NOT_AVAILABLE
+  OUTDATED_NEEDS_UPDATE
+}
+
+enum AperdPublicationStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum AperdTermsFieldStatus {
+  PROVIDED
+  NOT_PROVIDED
+  NOT_APPLICABLE
+  PENDING_VERIFICATION
+  CONFLICT_REVIEW
+}
+
+enum AperdTermsPublicationStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  SUPERSEDED
+  ARCHIVED
+}
+
+enum AperdVerificationType {
+  INITIAL
+  RECHECK
+  SCHEDULED_REFRESH
+  SOURCE_CHANGE
+  TERMS_REVIEW
+  MANUAL_CORRECTION
+}
+
+enum AperdVerificationMethod {
+  OFFICIAL_API
+  PARTNER_FEED
+  OFFICIAL_DOCUMENT
+  PARTNER_CONFIRMATION
+  MANUAL_REVIEW
+}
+
+enum AperdVerificationResult {
+  CONFIRMED_AVAILABLE
+  CONFIRMED_NOT_AVAILABLE
+  INCONCLUSIVE
+  FAILED
+  CONFLICT
+  APPROVED
+  REJECTED
+}
+
+enum AperdApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AperdSourceType {
+  OFFICIAL_APERD_PAGE
+  OFFICIAL_APERD_DOCUMENT
+  PARTNER_CONFIRMATION
+  APPROVED_API
+  PARTNER_FEED
+  OTHER_APPROVED
+}
+
+enum AperdSourceStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+  SUPERSEDED
+  REJECTED
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -895,10 +979,18 @@ model User {
   verifiedProductDataSources       ProductDataSource[]         @relation("ProductDataSourceVerifier")
   createdProductDetailVersions     ProductDetailVersion[]      @relation("ProductDetailVersionCreator")
   reviewedProductDetailVersions    ProductDetailVersion[]      @relation("ProductDetailVersionReviewer")
-  createdProductFilterRuleSets     ProductFilterRuleSet[]      @relation("ProductFilterRuleSetCreator")
-  approvedProductFilterRuleSets    ProductFilterRuleSet[]      @relation("ProductFilterRuleSetApprover")
-  approvedRiskLabelMappings        ProductRiskLabelMapping[]   @relation("RiskLabelMappingApprover")
-  auditLogs                        AuditLog[]                  @relation("AuditLogActor")
+  createdProductFilterRuleSets     ProductFilterRuleSet[]            @relation("ProductFilterRuleSetCreator")
+  approvedProductFilterRuleSets    ProductFilterRuleSet[]            @relation("ProductFilterRuleSetApprover")
+  approvedRiskLabelMappings        ProductRiskLabelMapping[]         @relation("RiskLabelMappingApprover")
+  createdAperdAvailabilities       ProductAperdAvailability[]        @relation("AperdAvailabilityCreator")
+  updatedAperdAvailabilities       ProductAperdAvailability[]        @relation("AperdAvailabilityUpdater")
+  createdAperdTermsVersions        ProductAperdTermsVersion[]        @relation("AperdTermsCreator")
+  reviewedAperdTermsVersions       ProductAperdTermsVersion[]        @relation("AperdTermsReviewer")
+  verifiedAperdRecords             ProductAperdVerificationRecord[]  @relation("AperdVerificationVerifier")
+  approvedAperdRecords             ProductAperdVerificationRecord[]  @relation("AperdVerificationApprover")
+  createdAperdSourceRefs           ProductAperdSourceRef[]           @relation("AperdSourceCreator")
+  reviewedAperdSourceRefs          ProductAperdSourceRef[]           @relation("AperdSourceReviewer")
+  auditLogs                        AuditLog[]                        @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
   @@index([accountStatus])
@@ -3221,9 +3313,10 @@ model MutualFundProduct {
   createdAt           DateTime                  @default(now()) @map("created_at")
   updatedAt           DateTime                  @updatedAt @map("updated_at")
 
-  investmentManager InvestmentManager      @relation(fields: [investmentManagerId], references: [id], onDelete: Restrict)
+  investmentManager InvestmentManager          @relation(fields: [investmentManagerId], references: [id], onDelete: Restrict)
   dataSources       ProductDataSource[]
   detailVersions    ProductDetailVersion[]
+  aperdMappings     ProductAperdAvailability[]
 
   @@unique([sourceNamespace, externalProductCode, environment, dataMode], map: "uq_mfp_ns_code_env_mode")
   @@index([categoryCode, catalogueStatus, environment, dataMode], map: "idx_mfp_cat_stat_env_mode")
@@ -3423,7 +3516,156 @@ model ProductRiskLabelMapping {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-26 / PB-30)
+// GRUP 9I: PRODUCT & APERD AVAILABILITY MAPPING (PB-27 / DT-27)
+// ============================================================================
+
+model ProductAperdAvailability {
+  id                    String                  @id @default(uuid())
+  productId             String                  @map("product_id")
+  // Logical FK ke canonical APERD master (PB-30; tidak membuat tabel aperds duplikat)
+  aperdId               String                  @map("aperd_id")
+  environment           CatalogueEnvironment    @default(DEMO)
+  dataMode              CatalogueDataMode       @default(DEMO) @map("data_mode")
+  availabilityStatus    AperdAvailabilityStatus @default(PENDING_VERIFICATION) @map("availability_status")
+  // Pointer logical/relasi ke current verification & terms version (circular ref aman)
+  currentVerificationId String?                 @map("current_verification_id")
+  currentTermsVersionId String?                 @map("current_terms_version_id")
+  lastVerifiedAt        DateTime?               @map("last_verified_at")
+  validUntil            DateTime?               @map("valid_until")
+  nextReviewAt          DateTime?               @map("next_review_at")
+  publicationStatus     AperdPublicationStatus  @default(DRAFT) @map("publication_status")
+  environmentKey        String                  @default("DEFAULT") @map("environment_key")
+  createdBy             String?                 @map("created_by")
+  updatedBy             String?                 @map("updated_by")
+  createdAt             DateTime                @default(now()) @map("created_at")
+  updatedAt             DateTime                @updatedAt @map("updated_at")
+
+  product             MutualFundProduct                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  creator             User?                            @relation("AperdAvailabilityCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater             User?                            @relation("AperdAvailabilityUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
+  termsVersions       ProductAperdTermsVersion[]
+  verificationRecords ProductAperdVerificationRecord[]
+  sourceRefs          ProductAperdSourceRef[]
+
+  @@unique([productId, aperdId, environment], map: "uq_paa_prod_aperd_env")
+  @@index([productId, availabilityStatus, publicationStatus, environment], map: "idx_paa_prod_stat_pub_env")
+  @@index([aperdId, availabilityStatus, publicationStatus, environment], map: "idx_paa_aperd_stat_pub_env")
+  @@index([validUntil, availabilityStatus], map: "idx_paa_valid_stat")
+  @@index([nextReviewAt, publicationStatus], map: "idx_paa_review_pub")
+  @@map("product_aperd_availability")
+}
+
+model ProductAperdTermsVersion {
+  id                      String                      @id @default(uuid())
+  availabilityId          String                      @map("availability_id")
+  versionNumber           Int                         @map("version_number")
+  initialMinimumAmount    Decimal?                    @map("initial_minimum_amount")
+  subsequentMinimumAmount Decimal?                    @map("subsequent_minimum_amount")
+  currencyCode            String?                     @map("currency_code")
+  minimumTermsStatus      AperdTermsFieldStatus       @default(NOT_PROVIDED) @map("minimum_terms_status")
+  feeComponents           Json?                       @map("fee_components")
+  feeTermsStatus          AperdTermsFieldStatus       @default(NOT_PROVIDED) @map("fee_terms_status")
+  aperdPaymentMethods     Json?                       @map("aperd_payment_methods")
+  paymentMethodsStatus    AperdTermsFieldStatus       @default(NOT_PROVIDED) @map("payment_methods_status")
+  termsNotes              String?                     @map("terms_notes")
+  sourceRefId             String?                     @map("source_ref_id")
+  termsFingerprint        String                      @map("terms_fingerprint")
+  publicationStatus       AperdTermsPublicationStatus @default(DRAFT) @map("publication_status")
+  validFrom               DateTime?                   @map("valid_from")
+  validUntil              DateTime?                   @map("valid_until")
+  dataAsOf                DateTime?                   @map("data_as_of")
+  retrievedAt             DateTime                    @default(now()) @map("retrieved_at")
+  verifiedAt              DateTime?                   @map("verified_at")
+  createdBy               String?                     @map("created_by")
+  reviewedBy              String?                     @map("reviewed_by")
+  publishedAt             DateTime?                   @map("published_at")
+  createdAt               DateTime                    @default(now()) @map("created_at")
+  updatedAt               DateTime                    @updatedAt @map("updated_at")
+
+  availability ProductAperdAvailability @relation(fields: [availabilityId], references: [id], onDelete: Restrict)
+  sourceRef    ProductAperdSourceRef?   @relation(fields: [sourceRefId], references: [id], onDelete: SetNull)
+  creator      User?                    @relation("AperdTermsCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  reviewer     User?                    @relation("AperdTermsReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+
+  @@unique([availabilityId, versionNumber], map: "uq_patv_avail_ver")
+  @@unique([availabilityId, termsFingerprint, publicationStatus], map: "uq_patv_avail_fp_pub")
+  @@index([availabilityId, publicationStatus, validFrom, validUntil], map: "idx_patv_avail_pub_eff")
+  @@index([retrievedAt], map: "idx_patv_retrieved")
+  @@index([validUntil, publicationStatus], map: "idx_patv_valid_pub")
+  @@map("product_aperd_terms_versions")
+}
+
+model ProductAperdVerificationRecord {
+  id                   String                  @id @default(uuid())
+  availabilityId       String                  @map("availability_id")
+  verificationSequence Int                     @map("verification_sequence")
+  verificationType     AperdVerificationType   @map("verification_type")
+  verificationMethod   AperdVerificationMethod @map("verification_method")
+  previousStatus       AperdAvailabilityStatus? @map("previous_status")
+  resultStatus         AperdAvailabilityStatus @map("result_status")
+  verificationResult   AperdVerificationResult @map("verification_result")
+  reasonCode           String?                 @map("reason_code")
+  reviewNotes          String?                 @map("review_notes")
+  primarySourceRefId   String?                 @map("primary_source_ref_id")
+  dataAsOf             DateTime?               @map("data_as_of")
+  retrievedAt          DateTime                @default(now()) @map("retrieved_at")
+  verifiedAt           DateTime?               @map("verified_at")
+  validUntil           DateTime?               @map("valid_until")
+  verifiedBy           String?                 @map("verified_by")
+  approvedBy           String?                 @map("approved_by")
+  approvalStatus       AperdApprovalStatus     @default(PENDING) @map("approval_status")
+  idempotencyKey       String?                 @unique(map: "uq_pavr_idem_key") @map("idempotency_key")
+  correlationId        String?                 @map("correlation_id")
+  createdAt            DateTime                @default(now()) @map("created_at")
+
+  availability    ProductAperdAvailability @relation(fields: [availabilityId], references: [id], onDelete: Restrict)
+  primarySource   ProductAperdSourceRef?   @relation(fields: [primarySourceRefId], references: [id], onDelete: SetNull)
+  verifier        User?                    @relation("AperdVerificationVerifier", fields: [verifiedBy], references: [id], onDelete: Restrict)
+  approver        User?                    @relation("AperdVerificationApprover", fields: [approvedBy], references: [id], onDelete: Restrict)
+
+  @@unique([availabilityId, verificationSequence], map: "uq_pavr_avail_seq")
+  @@index([availabilityId, verifiedAt], map: "idx_pavr_avail_ver")
+  @@index([resultStatus, createdAt], map: "idx_pavr_res_created")
+  @@index([approvalStatus, createdAt], map: "idx_pavr_app_created")
+  @@index([correlationId], map: "idx_pavr_corr")
+  @@map("product_aperd_verification_records")
+}
+
+model ProductAperdSourceRef {
+  id               String            @id @default(uuid())
+  availabilityId   String            @map("availability_id")
+  sourceType       AperdSourceType   @map("source_type")
+  sourceName       String            @map("source_name")
+  sourceUrl        String?           @map("source_url")
+  sourceReference  String?           @map("source_reference")
+  objectStorageRef String?           @map("object_storage_ref")
+  contentSha256    String?           @map("content_sha256")
+  fieldCoverage    Json              @map("field_coverage")
+  dataAsOf         DateTime?         @map("data_as_of")
+  retrievedAt      DateTime          @default(now()) @map("retrieved_at")
+  validUntil       DateTime?         @map("valid_until")
+  sourceStatus     AperdSourceStatus @default(ACTIVE) @map("source_status")
+  accessBasisRef   String?           @map("access_basis_ref")
+  createdBy        String?           @map("created_by")
+  reviewedBy       String?           @map("reviewed_by")
+  reviewedAt       DateTime?         @map("reviewed_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  availability        ProductAperdAvailability         @relation(fields: [availabilityId], references: [id], onDelete: Restrict)
+  creator             User?                            @relation("AperdSourceCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  reviewer            User?                            @relation("AperdSourceReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  termsVersions       ProductAperdTermsVersion[]
+  verificationRecords ProductAperdVerificationRecord[]
+
+  @@index([availabilityId, sourceStatus, validUntil], map: "idx_pasr_avail_stat_valid")
+  @@index([contentSha256], map: "idx_pasr_sha256")
+  @@index([sourceType, retrievedAt], map: "idx_pasr_type_ret")
+  @@map("product_aperd_source_refs")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-27 / PB-30)
 // ============================================================================
 
 model AuditLog {

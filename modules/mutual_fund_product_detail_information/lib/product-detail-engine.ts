@@ -17,6 +17,7 @@ import {
 } from "@/modules/mutual_fund_product_catalogue/lib/catalogue-engine";
 import { isSafeAllowlistedSourceUrl } from "@/modules/ffs_explorer_interactive_breakdown/lib/explorer-engine";
 import { queryHistoricalNavSeries } from "@/modules/ffs_analysis_comparison_simulation_tools/lib/analysis-engine";
+import { listProductAperdAvailability } from "@/modules/product_aperd_availability_mapping/lib/availability-engine";
 import {
   ALLOWED_DETAIL_FIELD_CODES,
   PERFORMANCE_PERIOD_OPTIONS,
@@ -1020,7 +1021,7 @@ export async function getProductPerformance(
 }
 
 /**
- * DT-25 §9.6: GetProductAvailabilitySummary (adapter PB-27 jujur — tidak mengklaim Available tanpa verifikasi PB-27).
+ * DT-25 §9.6: GetProductAvailabilitySummary — membaca langsung dari PB-27.
  */
 export async function getProductAvailabilitySummary(
   rawProductId: string,
@@ -1029,16 +1030,102 @@ export async function getProductAvailabilitySummary(
   const ctx = overrideContext ?? resolveCatalogueRuntimeContext();
   await resolveCanonicalIdentity(rawProductId, ctx);
 
-  return {
-    sectionStatus: "UNCONFIRMED",
-    sourceLabel: "Pemetaan APERD (PB-27)",
-    retrievedAt: null,
-    verifiedAt: null,
-    items: [],
-    emptyMessage:
-      "Ketersediaan belum terkonfirmasi. Kami belum memiliki APERD terverifikasi untuk produk ini, sehingga tombol lanjut tidak ditampilkan.",
-    errorMessage: null,
-  };
+  try {
+    const res = await listProductAperdAvailability(
+      rawProductId,
+      { sort: "az" },
+      {
+        environment: ctx.environment,
+        dataMode: ctx.dataMode,
+        now: overrideContext?.now,
+      }
+    );
+
+    if (res.items.length === 0) {
+      return {
+        sectionStatus: "UNCONFIRMED",
+        sourceLabel: "Pemetaan APERD (PB-27)",
+        retrievedAt: null,
+        verifiedAt: null,
+        items: [],
+        emptyMessage:
+          "Ketersediaan belum terkonfirmasi. Kami belum memiliki APERD terverifikasi untuk produk ini, sehingga tombol lanjut tidak ditampilkan.",
+        errorMessage: null,
+      };
+    }
+
+    const latestRetrieved = res.items
+      .map((i) => i.retrievedAt)
+      .filter((v): v is string => Boolean(v))
+      .sort()
+      .at(-1) ?? null;
+    const latestVerified = res.items
+      .map((i) => i.lastVerifiedAt)
+      .filter((v): v is string => Boolean(v))
+      .sort()
+      .at(-1) ?? null;
+
+    return {
+      sectionStatus: "OK",
+      sourceLabel: res.isDemo
+        ? "Pemetaan APERD (PB-27 · Simulasi)"
+        : "Pemetaan APERD (PB-27)",
+      retrievedAt: latestRetrieved,
+      verifiedAt: latestVerified,
+      items: res.items.map((item) => {
+        const minAmount =
+          item.terms?.minimumTermsStatus === "PROVIDED"
+            ? item.terms.initialMinimumAmount
+            : null;
+        const minLabel =
+          item.terms?.minimumTermsStatus === "PROVIDED" && minAmount !== null
+            ? `Rp${minAmount.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`
+            : item.terms?.minimumTermsStatus === "NOT_APPLICABLE"
+              ? "Tidak berlaku"
+              : "Tidak disediakan sumber";
+        const feeSummary =
+          item.terms?.feeTermsStatus === "PROVIDED" &&
+          item.terms.feeComponents &&
+          item.terms.feeComponents.length > 0
+            ? (() => {
+                const f =
+                  item.terms.feeComponents.find((c) => c.feeType === "SUBSCRIPTION") ??
+                  item.terms.feeComponents[0];
+                return f.unit === "PERCENT"
+                  ? `Biaya beli: ${f.value}%`
+                  : `Biaya beli: Rp${f.value.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
+              })()
+            : item.terms?.feeTermsStatus === "NOT_APPLICABLE"
+              ? "Biaya beli: Tidak berlaku"
+              : null;
+
+        return {
+          aperdId: item.aperd.id,
+          aperdName: item.aperd.displayName,
+          status: item.effectiveStatus,
+          verifiedAt: item.lastVerifiedAt,
+          minimumPurchaseAmount: minAmount,
+          minimumPurchaseLabel: minLabel,
+          feeSummary,
+          termsNote: item.terms?.termsNotes ?? null,
+          handoffEligible: item.eligibility.eligibleForHandoffCheck,
+        };
+      }),
+      emptyMessage: null,
+      errorMessage: null,
+    };
+  } catch {
+    return {
+      sectionStatus: "ERROR",
+      sourceLabel: "Pemetaan APERD (PB-27)",
+      retrievedAt: null,
+      verifiedAt: null,
+      items: [],
+      emptyMessage: null,
+      errorMessage:
+        "Ketersediaan APERD belum dapat dimuat saat ini. Coba lagi sebentar.",
+    };
+  }
 }
 
 /**
