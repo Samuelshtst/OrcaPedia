@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-24 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-25 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -760,6 +760,29 @@ enum ProductDataSourceReviewStatus {
   REVOKED
 }
 
+// PB-25: Mutual Fund Product Detail & Information (DT-25)
+enum ProductDetailPublicationStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum ProductDetailSourceOwnerDomain {
+  PB22
+  PB24
+  APPROVED_EXTERNAL
+}
+
+enum ProductDetailVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+  REVOKED
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -847,6 +870,8 @@ model User {
   dcaSimulations                   DcaSimulation[]
   sonarScenarioRuns                SonarScenarioRun[]
   verifiedProductDataSources       ProductDataSource[]         @relation("ProductDataSourceVerifier")
+  createdProductDetailVersions     ProductDetailVersion[]      @relation("ProductDetailVersionCreator")
+  reviewedProductDetailVersions    ProductDetailVersion[]      @relation("ProductDetailVersionReviewer")
   auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -3170,8 +3195,9 @@ model MutualFundProduct {
   createdAt           DateTime                  @default(now()) @map("created_at")
   updatedAt           DateTime                  @updatedAt @map("updated_at")
 
-  investmentManager InvestmentManager   @relation(fields: [investmentManagerId], references: [id], onDelete: Restrict)
+  investmentManager InvestmentManager      @relation(fields: [investmentManagerId], references: [id], onDelete: Restrict)
   dataSources       ProductDataSource[]
+  detailVersions    ProductDetailVersion[]
 
   @@unique([sourceNamespace, externalProductCode, environment, dataMode], map: "uq_mfp_ns_code_env_mode")
   @@index([categoryCode, catalogueStatus, environment, dataMode], map: "idx_mfp_cat_stat_env_mode")
@@ -3214,7 +3240,70 @@ model ProductDataSource {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-24 / PB-30)
+// GRUP 9G: MUTUAL FUND PRODUCT DETAIL & INFORMATION (PB-25 / DT-25)
+// ============================================================================
+
+model ProductDetailVersion {
+  id                  String                         @id @default(uuid())
+  productId           String                         @map("product_id")
+  versionNumber       Int                            @map("version_number")
+  bankCustodianName   String?                        @map("bank_custodian_name")
+  productRiskLabel    String?                        @map("product_risk_label")
+  riskLabelScheme     String?                        @map("risk_label_scheme")
+  publicationStatus   ProductDetailPublicationStatus @default(DRAFT) @map("publication_status")
+  dataMode            CatalogueDataMode              @default(DEMO) @map("data_mode")
+  validFrom           DateTime?                      @map("valid_from")
+  validUntil          DateTime?                      @map("valid_until")
+  publishedAt         DateTime?                      @map("published_at")
+  createdBy           String?                        @map("created_by")
+  reviewedBy          String?                        @map("reviewed_by")
+  reviewedAt          DateTime?                      @map("reviewed_at")
+  reviewNote          String?                        @map("review_note")
+  supersedesVersionId String?                        @map("supersedes_version_id")
+  createdAt           DateTime                       @default(now()) @map("created_at")
+  updatedAt           DateTime                       @updatedAt @map("updated_at")
+
+  product           MutualFundProduct        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  creator           User?                    @relation("ProductDetailVersionCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  reviewer          User?                    @relation("ProductDetailVersionReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  supersedesVersion ProductDetailVersion?    @relation("ProductDetailVersionSupersession", fields: [supersedesVersionId], references: [id], onDelete: SetNull)
+  supersededBy      ProductDetailVersion[]   @relation("ProductDetailVersionSupersession")
+  sourceRefs        ProductDetailSourceRef[]
+
+  @@unique([productId, versionNumber, dataMode], map: "uq_pdv_prod_ver_mode")
+  @@index([productId, dataMode, publicationStatus, validFrom, validUntil], map: "idx_pdv_prod_mode_pub_valid")
+  @@map("product_detail_versions")
+}
+
+model ProductDetailSourceRef {
+  id                     String                          @id @default(uuid())
+  productDetailVersionId String                          @map("product_detail_version_id")
+  fieldCode              String                          @map("field_code")
+  sourceOwnerDomain      ProductDetailSourceOwnerDomain  @map("source_owner_domain")
+  sourceRecordType       String                          @map("source_record_type")
+  sourceRecordId         String                          @map("source_record_id")
+  sourceDocumentPage     String?                         @map("source_document_page")
+  sourceUrlSnapshot      String?                         @map("source_url_snapshot")
+  sourceLabel            String                          @map("source_label")
+  dataAsOf               DateTime?                       @map("data_as_of")
+  retrievedAt            DateTime                        @map("retrieved_at")
+  verifiedAt             DateTime?                       @map("verified_at")
+  verificationStatus     ProductDetailVerificationStatus @default(PENDING) @map("verification_status")
+  isPrimary              Boolean                         @default(false) @map("is_primary")
+  // Diisi "<versionId>:<fieldCode>" hanya saat isPrimary=true & verificationStatus=VERIFIED (portabel SQLite & PG)
+  primaryVerifiedKey     String?                         @unique(map: "uq_pdsr_primary_verified") @map("primary_verified_key")
+  notes                  String?
+  createdAt              DateTime                        @default(now()) @map("created_at")
+
+  detailVersion ProductDetailVersion @relation(fields: [productDetailVersionId], references: [id], onDelete: Restrict)
+
+  @@index([productDetailVersionId, fieldCode, verificationStatus], map: "idx_pdsr_ver_field_status")
+  @@index([sourceOwnerDomain, sourceRecordType, sourceRecordId], map: "idx_pdsr_owner_type_id")
+  @@map("product_detail_source_refs")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-25 / PB-30)
 // ============================================================================
 
 model AuditLog {

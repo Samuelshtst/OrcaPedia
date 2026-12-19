@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { MutualFundCategoryCode } from "@prisma/client";
 import {
   Compass,
@@ -41,6 +42,7 @@ interface AuthUserSummary {
 const PAGE_SIZE = 6;
 
 export function MutualFundCataloguePage() {
+  const router = useRouter();
   // Auth state (katalog tetap publik read-only untuk Visitor & Registered User)
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
 
@@ -96,6 +98,32 @@ export function MutualFundCataloguePage() {
     setToastMessage(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMessage(null), 3800);
+  }, []);
+
+  // Pulihkan filter katalog dari URL query saat kembali dari Detail Produk (PB-25 AC-07)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const cat = sp.get("category");
+    if (
+      cat === "RDPU" ||
+      cat === "RDPT" ||
+      cat === "RD_CAMPURAN" ||
+      cat === "RD_SAHAM"
+    ) {
+      setCategory(cat);
+    }
+    const mi = sp.get("investmentManagerId");
+    if (mi) setManagerId(mi);
+    const kw = sp.get("keyword");
+    if (kw) {
+      setKeywordInput(kw);
+      setDebouncedKeyword(kw);
+    }
+    const st = sp.get("sort");
+    if (st === "name_asc" || st === "name_desc" || st === "updated_desc") {
+      setSort(st);
+    }
   }, []);
 
   // Cek status sesi pengguna (non-blocking)
@@ -307,9 +335,16 @@ export function MutualFundCataloguePage() {
 
   const handleProceedToDetail = (productId: string) => {
     setDetailModalOpen(false);
-    showToast(
-      `Canonical product_id (${productId.slice(0, 8)}…) siap diteruskan ke halaman Detail Produk (PB-25).`
-    );
+    const backParams = new URLSearchParams();
+    if (category !== "ALL") backParams.set("category", category);
+    if (managerId) backParams.set("investmentManagerId", managerId);
+    if (debouncedKeyword) backParams.set("keyword", debouncedKeyword);
+    if (sort !== "name_asc") backParams.set("sort", sort);
+    const backStr = backParams.toString();
+    const target = backStr
+      ? `/katalog/${encodeURIComponent(productId)}?back=${encodeURIComponent(backStr)}`
+      : `/katalog/${encodeURIComponent(productId)}`;
+    router.push(target);
   };
 
   // Hitung tab kategori + count
