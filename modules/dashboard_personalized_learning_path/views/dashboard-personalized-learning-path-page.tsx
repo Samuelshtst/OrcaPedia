@@ -57,7 +57,7 @@ const navItems = [
   { label: "Pusat Edukasi", icon: Library, active: false, href: "/education" },
   { label: "My Library", icon: BookOpen, active: false, href: "/my-library" },
   { label: "Profil Risiko", icon: ShieldCheck, active: false, href: "/hasil-profil" },
-  { label: "Katalog Produk", icon: BarChart3, active: false, href: "/dashboard" },
+  { label: "Katalog Produk", icon: BarChart3, active: false, href: "/katalog" },
   { label: "Paket Langganan", icon: PackageCheck, active: false, href: "/paket" },
 ];
 
@@ -468,7 +468,7 @@ export function DashboardPersonalizedLearningPathPage() {
         {[
           { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
           { label: "Belajar", icon: BookOpen, href: "/education" },
-          { label: "Katalog", icon: BarChart3, href: "/dashboard" },
+          { label: "Katalog", icon: BarChart3, href: "/katalog" },
           { label: "Akun", icon: UserRound, href: "/akun" },
         ].map((item, index) => (
           <button key={item.label} type="button" onClick={() => router.push(item.href)} className={`flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] ${index === 0 ? "font-semibold text-[#0D9488]" : "text-[#475569]"}`}>

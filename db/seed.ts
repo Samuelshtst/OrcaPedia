@@ -2612,8 +2612,342 @@ async function seedFfsAnalysisNavData() {
   }
 }
 
+async function seedMutualFundCatalogueData(reviewerId: string) {
+  const existingDemoProducts = await prisma.mutualFundProduct.count({
+    where: {
+      sourceNamespace: "ORCAPEDIA_SIM",
+      environment: "DEMO",
+      dataMode: "DEMO",
+    },
+  });
+  if (existingDemoProducts >= 12) {
+    return;
+  }
+
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const validUntilFuture = new Date("2027-12-31T23:59:59.000Z");
+
+  const managersSpec = [
+    {
+      extCode: "MI-SIM-001",
+      legalName: "PT Nusantara Kelola Dana (Simulasi)",
+      displayName: "PT Nusantara Kelola Dana (Simulasi)",
+      website: "https://simulasi.orcapedia.id/mi/nusantara-kelola-dana",
+      status: "ACTIVE" as const,
+      dataMode: "DEMO" as const,
+      environment: "DEMO" as const,
+    },
+    {
+      extCode: "MI-SIM-002",
+      legalName: "PT Samudra Aset Manajemen (Simulasi)",
+      displayName: "PT Samudra Aset Manajemen (Simulasi)",
+      website: "https://simulasi.orcapedia.id/mi/samudra-aset",
+      status: "ACTIVE" as const,
+      dataMode: "DEMO" as const,
+      environment: "DEMO" as const,
+    },
+    {
+      extCode: "MI-SIM-003",
+      legalName: "PT Arunika Investama (Simulasi)",
+      displayName: "PT Arunika Investama (Simulasi)",
+      website: "https://simulasi.orcapedia.id/mi/arunika-investama",
+      status: "ACTIVE" as const,
+      dataMode: "DEMO" as const,
+      environment: "DEMO" as const,
+    },
+    {
+      extCode: "MI-SIM-004",
+      legalName: "PT Bahari Mitra Kelola (Simulasi)",
+      displayName: "PT Bahari Mitra Kelola (Simulasi)",
+      website: "https://simulasi.orcapedia.id/mi/bahari-mitra",
+      status: "ACTIVE" as const,
+      dataMode: "DEMO" as const,
+      environment: "DEMO" as const,
+    },
+    {
+      extCode: "MI-SIM-INACTIVE",
+      legalName: "PT Cakrawala Nonaktif (Simulasi)",
+      displayName: "PT Cakrawala Nonaktif (Simulasi)",
+      website: null,
+      status: "INACTIVE" as const,
+      dataMode: "DEMO" as const,
+      environment: "DEMO" as const,
+    },
+    {
+      extCode: "MI-LIVE-ISOLATION",
+      legalName: "PT Isolasi Produksi Contoh",
+      displayName: "PT Isolasi Produksi Contoh",
+      website: "https://contoh-resmi.orcapedia.id/mi/isolasi",
+      status: "ACTIVE" as const,
+      dataMode: "LIVE" as const,
+      environment: "LIVE" as const,
+    },
+  ];
+
+  const managerByCode: Record<string, string> = {};
+
+  for (const m of managersSpec) {
+    const ns = m.environment === "LIVE" ? "ORCAPEDIA_LIVE_TEST" : "ORCAPEDIA_SIM";
+    const existing = await prisma.investmentManager.findUnique({
+      where: {
+        sourceNamespace_externalManagerCode_environment_dataMode: {
+          sourceNamespace: ns,
+          externalManagerCode: m.extCode,
+          environment: m.environment,
+          dataMode: m.dataMode,
+        },
+      },
+    });
+
+    if (existing) {
+      managerByCode[m.extCode] = existing.id;
+      continue;
+    }
+
+    const created = await prisma.investmentManager.create({
+      data: {
+        sourceNamespace: ns,
+        externalManagerCode: m.extCode,
+        legalName: m.legalName,
+        displayName: m.displayName,
+        normalizedName: norm(m.displayName),
+        officialWebsiteUrl: m.website,
+        managerStatus: m.status,
+        dataMode: m.dataMode,
+        environment: m.environment,
+        verifiedAt: m.status === "ACTIVE" ? new Date("2026-11-15T03:00:00.000Z") : null,
+      },
+    });
+    managerByCode[m.extCode] = created.id;
+
+    await prisma.productDataSource.create({
+      data: {
+        investmentManagerId: created.id,
+        productId: null,
+        sourceType: m.dataMode === "DEMO" ? "DEMO" : "OFFICIAL_MI",
+        sourceName: m.dataMode === "DEMO" ? "Profil MI (Simulasi)" : "Registrasi MI Resmi",
+        sourceTitle: `Master Identitas ${m.displayName}`,
+        sourceUrl: m.website,
+        sourceReference: `SRC-${m.extCode}`,
+        fieldCoverage: ["LEGAL_NAME", "DISPLAY_NAME", "OFFICIAL_WEBSITE"],
+        dataAsOf: new Date("2026-11-10T00:00:00.000Z"),
+        retrievedAt: new Date("2026-11-12T02:00:00.000Z"),
+        verifiedAt: m.status === "ACTIVE" ? new Date("2026-11-15T03:00:00.000Z") : null,
+        verifiedByUserId: m.status === "ACTIVE" ? reviewerId : null,
+        reviewStatus: m.status === "ACTIVE" ? "VERIFIED" : "PENDING_REVIEW",
+        validUntil: validUntilFuture,
+        dataMode: m.dataMode,
+        environment: m.environment,
+        reviewNotes: "Seed master MI PB-24.",
+      },
+    });
+  }
+
+  const demoPublishedSpec: Array<{
+    code: string;
+    name: string;
+    category: "RDPU" | "RDPT" | "RD_CAMPURAN" | "RD_SAHAM";
+    miCode: string;
+    asOf: string;
+    sourceName: string;
+  }> = [
+    { code: "PRD-0001-SIM", name: "Sim Pasar Uang Likuid", category: "RDPU", miCode: "MI-SIM-001", asOf: "2026-12-10", sourceName: "Dokumen MI" },
+    { code: "PRD-0002-SIM", name: "Sim Pasar Uang Prima", category: "RDPU", miCode: "MI-SIM-002", asOf: "2026-12-02", sourceName: "Fund Fact Sheet MI" },
+    { code: "PRD-0003-SIM", name: "Sim Pasar Uang Harian", category: "RDPU", miCode: "MI-SIM-004", asOf: "2026-11-21", sourceName: "Prospektus MI" },
+    { code: "PRD-0004-SIM", name: "Sim Pendapatan Tetap Stabil", category: "RDPT", miCode: "MI-SIM-002", asOf: "2026-12-05", sourceName: "Dokumen MI" },
+    { code: "PRD-0005-SIM", name: "Sim Pendapatan Tetap Nusantara", category: "RDPT", miCode: "MI-SIM-001", asOf: "2026-11-28", sourceName: "Fund Fact Sheet MI" },
+    { code: "PRD-0006-SIM", name: "Sim Obligasi Negara Plus", category: "RDPT", miCode: "MI-SIM-003", asOf: "2026-12-12", sourceName: "Prospektus MI" },
+    { code: "PRD-0007-SIM", name: "Sim Campuran Seimbang", category: "RD_CAMPURAN", miCode: "MI-SIM-003", asOf: "2026-11-30", sourceName: "Dokumen MI" },
+    { code: "PRD-0008-SIM", name: "Sim Campuran Dinamis", category: "RD_CAMPURAN", miCode: "MI-SIM-004", asOf: "2026-12-08", sourceName: "Fund Fact Sheet MI" },
+    { code: "PRD-0009-SIM", name: "Sim Campuran Berimbang Asia", category: "RD_CAMPURAN", miCode: "MI-SIM-001", asOf: "2026-11-18", sourceName: "Prospektus MI" },
+    { code: "PRD-0010-SIM", name: "Sim Saham Indonesia Pilihan", category: "RD_SAHAM", miCode: "MI-SIM-003", asOf: "2026-12-01", sourceName: "Dokumen MI" },
+    { code: "PRD-0011-SIM", name: "Sim Saham Indeks Kompas", category: "RD_SAHAM", miCode: "MI-SIM-002", asOf: "2026-12-14", sourceName: "Fund Fact Sheet MI" },
+    { code: "PRD-0012-SIM", name: "Sim Saham Sektor Konsumsi", category: "RD_SAHAM", miCode: "MI-SIM-004", asOf: "2026-11-25", sourceName: "Prospektus MI" },
+  ];
+
+  for (const p of demoPublishedSpec) {
+    const existing = await prisma.mutualFundProduct.findUnique({
+      where: {
+        sourceNamespace_externalProductCode_environment_dataMode: {
+          sourceNamespace: "ORCAPEDIA_SIM",
+          externalProductCode: p.code,
+          environment: "DEMO",
+          dataMode: "DEMO",
+        },
+      },
+    });
+    if (existing) continue;
+
+    const asOfDate = new Date(`${p.asOf}T00:00:00.000Z`);
+    const retrievedDate = new Date(asOfDate.getTime() + 1 * 86_400_000);
+    const verifiedDate = new Date(asOfDate.getTime() + 2 * 86_400_000);
+
+    const created = await prisma.mutualFundProduct.create({
+      data: {
+        sourceNamespace: "ORCAPEDIA_SIM",
+        externalProductCode: p.code,
+        productName: p.name,
+        normalizedName: norm(p.name),
+        categoryCode: p.category,
+        investmentManagerId: managerByCode[p.miCode],
+        catalogueStatus: "PUBLISHED",
+        dataMode: "DEMO",
+        environment: "DEMO",
+        publishedAt: verifiedDate,
+      },
+    });
+
+    await prisma.productDataSource.create({
+      data: {
+        productId: created.id,
+        investmentManagerId: null,
+        sourceType: "DEMO",
+        sourceName: p.sourceName,
+        sourceTitle: `${p.sourceName} — ${p.name} (Simulasi)`,
+        sourceUrl: `https://simulasi.orcapedia.id/catalogue/${p.code.toLowerCase()}`,
+        sourceReference: `REF-${p.code}`,
+        fieldCoverage: ["PRODUCT_NAME", "CATEGORY", "INVESTMENT_MANAGER"],
+        dataAsOf: asOfDate,
+        retrievedAt: retrievedDate,
+        verifiedAt: verifiedDate,
+        verifiedByUserId: reviewerId,
+        reviewStatus: "VERIFIED",
+        validUntil: validUntilFuture,
+        dataMode: "DEMO",
+        environment: "DEMO",
+        reviewNotes: "Data kurasi simulasi PB-24 terverifikasi.",
+      },
+    });
+  }
+
+  // Fixture non-public & isolasi lingkungan untuk pengujian DT-24 §13
+  const hiddenFixtures: Array<{
+    ns: string;
+    code: string;
+    name: string;
+    category: "RDPU" | "RDPT" | "RD_CAMPURAN" | "RD_SAHAM";
+    miCode: string;
+    status: "DRAFT" | "PUBLISHED" | "INACTIVE" | "ARCHIVED";
+    sourceStatus: "PENDING_REVIEW" | "VERIFIED" | "EXPIRED";
+    validUntil: Date;
+    dataMode: "DEMO" | "LIVE";
+    environment: "DEMO" | "LIVE";
+  }> = [
+    {
+      ns: "ORCAPEDIA_SIM",
+      code: "PRD-DRAFT-001",
+      name: "Sim Pasar Uang Draft Internal",
+      category: "RDPU",
+      miCode: "MI-SIM-001",
+      status: "DRAFT",
+      sourceStatus: "PENDING_REVIEW",
+      validUntil: validUntilFuture,
+      dataMode: "DEMO",
+      environment: "DEMO",
+    },
+    {
+      ns: "ORCAPEDIA_SIM",
+      code: "PRD-INACTIVE-001",
+      name: "Sim Pendapatan Tetap Nonaktif",
+      category: "RDPT",
+      miCode: "MI-SIM-002",
+      status: "INACTIVE",
+      sourceStatus: "VERIFIED",
+      validUntil: validUntilFuture,
+      dataMode: "DEMO",
+      environment: "DEMO",
+    },
+    {
+      ns: "ORCAPEDIA_SIM",
+      code: "PRD-ARCHIVED-001",
+      name: "Sim Saham Arsip Historis",
+      category: "RD_SAHAM",
+      miCode: "MI-SIM-003",
+      status: "ARCHIVED",
+      sourceStatus: "VERIFIED",
+      validUntil: validUntilFuture,
+      dataMode: "DEMO",
+      environment: "DEMO",
+    },
+    {
+      ns: "ORCAPEDIA_SIM",
+      code: "PRD-EXPIRED-SRC-001",
+      name: "Sim Campuran Sumber Kedaluwarsa",
+      category: "RD_CAMPURAN",
+      miCode: "MI-SIM-004",
+      status: "PUBLISHED",
+      sourceStatus: "EXPIRED",
+      validUntil: new Date("2025-01-01T00:00:00.000Z"),
+      dataMode: "DEMO",
+      environment: "DEMO",
+    },
+    {
+      ns: "ORCAPEDIA_LIVE_TEST",
+      code: "PRD-LIVE-ISOLATION-001",
+      name: "Contoh Produk Isolasi Live",
+      category: "RDPU",
+      miCode: "MI-LIVE-ISOLATION",
+      status: "PUBLISHED",
+      sourceStatus: "VERIFIED",
+      validUntil: validUntilFuture,
+      dataMode: "LIVE",
+      environment: "LIVE",
+    },
+  ];
+
+  for (const fx of hiddenFixtures) {
+    const existing = await prisma.mutualFundProduct.findUnique({
+      where: {
+        sourceNamespace_externalProductCode_environment_dataMode: {
+          sourceNamespace: fx.ns,
+          externalProductCode: fx.code,
+          environment: fx.environment,
+          dataMode: fx.dataMode,
+        },
+      },
+    });
+    if (existing) continue;
+
+    const created = await prisma.mutualFundProduct.create({
+      data: {
+        sourceNamespace: fx.ns,
+        externalProductCode: fx.code,
+        productName: fx.name,
+        normalizedName: norm(fx.name),
+        categoryCode: fx.category,
+        investmentManagerId: managerByCode[fx.miCode],
+        catalogueStatus: fx.status,
+        dataMode: fx.dataMode,
+        environment: fx.environment,
+        publishedAt: fx.status === "PUBLISHED" ? new Date("2026-11-20T00:00:00.000Z") : null,
+        archivedAt: fx.status === "ARCHIVED" ? new Date("2026-12-01T00:00:00.000Z") : null,
+      },
+    });
+
+    await prisma.productDataSource.create({
+      data: {
+        productId: created.id,
+        investmentManagerId: null,
+        sourceType: fx.dataMode === "DEMO" ? "DEMO" : "OFFICIAL_MI",
+        sourceName: fx.dataMode === "DEMO" ? "Dokumen MI (Simulasi)" : "Dokumen MI Resmi",
+        sourceTitle: `Sumber ${fx.name}`,
+        sourceReference: `REF-${fx.code}`,
+        fieldCoverage: ["PRODUCT_NAME", "CATEGORY", "INVESTMENT_MANAGER"],
+        dataAsOf: new Date("2026-11-15T00:00:00.000Z"),
+        retrievedAt: new Date("2026-11-16T00:00:00.000Z"),
+        verifiedAt: fx.sourceStatus === "VERIFIED" ? new Date("2026-11-17T00:00:00.000Z") : null,
+        verifiedByUserId: fx.sourceStatus === "VERIFIED" ? reviewerId : null,
+        reviewStatus: fx.sourceStatus,
+        validUntil: fx.validUntil,
+        dataMode: fx.dataMode,
+        environment: fx.environment,
+      },
+    });
+  }
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-23)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-24)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -2627,6 +2961,7 @@ async function main() {
   await seedDefaultSubscriptions(users);
   await seedFfsExplorerData(adminId, reviewerId);
   await seedFfsAnalysisNavData();
+  await seedMutualFundCatalogueData(reviewerId);
 
   console.log("Seed selesai dengan sukses.");
 }

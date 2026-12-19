@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-23 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-24 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -710,6 +710,56 @@ enum SonarResultStatus {
   NOT_CALCULABLE
 }
 
+// PB-24: Mutual Fund Product Catalogue (DT-24)
+enum MutualFundCategoryCode {
+  RDPU
+  RDPT
+  RD_CAMPURAN
+  RD_SAHAM
+}
+
+enum InvestmentManagerStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum MutualFundCatalogueStatus {
+  DRAFT
+  PUBLISHED
+  INACTIVE
+  ARCHIVED
+}
+
+enum CatalogueDataMode {
+  LIVE
+  DEMO
+}
+
+enum CatalogueEnvironment {
+  DEMO
+  SANDBOX
+  LIVE
+}
+
+enum ProductDataSourceType {
+  OFFICIAL_MI
+  OFFICIAL_DOCUMENT
+  LICENSED_PROVIDER
+  APPROVED_PUBLICATION
+  CURATED
+  DEMO
+}
+
+enum ProductDataSourceReviewStatus {
+  PENDING_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
+  REVOKED
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -796,6 +846,7 @@ model User {
   ffsAnalysisRuns                  FfsAnalysisRun[]
   dcaSimulations                   DcaSimulation[]
   sonarScenarioRuns                SonarScenarioRun[]
+  verifiedProductDataSources       ProductDataSource[]         @relation("ProductDataSourceVerifier")
   auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -3076,7 +3127,94 @@ model SonarScenarioResult {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-20 / PB-30)
+// GRUP 9F: MUTUAL FUND PRODUCT CATALOGUE (PB-24 / DT-24)
+// ============================================================================
+
+model InvestmentManager {
+  id                  String                  @id @default(uuid())
+  externalManagerCode String?                 @map("external_manager_code")
+  sourceNamespace     String?                 @map("source_namespace")
+  legalName           String                  @map("legal_name")
+  displayName         String                  @map("display_name")
+  normalizedName      String                  @map("normalized_name")
+  officialWebsiteUrl  String?                 @map("official_website_url")
+  managerStatus       InvestmentManagerStatus @default(DRAFT) @map("manager_status")
+  dataMode            CatalogueDataMode       @default(DEMO) @map("data_mode")
+  environment         CatalogueEnvironment    @default(DEMO)
+  verifiedAt          DateTime?               @map("verified_at")
+  createdAt           DateTime                @default(now()) @map("created_at")
+  updatedAt           DateTime                @updatedAt @map("updated_at")
+
+  products    MutualFundProduct[]
+  dataSources ProductDataSource[]
+
+  @@unique([sourceNamespace, externalManagerCode, environment, dataMode], map: "uq_im_ns_code_env_mode")
+  @@index([normalizedName], map: "idx_im_norm_name")
+  @@index([managerStatus, environment, dataMode], map: "idx_im_status_env_mode")
+  @@map("investment_managers")
+}
+
+model MutualFundProduct {
+  id                  String                    @id @default(uuid())
+  externalProductCode String?                   @map("external_product_code")
+  sourceNamespace     String?                   @map("source_namespace")
+  productName         String                    @map("product_name")
+  normalizedName      String                    @map("normalized_name")
+  categoryCode        MutualFundCategoryCode    @map("category_code")
+  investmentManagerId String                    @map("investment_manager_id")
+  catalogueStatus     MutualFundCatalogueStatus @default(DRAFT) @map("catalogue_status")
+  dataMode            CatalogueDataMode         @default(DEMO) @map("data_mode")
+  environment         CatalogueEnvironment      @default(DEMO)
+  publishedAt         DateTime?                 @map("published_at")
+  archivedAt          DateTime?                 @map("archived_at")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+
+  investmentManager InvestmentManager   @relation(fields: [investmentManagerId], references: [id], onDelete: Restrict)
+  dataSources       ProductDataSource[]
+
+  @@unique([sourceNamespace, externalProductCode, environment, dataMode], map: "uq_mfp_ns_code_env_mode")
+  @@index([categoryCode, catalogueStatus, environment, dataMode], map: "idx_mfp_cat_stat_env_mode")
+  @@index([investmentManagerId, catalogueStatus, environment, dataMode], map: "idx_mfp_mi_stat_env_mode")
+  @@index([normalizedName], map: "idx_mfp_norm_name")
+  @@index([updatedAt, id], map: "idx_mfp_updated_id")
+  @@map("mutual_fund_products")
+}
+
+model ProductDataSource {
+  id                  String                        @id @default(uuid())
+  productId           String?                       @map("product_id")
+  investmentManagerId String?                       @map("investment_manager_id")
+  sourceType          ProductDataSourceType         @map("source_type")
+  sourceName          String                        @map("source_name")
+  sourceTitle         String?                       @map("source_title")
+  sourceUrl           String?                       @map("source_url")
+  sourceReference     String?                       @map("source_reference")
+  fieldCoverage       Json                          @map("field_coverage")
+  dataAsOf            DateTime?                     @map("data_as_of")
+  retrievedAt         DateTime                      @default(now()) @map("retrieved_at")
+  verifiedAt          DateTime?                     @map("verified_at")
+  verifiedByUserId    String?                       @map("verified_by_user_id")
+  reviewStatus        ProductDataSourceReviewStatus @default(PENDING_REVIEW) @map("review_status")
+  validUntil          DateTime?                     @map("valid_until")
+  dataMode            CatalogueDataMode             @default(DEMO) @map("data_mode")
+  environment         CatalogueEnvironment          @default(DEMO)
+  reviewNotes         String?                       @map("review_notes")
+  createdAt           DateTime                      @default(now()) @map("created_at")
+  updatedAt           DateTime                      @updatedAt @map("updated_at")
+
+  product           MutualFundProduct? @relation(fields: [productId], references: [id], onDelete: Restrict)
+  investmentManager InvestmentManager? @relation(fields: [investmentManagerId], references: [id], onDelete: Restrict)
+  verifiedBy        User?              @relation("ProductDataSourceVerifier", fields: [verifiedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([productId, reviewStatus, validUntil], map: "idx_pds_prod_rev_valid")
+  @@index([investmentManagerId, reviewStatus, validUntil], map: "idx_pds_mi_rev_valid")
+  @@index([sourceReference], map: "idx_pds_src_ref")
+  @@map("product_data_sources")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-24 / PB-30)
 // ============================================================================
 
 model AuditLog {
