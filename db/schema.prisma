@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-20 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-21 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -548,6 +548,21 @@ enum SubscriptionBenefitSourceModule {
   LIFECYCLE_WORKER
 }
 
+enum FfsLabSessionStatus {
+  INITIALIZING
+  ACTIVE
+  COMPLETED
+  EXPIRED
+  FAILED
+  REVOKED
+}
+
+enum FfsLabUsageEntryType {
+  SESSION_DEBIT
+  SESSION_REVERSAL
+  ADMIN_ADJUSTMENT
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -623,6 +638,10 @@ model User {
   userSubscriptions                UserSubscription[]
   subscriptionHistoryActions       SubscriptionStatusHistory[] @relation("SubscriptionHistoryActor")
   subscriptionBenefitLedgerActions SubscriptionBenefitLedger[] @relation("SubscriptionBenefitLedgerActor")
+  ffsLabSessions                   FfsLabSession[]
+  ffsLabUsageEntries               FfsLabUsageLedger[]         @relation("FfsLabUsageOwner")
+  ffsLabUsageActorActions          FfsLabUsageLedger[]         @relation("FfsLabUsageActor")
+  ffsLabUsageApproverActions       FfsLabUsageLedger[]         @relation("FfsLabUsageApprover")
   auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -1890,9 +1909,11 @@ model SubscriptionPackageVersion {
   approvedBy          User?                        @relation("PackageVersionApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
   benefits            SubscriptionPackageBenefit[]
   orderItems          OrderItem[]
-  userSubscriptions   UserSubscription[]
-  subscriptionPeriods SubscriptionPeriod[]
+  userSubscriptions    UserSubscription[]
+  subscriptionPeriods  SubscriptionPeriod[]
   benefitLedgerEntries SubscriptionBenefitLedger[]
+  ffsLabSessions       FfsLabSession[]
+  ffsLabUsageEntries   FfsLabUsageLedger[]
 
   @@unique([subscriptionPackageId, versionNumber])
   @@index([subscriptionPackageId, versionStatus, effectiveFrom])
@@ -2362,6 +2383,8 @@ model UserSubscription {
   periods         SubscriptionPeriod[]
   statusHistory   SubscriptionStatusHistory[]
   benefitLedger   SubscriptionBenefitLedger[]
+  ffsLabSessions  FfsLabSession[]
+  ffsLabUsage     FfsLabUsageLedger[]
 
   @@index([userId, subscriptionStatus], map: "idx_us_user_status")
   @@index([userId, environment, subscriptionStatus], map: "idx_us_user_env_status")
@@ -2398,6 +2421,8 @@ model SubscriptionPeriod {
   nextPeriods     SubscriptionPeriod[]        @relation("PeriodSequenceChain")
   statusHistory   SubscriptionStatusHistory[]
   benefitLedger   SubscriptionBenefitLedger[]
+  ffsLabSessions  FfsLabSession[]
+  ffsLabUsage     FfsLabUsageLedger[]
 
   @@unique([subscriptionId, periodSequence], map: "uq_sp_sub_seq")
   @@unique([sourceOrderId, sourceOrderItemId], map: "uq_sp_order_item")
@@ -2456,6 +2481,84 @@ model SubscriptionBenefitLedger {
 
   @@index([subscriptionPeriodId, benefitCode, createdAt], map: "idx_sbl_period_benefit")
   @@map("subscription_benefit_ledger")
+}
+
+// ============================================================================
+// GRUP 9C: FFS LAB ACCESS MANAGEMENT (PB-21 / DT-21)
+// ============================================================================
+
+model FfsLabSession {
+  id                       String                  @id @default(uuid())
+  sessionNumber            String                  @unique(map: "uq_fls_session_number") @map("session_number")
+  userId                   String                  @map("user_id")
+  subscriptionId           String                  @map("subscription_id")
+  subscriptionPeriodId     String                  @map("subscription_period_id")
+  packageVersionId         String                  @map("package_version_id")
+  benefitCode              SubscriptionBenefitCode @default(FFS_LAB) @map("benefit_code")
+  accessModeSnapshot       BenefitAccessMode       @map("access_mode_snapshot")
+  sessionLimitSnapshot     Int?                    @map("session_limit_snapshot")
+  sessionLimitUnitSnapshot String?                 @map("session_limit_unit_snapshot")
+  productId                String                  @map("product_id")
+  ffsSnapshotRef           String?                 @map("ffs_snapshot_ref")
+  workspaceRef             String?                 @unique(map: "uq_fls_workspace_ref") @map("workspace_ref")
+  sessionStatus            FfsLabSessionStatus     @default(INITIALIZING) @map("session_status")
+  startIdempotencyKey      String                  @map("start_idempotency_key")
+  readyEventRef            String?                 @unique(map: "uq_fls_ready_event") @map("ready_event_ref")
+  startRequestedAt         DateTime                @default(now()) @map("start_requested_at")
+  workspaceReadyAt         DateTime?               @map("workspace_ready_at")
+  lastActivityAt           DateTime?               @map("last_activity_at")
+  closedAt                 DateTime?               @map("closed_at")
+  endReasonCode            String?                 @map("end_reason_code")
+  requestCorrelationId     String?                 @map("request_correlation_id")
+  environment              SubscriptionEnvironment @default(DEMO)
+  createdAt                DateTime                @default(now()) @map("created_at")
+  updatedAt                DateTime                @updatedAt @map("updated_at")
+
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subscription       UserSubscription           @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  subscriptionPeriod SubscriptionPeriod         @relation(fields: [subscriptionPeriodId], references: [id], onDelete: Restrict)
+  packageVersion     SubscriptionPackageVersion @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+  usageLedger        FfsLabUsageLedger[]
+
+  @@unique([userId, environment, startIdempotencyKey], map: "uq_fls_start_idem")
+  @@index([userId, sessionStatus, createdAt], map: "idx_fls_user_status")
+  @@index([sessionStatus, lastActivityAt], map: "idx_fls_idle")
+  @@index([subscriptionPeriodId, sessionStatus, createdAt], map: "idx_fls_period")
+  @@map("ffs_lab_sessions")
+}
+
+model FfsLabUsageLedger {
+  id                   String                  @id @default(uuid())
+  userId               String                  @map("user_id")
+  subscriptionId       String                  @map("subscription_id")
+  subscriptionPeriodId String                  @map("subscription_period_id")
+  sessionId            String                  @map("session_id")
+  packageVersionId     String                  @map("package_version_id")
+  benefitCode          SubscriptionBenefitCode @default(FFS_LAB) @map("benefit_code")
+  entryType            FfsLabUsageEntryType    @map("entry_type")
+  quantityDelta        Int                     @map("quantity_delta")
+  reasonCode           String                  @map("reason_code")
+  idempotencyKey       String                  @unique(map: "uq_flul_idempotency") @map("idempotency_key")
+  // Diisi "debit:<sessionId>" hanya untuk entryType=SESSION_DEBIT agar maksimal 1 debit/sesi (portabel SQLite & PG)
+  debitDedupeKey       String?                 @unique(map: "uq_flul_session_debit") @map("debit_dedupe_key")
+  sourceEventRef       String?                 @map("source_event_ref")
+  actorUserId          String?                 @map("actor_user_id")
+  approvedByUserId     String?                 @map("approved_by_user_id")
+  approvalRef          String?                 @map("approval_ref")
+  environment          SubscriptionEnvironment @default(DEMO)
+  createdAt            DateTime                @default(now()) @map("created_at")
+
+  user               User                       @relation("FfsLabUsageOwner", fields: [userId], references: [id], onDelete: Restrict)
+  subscription       UserSubscription           @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  subscriptionPeriod SubscriptionPeriod         @relation(fields: [subscriptionPeriodId], references: [id], onDelete: Restrict)
+  session            FfsLabSession              @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  packageVersion     SubscriptionPackageVersion @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+  actor              User?                      @relation("FfsLabUsageActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  approvedBy         User?                      @relation("FfsLabUsageApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionPeriodId, environment, createdAt], map: "idx_flul_period")
+  @@index([userId, subscriptionPeriodId, benefitCode], map: "idx_flul_user_period")
+  @@map("ffs_lab_usage_ledger")
 }
 
 // ============================================================================

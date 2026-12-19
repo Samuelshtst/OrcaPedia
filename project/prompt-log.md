@@ -220,3 +220,23 @@
   - Migrasi SQLite lokal (`20261219160518_add_pb20_subscription_activation_lifecycle`) dan `npx tsx db/seed.ts` berhasil.
   - Uji integrasi domain PB-20 (`verify-pb20.ts`) lulus 5/5 grup uji: kalender bulan EOM/kabisat & start-inclusive/end-exclusive, `AssignFreeSubscription` idempoten, `evaluateSubscriptionEntitlement` aktif & fail-closed saat expired, `RedeemSubscriptionCredit` atomik & idempoten, `FulfillSubscriptionOrder` + duplicate idempotency + ACK PB-17 `COMPLETED` + admin `SUSPEND`/`REINSTATE` + `runExpiryReconciliation` (penutupan sisa kredit Plus jadi 0 tanpa rollover).
   - Skema dikembalikan ke `provider = "postgresql"`, `npx prisma validate`, `npx prisma generate`, `npx tsc --noEmit`, dan `npm run build` berhasil tanpa galat.
+
+
+## 2026-12-19 — Implementasi FFS Lab Access Management (PB-21)
+
+- **Prompt pengguna:** `Baca @[AGENTS.md] dan @[product/general/prd.md] , implementasikan @[product/ffs_lab_access_management]`
+- **Perubahan yang dilakukan:**
+  - **Skema Database (`db/schema.prisma`) & Migrasi:**
+    - Menambahkan 2 entitas baru DT-21 (`ffs_lab_sessions` dan `ffs_lab_usage_ledger`) beserta 2 enum baru (`FfsLabSessionStatus`, `FfsLabUsageEntryType`) dan relasi balik pada `User`, `SubscriptionPackageVersion`, `UserSubscription`, serta `SubscriptionPeriod` tanpa menduplikasi tabel milik PB-02/PB-15/PB-20/PB-22/PB-24.
+    - Menjalankan migrasi SQLite lokal `20261219162041_add_pb21_ffs_lab_access_management`, lalu mengembalikan `provider = "postgresql"` agar siap produksi Vercel/Neon.
+  - **Engine Domain & API (`modules/ffs_lab_access_management/`):**
+    - `types/ffs-lab-access.ts`, `schemas/ffs-lab-access.ts` (Zod), `data/simulated-products.ts` (4 produk simulasi FFS stub PB-22/PB-24), dan `data/demo-scenarios.ts` (8 skenario pratinjau DEMO WF-21/MO-21).
+    - `lib/access-engine.ts` meliputi `evaluateFfsLabAccess` (server-side fail-closed terhadap PB-15/PB-20 dan net usage ledger per `subscription_period_id` tanpa rollover), `expireIdleFfsLabSessions` (idle timeout 30 menit berbasis waktu server), `createFfsLabSession` (idempoten, status `INITIALIZING` tanpa debit kuota), `markFfsLabWorkspaceReady` (idempoten via `readyEventRef` + `debitDedupeKey`, transaksi atomik debit `+1` khusus Plus saat READY, guard race condition `QUOTA_EXHAUSTED`, dan aktivasi Premium `FULL` tanpa debit Plus), `markFfsLabSessionFailed` (tanpa debit), `touchFfsLabSession` (owner check, idle timeout 30 menit, revalidasi PB-20 → `REVOKED` `SUBSCRIPTION_EXPIRED` tanpa grace period), `closeFfsLabSession` (`COMPLETED` tanpa mengembalikan kuota), dan `adjustFfsLabUsage` (RBAC Admin/Payment Ops, append-only compensating entry + audit log PB-30).
+    - `api/ffs-lab.ts` dan 7 thin API routes di `app/api/ffs-lab/` (`route.ts`, `sessions/route.ts`, `sessions/[id]/ready`, `fail`, `touch`, `close`, dan `usage/adjust`).
+  - **Antarmuka UI (`/ffs-lab`) & Integrasi:**
+    - Rute tipis `app/ffs-lab/page.tsx`, view utama `views/ffs-lab-access-page.tsx`, dan 5 komponen modular (`session-status-badge.tsx`, `access-gate-panel.tsx`, `quota-confirm-modal.tsx`, `workspace-panel.tsx`, `quota-and-history-sidebar.tsx`) mengikuti WF-21 & MO-21 (7 varian Access Gate, radio card 4 produk FFS `min-h-[48px]`, modal konfirmasi kuota Plus, workspace `INITIALIZING`/`ACTIVE` split-pane dengan countdown idle `mm:ss` `.tabular-nums`, simulator DEMO, meter kuota 3 segmen, accordion "Apa itu 1 sesi?" terbuka default, riwayat sesi + ledger append-only, dan footer kepatuhan Navy).
+    - Menautkan `/ffs-lab` dari kartu Paket Langganan di Dashboard (`dashboard-personalized-learning-path-page.tsx`) dan matriks benefit di `/akun/langganan` (`benefit-matrix.tsx`).
+- **Status verifikasi:**
+  - Migrasi SQLite lokal (`20261219162041_add_pb21_ffs_lab_access_management`) berhasil.
+  - Uji integrasi domain PB-21 (`verify-pb21.ts`) lulus 11/11 skenario DT-21 §14 (Free deny, Plus `INITIALIZING` + idempotency tanpa debit, Failed load tanpa debit, READY atomik + duplicate READY idempoten, Cross-user 403, Close manual tanpa kembalikan kuota, Idle timeout >30 menit `EXPIRED`, Race condition 1 slot tersisa + blokir 3/3, Subscription expiry `REVOKED` tanpa grace period, dan Admin adjustment append-only).
+  - Skema dikembalikan ke `provider = "postgresql"`, `npx prisma validate`, `npx prisma generate`, `npx tsc --noEmit`, `git diff --check`, dan `npm run build` (`63/63` halaman + 7 API route PB-21) lulus tanpa galat.

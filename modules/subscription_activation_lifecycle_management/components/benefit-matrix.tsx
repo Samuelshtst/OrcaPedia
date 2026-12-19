@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Check, ChevronDown, Minus } from "lucide-react";
 import type { SubscriptionBenefitCode, SubscriptionPackageCode } from "@prisma/client";
 import { formatRupiah } from "@/shared/lib/format";
@@ -52,9 +53,12 @@ export function BenefitMatrix({
             Anda.
           </p>
         </div>
-        <span className="text-xs font-medium text-[#475569]">
-          Penggunaan sesi FFS Lab dicatat terpisah di modul PB-21.
-        </span>
+        <Link
+          href="/ffs-lab"
+          className="text-xs font-semibold text-[#0D9488] underline-offset-2 hover:underline"
+        >
+          Kelola sesi di Orca FFS Lab →
+        </Link>
       </div>
 
       {/* Desktop Table */}
