@@ -2476,8 +2476,144 @@ async function seedFfsExplorerData(adminId: string, reviewerId: string) {
   }
 }
 
+async function seedFfsAnalysisNavData() {
+  const DATASET_VERSION = "SIM-NAV-DEMO-V1";
+  const SOURCE_ID = "SIM-NAV-DEMO";
+
+  const existingCount = await prisma.fundNavObservation.count({
+    where: {
+      sourceId: SOURCE_ID,
+      datasetVersion: DATASET_VERSION,
+      environment: "DEMO",
+    },
+  });
+  if (existingCount > 0) {
+    return;
+  }
+
+  // Deterministic PRNG (Mulberry32) + Box-Muller untuk seri NAB DEMO simulasi (PB-23)
+  function createRng(seed: number) {
+    let s = seed | 0;
+    return () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function nextNormal(rand: () => number) {
+    let u = 0;
+    let v = 0;
+    while (u === 0) u = rand();
+    while (v === 0) v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  const startMs = Date.parse("2023-01-02T00:00:00.000Z");
+  const endMs = Date.parse("2026-11-30T00:00:00.000Z");
+  const DAY_MS = 86_400_000;
+  const collectedAt = new Date("2026-12-01T01:00:00.000Z");
+
+  const seriesConfigs = [
+    {
+      productId: "prod-sim-rdpu-nusantara",
+      seed: 11,
+      nav0: 1580,
+      mu: 0.00016,
+      sigma: 0.00008,
+      dip: 0,
+    },
+    {
+      productId: "prod-sim-rdpt-samudra",
+      seed: 22,
+      nav0: 1365,
+      mu: 0.00022,
+      sigma: 0.0012,
+      dip: 0.0007,
+    },
+    {
+      productId: "prod-sim-campuran-arunika",
+      seed: 33,
+      nav0: 1210,
+      mu: 0.00028,
+      sigma: 0.0052,
+      dip: 0.0032,
+    },
+    {
+      productId: "prod-sim-saham-dwipa",
+      seed: 44,
+      nav0: 2150,
+      mu: 0.00034,
+      sigma: 0.0102,
+      dip: 0.0062,
+    },
+  ];
+
+  // Catatan: prod-sim-terproteksi-cakrawala sengaja tidak memiliki seri NAB historis
+  // untuk menguji skenario NOT_CALCULABLE dan opsi dataset DEMO ilustratif (DT-23 §14).
+
+  for (const cfg of seriesConfigs) {
+    const rand = createRng(cfg.seed);
+    let nav = cfg.nav0;
+    const rows: Array<{
+      productId: string;
+      navDate: Date;
+      navPerUnit: number;
+      currencyCode: string;
+      sourceId: string;
+      sourceRecordRef: string;
+      sourceDataAsOf: Date;
+      collectedAt: Date;
+      verifiedAt: Date;
+      verificationStatus: "VERIFIED";
+      qualityStatus: "COMPLETE";
+      environment: "DEMO";
+      datasetVersion: string;
+    }> = [];
+
+    for (let t = startMs; t <= endMs; t += DAY_MS) {
+      const d = new Date(t);
+      const dow = d.getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      const isoDate = d.toISOString().slice(0, 10);
+      let drift = cfg.mu;
+      if (isoDate >= "2025-03-10" && isoDate <= "2025-04-22") {
+        drift -= cfg.dip;
+      }
+      nav = Math.max(100, nav * (1 + drift + cfg.sigma * nextNormal(rand)));
+      // Simulasi hari libur bursa acak (~1.2%)
+      if (rand() < 0.012 && isoDate !== "2026-11-30") continue;
+
+      const rounded = Math.round(nav * 10000) / 10000;
+      rows.push({
+        productId: cfg.productId,
+        navDate: d,
+        navPerUnit: rounded,
+        currencyCode: "IDR",
+        sourceId: SOURCE_ID,
+        sourceRecordRef: `${cfg.productId}:${isoDate}`,
+        sourceDataAsOf: d,
+        collectedAt,
+        verifiedAt: collectedAt,
+        verificationStatus: "VERIFIED",
+        qualityStatus: "COMPLETE",
+        environment: "DEMO",
+        datasetVersion: DATASET_VERSION,
+      });
+    }
+
+    // Batch insert per 250 baris agar aman untuk SQLite maupun PostgreSQL
+    for (let i = 0; i < rows.length; i += 250) {
+      await prisma.fundNavObservation.createMany({
+        data: rows.slice(i, i + 250),
+      });
+    }
+  }
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-22)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-23)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -2490,6 +2626,7 @@ async function main() {
   await seedPaymentMethods(adminId);
   await seedDefaultSubscriptions(users);
   await seedFfsExplorerData(adminId, reviewerId);
+  await seedFfsAnalysisNavData();
 
   console.log("Seed selesai dengan sukses.");
 }

@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-22 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-23 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -610,6 +610,106 @@ enum FfsEnvironment {
   LIVE
 }
 
+// PB-23: FFS Analysis, Comparison & Simulation Tools (DT-23)
+enum NavVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  QUARANTINED
+  SUPERSEDED
+}
+
+enum NavQualityStatus {
+  COMPLETE
+  PARTIAL
+  UNVERIFIED
+  OUTLIER_REVIEW
+}
+
+enum FfsAnalysisToolCode {
+  PERFORMANCE_ANALYZER
+  RISK_INDICATOR
+  FFS_COMPARISON
+  HISTORICAL_FFS_TRACKING
+}
+
+enum FfsAnalysisRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  PARTIAL
+  NOT_CALCULABLE
+  FAILED
+  TIMED_OUT
+  CANCELED
+}
+
+enum FfsAnalysisSourceQuality {
+  COMPLETE
+  PARTIAL
+  UNVERIFIED
+  MISMATCHED
+  DEMO
+}
+
+enum FfsAnalysisInputRole {
+  PRIMARY
+  COMPARISON_ITEM
+  HISTORICAL_BASE
+  HISTORICAL_TARGET
+  CONTEXT
+}
+
+enum FfsMetricCalculationStatus {
+  CALCULATED
+  PARTIAL
+  NOT_CALCULABLE
+  NOT_COMPARABLE
+}
+
+enum DcaSimulationStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  PARTIAL
+  NOT_CALCULABLE
+  FAILED
+  CANCELED
+}
+
+enum DcaSimulationMode {
+  HISTORICAL
+  DEMO
+}
+
+enum DcaPointStatus {
+  CALCULATED
+  PARTIAL
+  NO_NAV
+  GAP_EXCEEDED
+  NOT_CALCULABLE
+}
+
+enum SonarScenarioType {
+  BEHAVIORAL_GUARD
+  ADVANCED_SIMULATION
+}
+
+enum SonarScenarioRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  TIMED_OUT
+}
+
+enum SonarResultStatus {
+  CALCULATED
+  PARTIAL
+  NOT_CALCULABLE
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -693,6 +793,9 @@ model User {
   reviewedFfsSourceDocuments       FfsSourceDocument[]         @relation("FfsSourceDocumentReviewer")
   createdFfsSnapshots              FfsSnapshot[]               @relation("FfsSnapshotCreator")
   approvedFfsSnapshots             FfsSnapshot[]               @relation("FfsSnapshotApprover")
+  ffsAnalysisRuns                  FfsAnalysisRun[]
+  dcaSimulations                   DcaSimulation[]
+  sonarScenarioRuns                SonarScenarioRun[]
   auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -2570,6 +2673,9 @@ model FfsLabSession {
   subscriptionPeriod SubscriptionPeriod         @relation(fields: [subscriptionPeriodId], references: [id], onDelete: Restrict)
   packageVersion     SubscriptionPackageVersion @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
   usageLedger        FfsLabUsageLedger[]
+  analysisRuns       FfsAnalysisRun[]
+  dcaSimulations     DcaSimulation[]
+  sonarScenarioRuns  SonarScenarioRun[]
 
   @@unique([userId, environment, startIdempotencyKey], map: "uq_fls_start_idem")
   @@index([userId, sessionStatus, createdAt], map: "idx_fls_user_status")
@@ -2680,6 +2786,7 @@ model FfsSnapshot {
   metricValues       FfsMetricValue[]
   assetAllocations   FfsAssetAllocation[]
   topHoldings        FfsTopHolding[]
+  analysisRunLinks   FfsAnalysisRunSnapshot[]
 
   @@unique([productId, sourceDocumentId, dataAsOf, snapshotVersion, environment], map: "uq_fs_product_doc_asof_ver_env")
   @@index([productId, environment, snapshotStatus, dataAsOf, publishedAt], map: "idx_fs_product_env_pub")
@@ -2749,6 +2856,223 @@ model FfsTopHolding {
   @@unique([snapshotId, rankPosition], map: "uq_fth_snapshot_rank")
   @@index([snapshotId], map: "idx_fth_snapshot")
   @@map("ffs_top_holdings")
+}
+
+// ============================================================================
+// GRUP 9E: FFS ANALYSIS, COMPARISON & SIMULATION TOOLS (PB-23 / DT-23)
+// ============================================================================
+
+model FundNavObservation {
+  id                 String                @id @default(uuid())
+  productId          String                @map("product_id")
+  navDate            DateTime              @map("nav_date")
+  navPerUnit         Decimal               @map("nav_per_unit")
+  currencyCode       String                @default("IDR") @map("currency_code")
+  sourceId           String                @map("source_id")
+  sourceRecordRef    String?               @map("source_record_ref")
+  sourceDataAsOf     DateTime              @map("source_data_as_of")
+  collectedAt        DateTime              @default(now()) @map("collected_at")
+  verifiedAt         DateTime?             @map("verified_at")
+  verificationStatus NavVerificationStatus @default(PENDING) @map("verification_status")
+  qualityStatus      NavQualityStatus      @default(UNVERIFIED) @map("quality_status")
+  environment        FfsEnvironment        @default(DEMO)
+  datasetVersion     String                @map("dataset_version")
+  sourcePayloadHash  String?               @map("source_payload_hash")
+  createdAt          DateTime              @default(now()) @map("created_at")
+
+  dcaPoints DcaSimulationPoint[]
+
+  @@unique([productId, navDate, sourceId, environment, datasetVersion], map: "uq_fno_prod_date_src_env_ver")
+  @@index([productId, environment, verificationStatus, navDate], map: "idx_fno_prod_env_ver_date")
+  @@index([sourceId, collectedAt], map: "idx_fno_src_collected")
+  @@map("fund_nav_observations")
+}
+
+model FfsAnalysisRun {
+  id                  String                   @id @default(uuid())
+  userId              String                   @map("user_id")
+  ffsLabSessionId     String                   @map("ffs_lab_session_id")
+  primaryProductId    String?                  @map("primary_product_id")
+  toolCode            FfsAnalysisToolCode      @map("tool_code")
+  runStatus           FfsAnalysisRunStatus     @default(QUEUED) @map("run_status")
+  periodStart         DateTime?                @map("period_start")
+  periodEnd           DateTime?                @map("period_end")
+  environment         FfsEnvironment           @default(DEMO)
+  methodologyCode     String                   @map("methodology_code")
+  formulaVersion      String                   @map("formula_version")
+  parameterPayload    Json                     @map("parameter_payload")
+  inputManifest       Json                     @map("input_manifest")
+  inputFingerprint    String                   @map("input_fingerprint")
+  idempotencyKey      String                   @map("idempotency_key")
+  sourceQualityStatus FfsAnalysisSourceQuality @default(COMPLETE) @map("source_quality_status")
+  failureReasonCode   String?                  @map("failure_reason_code")
+  startedAt           DateTime?                @map("started_at")
+  completedAt         DateTime?                @map("completed_at")
+  createdAt           DateTime                 @default(now()) @map("created_at")
+
+  user          User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ffsLabSession FfsLabSession             @relation(fields: [ffsLabSessionId], references: [id], onDelete: Restrict)
+  snapshots     FfsAnalysisRunSnapshot[]
+  metricResults FfsAnalysisMetricResult[]
+
+  @@unique([userId, idempotencyKey], map: "uq_far_user_idem")
+  @@index([userId, createdAt], map: "idx_far_user_created")
+  @@index([ffsLabSessionId, toolCode, createdAt], map: "idx_far_session_tool")
+  @@map("ffs_analysis_runs")
+}
+
+model FfsAnalysisRunSnapshot {
+  id                  String               @id @default(uuid())
+  analysisRunId       String               @map("analysis_run_id")
+  snapshotId          String               @map("snapshot_id")
+  productId           String               @map("product_id")
+  inputRole           FfsAnalysisInputRole @map("input_role")
+  displayOrder        Int                  @default(1) @map("display_order")
+  dataAsOf            DateTime             @map("data_as_of")
+  sourceQualityStatus String               @map("source_quality_status")
+  createdAt           DateTime             @default(now()) @map("created_at")
+
+  analysisRun FfsAnalysisRun @relation(fields: [analysisRunId], references: [id], onDelete: Restrict)
+  snapshot    FfsSnapshot    @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@unique([analysisRunId, snapshotId, inputRole], map: "uq_fars_run_snap_role")
+  @@index([analysisRunId, displayOrder], map: "idx_fars_run_order")
+  @@index([snapshotId], map: "idx_fars_snapshot")
+  @@map("ffs_analysis_run_snapshots")
+}
+
+model FfsAnalysisMetricResult {
+  id                 String                     @id @default(uuid())
+  analysisRunId      String                     @map("analysis_run_id")
+  productId          String?                    @map("product_id")
+  metricCode         String                     @map("metric_code")
+  periodCode         String?                    @map("period_code")
+  valueNumeric       Decimal?                   @map("value_numeric")
+  valueText          String?                    @map("value_text")
+  unitCode           String?                    @map("unit_code")
+  calculationStatus  FfsMetricCalculationStatus @map("calculation_status")
+  formulaVersion     String                     @map("formula_version")
+  methodologyDetails Json                       @map("methodology_details")
+  inputReferenceHash String                     @map("input_reference_hash")
+  createdAt          DateTime                   @default(now()) @map("created_at")
+
+  analysisRun FfsAnalysisRun @relation(fields: [analysisRunId], references: [id], onDelete: Restrict)
+
+  @@unique([analysisRunId, productId, metricCode, periodCode], map: "uq_famr_run_prod_metric_period")
+  @@index([analysisRunId, metricCode], map: "idx_famr_run_metric")
+  @@map("ffs_analysis_metric_results")
+}
+
+model DcaSimulation {
+  id                  String                   @id @default(uuid())
+  userId              String                   @map("user_id")
+  ffsLabSessionId     String                   @map("ffs_lab_session_id")
+  productId           String                   @map("product_id")
+  simulationStatus    DcaSimulationStatus      @default(QUEUED) @map("simulation_status")
+  simulationMode      DcaSimulationMode        @default(HISTORICAL) @map("simulation_mode")
+  contributionAmount  Decimal                  @map("contribution_amount")
+  currencyCode        String                   @default("IDR") @map("currency_code")
+  frequencyCode       String                   @map("frequency_code")
+  startDate           DateTime                 @map("start_date")
+  endDate             DateTime                 @map("end_date")
+  valuationDatePolicy String                   @map("valuation_date_policy")
+  navDatasetVersion   String                   @map("nav_dataset_version")
+  formulaVersion      String                   @map("formula_version")
+  inputFingerprint    String                   @map("input_fingerprint")
+  idempotencyKey      String                   @map("idempotency_key")
+  totalContribution   Decimal?                 @map("total_contribution")
+  accumulatedUnits    Decimal?                 @map("accumulated_units")
+  endingNav           Decimal?                 @map("ending_nav")
+  endingValuationDate DateTime?                @map("ending_valuation_date")
+  endingValue         Decimal?                 @map("ending_value")
+  gainLossAmount      Decimal?                 @map("gain_loss_amount")
+  sourceQualityStatus FfsAnalysisSourceQuality @default(COMPLETE) @map("source_quality_status")
+  environment         FfsEnvironment           @default(DEMO)
+  assumptionPayload   Json                     @map("assumption_payload")
+  startedAt           DateTime?                @map("started_at")
+  completedAt         DateTime?                @map("completed_at")
+  createdAt           DateTime                 @default(now()) @map("created_at")
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ffsLabSession FfsLabSession        @relation(fields: [ffsLabSessionId], references: [id], onDelete: Restrict)
+  points        DcaSimulationPoint[]
+
+  @@unique([userId, idempotencyKey], map: "uq_dca_user_idem")
+  @@index([userId, createdAt], map: "idx_dca_user_created")
+  @@index([productId, startDate, endDate, environment], map: "idx_dca_prod_range_env")
+  @@map("dca_simulations")
+}
+
+model DcaSimulationPoint {
+  id                     String         @id @default(uuid())
+  dcaSimulationId        String         @map("dca_simulation_id")
+  sequenceNo             Int            @map("sequence_no")
+  scheduledDate          DateTime       @map("scheduled_date")
+  valuationDate          DateTime?      @map("valuation_date")
+  contributionAmount     Decimal        @map("contribution_amount")
+  navPerUnit             Decimal?       @map("nav_per_unit")
+  unitsPurchased         Decimal?       @map("units_purchased")
+  cumulativeUnits        Decimal?       @map("cumulative_units")
+  cumulativeContribution Decimal?       @map("cumulative_contribution")
+  valuationValue         Decimal?       @map("valuation_value")
+  pointStatus            DcaPointStatus @map("point_status")
+  navObservationRef      String?        @map("nav_observation_ref")
+  createdAt              DateTime       @default(now()) @map("created_at")
+
+  dcaSimulation  DcaSimulation       @relation(fields: [dcaSimulationId], references: [id], onDelete: Restrict)
+  navObservation FundNavObservation? @relation(fields: [navObservationRef], references: [id], onDelete: Restrict)
+
+  @@unique([dcaSimulationId, sequenceNo], map: "uq_dcasp_sim_seq")
+  @@unique([dcaSimulationId, scheduledDate], map: "uq_dcasp_sim_sched")
+  @@index([navObservationRef], map: "idx_dcasp_nav_ref")
+  @@map("dca_simulation_points")
+}
+
+model SonarScenarioRun {
+  id                      String                 @id @default(uuid())
+  userId                  String                 @map("user_id")
+  ffsLabSessionId         String                 @map("ffs_lab_session_id")
+  scenarioType            SonarScenarioType      @map("scenario_type")
+  scenarioTemplateCode    String                 @map("scenario_template_code")
+  scenarioTemplateVersion String                 @map("scenario_template_version")
+  runStatus               SonarScenarioRunStatus @default(QUEUED) @map("run_status")
+  inputPayload            Json                   @map("input_payload")
+  assumptionSummary       String                 @map("assumption_summary")
+  formulaVersion          String                 @map("formula_version")
+  inputFingerprint        String                 @map("input_fingerprint")
+  idempotencyKey          String                 @map("idempotency_key")
+  environment             FfsEnvironment         @default(DEMO)
+  failureReasonCode       String?                @map("failure_reason_code")
+  startedAt               DateTime?              @map("started_at")
+  completedAt             DateTime?              @map("completed_at")
+  createdAt               DateTime               @default(now()) @map("created_at")
+
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ffsLabSession FfsLabSession         @relation(fields: [ffsLabSessionId], references: [id], onDelete: Restrict)
+  results       SonarScenarioResult[]
+
+  @@unique([userId, idempotencyKey], map: "uq_ssr_user_idem")
+  @@index([userId, scenarioType, createdAt], map: "idx_ssr_user_type_created")
+  @@map("sonar_scenario_runs")
+}
+
+model SonarScenarioResult {
+  id            String            @id @default(uuid())
+  scenarioRunId String            @map("scenario_run_id")
+  componentCode String            @map("component_code")
+  periodCode    String?           @map("period_code")
+  baseValue     Decimal?          @map("base_value")
+  shockValue    Decimal?          @map("shock_value")
+  impactValue   Decimal?          @map("impact_value")
+  unitCode      String?           @map("unit_code")
+  resultStatus  SonarResultStatus @map("result_status")
+  resultDetails Json              @map("result_details")
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  scenarioRun SonarScenarioRun @relation(fields: [scenarioRunId], references: [id], onDelete: Restrict)
+
+  @@unique([scenarioRunId, componentCode, periodCode], map: "uq_ssres_run_comp_period")
+  @@map("sonar_scenario_results")
 }
 
 // ============================================================================

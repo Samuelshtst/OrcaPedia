@@ -910,7 +910,7 @@ export function FfsExplorerPage() {
         onClose={() => setOutOfScopeFeature(null)}
         onGoToAnalysis={() => {
           setOutOfScopeFeature(null);
-          showToast("Modul Analisis FFS (PB-23) segera tersedia.");
+          window.location.href = `/ffs-lab/analysis?productId=${encodeURIComponent(selectedProductId)}`;
         }}
       />
 

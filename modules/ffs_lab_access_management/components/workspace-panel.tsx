@@ -231,6 +231,13 @@ export function WorkspacePanel({
             <span>Buka FFS Explorer Penuh</span>
             <ArrowRight strokeWidth={2} className="h-4 w-4" />
           </Link>
+          <Link
+            href={`/ffs-lab/analysis?productId=${encodeURIComponent(session.productId)}`}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#0D9488] bg-teal-50 px-5 text-sm font-semibold text-teal-800 transition hover:bg-teal-100"
+          >
+            <span>Buka Analisis & Simulasi FFS</span>
+            <ArrowRight strokeWidth={2} className="h-4 w-4" />
+          </Link>
           <button
             type="button"
             disabled={busyAction}
