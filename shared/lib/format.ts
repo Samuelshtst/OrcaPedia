@@ -7,6 +7,18 @@ export function formatRupiah(amount: number | bigint): string {
   }).format(numeric);
 }
 
+export function formatDateTimeId(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
 export function bigIntToNumber(val: bigint | null | undefined): number | null {
   if (val === null || val === undefined) return null;
   return Number(val);

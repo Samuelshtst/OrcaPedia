@@ -932,12 +932,20 @@ export function SubscriptionCheckoutPage() {
                                     katalog PB-18 yang dapat dipilih.
                                   </p>
                                 </div>
-                                <Link
-                                  href="/metode-pembayaran"
-                                  className="inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] hover:underline"
-                                >
-                                  Buka Konsol PB-18 →
-                                </Link>
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <Link
+                                    href="/pembayaran"
+                                    className="inline-flex min-h-12 items-center rounded-xl border border-[#0D9488] px-3 text-xs font-semibold text-[#0D9488] hover:bg-teal-50"
+                                  >
+                                    Buka Pembayaran PB-19 →
+                                  </Link>
+                                  <Link
+                                    href="/metode-pembayaran"
+                                    className="inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] hover:underline"
+                                  >
+                                    Buka Konsol PB-18 →
+                                  </Link>
+                                </div>
                               </div>
 
                               <div className="mt-4">

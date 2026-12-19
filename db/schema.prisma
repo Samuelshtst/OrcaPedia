@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-18 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-19 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -419,6 +419,67 @@ enum PaymentMethodChangeType {
   PROVIDER_UNAVAILABLE
 }
 
+enum PaymentAttemptStatus {
+  INITIATING
+  PENDING
+  SUCCESS
+  FAILED
+  EXPIRED
+  CANCELED
+  REVIEW_REQUIRED
+}
+
+enum PaymentVerificationLevel {
+  NOT_VERIFIED
+  SIGNATURE_VERIFIED
+  PROVIDER_CONFIRMED
+  REVIEW_CONFIRMED
+}
+
+enum PaymentInstructionType {
+  QRIS
+  VIRTUAL_ACCOUNT
+  REDIRECT_URL
+  PAYMENT_CODE
+  OTHER
+}
+
+enum ProviderEventProcessingStatus {
+  RECEIVED
+  VERIFIED
+  PROCESSED
+  DUPLICATE
+  REJECTED_SIGNATURE
+  REJECTED_MISMATCH
+  UNMATCHED
+  STALE
+  REVIEW_REQUIRED
+  FAILED_PROCESSING
+}
+
+enum PaymentStatusChangeType {
+  CREATED
+  INITIATION_SENT
+  INSTRUCTION_ISSUED
+  PROVIDER_UPDATE
+  VERIFICATION_PASSED
+  VERIFICATION_FAILED
+  INQUIRY_RESULT
+  EXPIRED
+  CANCELED
+  REVIEW_FLAGGED
+  REVIEW_RESOLVED
+  LATE_PAYMENT
+}
+
+enum PaymentStatusSourceType {
+  SYSTEM
+  PROVIDER
+  SCHEDULER
+  OPERATOR
+  SIMULATOR
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -489,6 +550,8 @@ model User {
   unitPurchases           UserLearningUnitPurchase[]
   orders                  Order[]
   paymentMethodHistory    PaymentMethodStatusHistory[]       @relation("PaymentMethodHistoryActor")
+  paymentAttempts         PaymentAttempt[]
+  paymentStatusHistory    PaymentStatusHistory[]             @relation("PaymentStatusHistoryActor")
   auditLogs               AuditLog[]                         @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -1888,10 +1951,11 @@ model Order {
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
-  user          User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
-  item          OrderItem?
-  statusHistory OrderStatusHistory[]
-  unitPurchases UserLearningUnitPurchase[]
+  user            User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  item            OrderItem?
+  statusHistory   OrderStatusHistory[]
+  unitPurchases   UserLearningUnitPurchase[]
+  paymentAttempts PaymentAttempt[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
@@ -1977,6 +2041,7 @@ model PaymentMethod {
 
   providerMappings PaymentMethodProviderMapping[]
   statusHistory    PaymentMethodStatusHistory[]
+  paymentAttempts  PaymentAttempt[]
 
   @@index([lifecycleStatus, displayOrder])
   @@map("payment_methods")
@@ -2007,8 +2072,9 @@ model PaymentMethodProviderMapping {
   createdAt                   DateTime                 @default(now()) @map("created_at")
   updatedAt                   DateTime                 @updatedAt @map("updated_at")
 
-  paymentMethod PaymentMethod                @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
-  statusHistory PaymentMethodStatusHistory[]
+  paymentMethod   PaymentMethod                @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  statusHistory   PaymentMethodStatusHistory[]
+  paymentAttempts PaymentAttempt[]
 
   @@unique([providerCode, providerChannelCode, environment, currencyCode])
   @@index([paymentMethodId, environment, currencyCode, isEnabled])
@@ -2041,7 +2107,150 @@ model PaymentMethodStatusHistory {
 }
 
 // ============================================================================
-// GRUP 9: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-18 / PB-30)
+// GRUP 9: PAYMENT PROCESSING & VERIFICATION (PB-19 / DT-19)
+// ============================================================================
+
+model PaymentAttempt {
+  id                         String                   @id @default(uuid())
+  paymentAttemptNumber       String                   @unique(map: "uq_pa_attempt_number") @map("payment_attempt_number")
+  orderId                    String                   @map("order_id")
+  orderNumberSnapshot        String                   @map("order_number_snapshot")
+  userId                     String                   @map("user_id")
+  orderType                  OrderType                @map("order_type")
+  paymentMethodId            String                   @map("payment_method_id")
+  paymentMethodCodeSnapshot  String                   @map("payment_method_code_snapshot")
+  paymentMethodNameSnapshot  String                   @map("payment_method_name_snapshot")
+  providerMappingId          String                   @map("provider_mapping_id")
+  providerMappingVersion     Int?                     @map("provider_mapping_version")
+  providerCode               String                   @map("provider_code")
+  providerChannelCode        String                   @map("provider_channel_code")
+  environment                ProviderEnvironment
+  amount                     BigInt
+  currencyCode               String                   @default("IDR") @map("currency_code")
+  paymentStatus              PaymentAttemptStatus     @default(INITIATING) @map("payment_status")
+  providerRawStatus          String?                  @map("provider_raw_status")
+  providerPaymentReference   String?                  @map("provider_payment_reference")
+  merchantReference          String                   @map("merchant_reference")
+  idempotencyKey             String                   @map("idempotency_key")
+  requestFingerprint         String                   @map("request_fingerprint")
+  providerAccountReference   String                   @default("ORCA_DEFAULT") @map("provider_account_reference")
+  initiatedAt                DateTime                 @default(now()) @map("initiated_at")
+  providerCreatedAt          DateTime?                @map("provider_created_at")
+  expiresAt                  DateTime?                @map("expires_at")
+  paidAt                     DateTime?                @map("paid_at")
+  verifiedAt                 DateTime?                @map("verified_at")
+  verificationLevel          PaymentVerificationLevel @default(NOT_VERIFIED) @map("verification_level")
+  latePayment                Boolean                  @default(false) @map("late_payment")
+  lastProviderEventAt        DateTime?                @map("last_provider_event_at")
+  lastInquiryAt              DateTime?                @map("last_inquiry_at")
+  failureCode                String?                  @map("failure_code")
+  failureMessage             String?                  @map("failure_message")
+  reviewReasonCode           String?                  @map("review_reason_code")
+  createdAt                  DateTime                 @default(now()) @map("created_at")
+  updatedAt                  DateTime                 @updatedAt @map("updated_at")
+
+  order           Order                        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user            User                         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentMethod   PaymentMethod                @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  providerMapping PaymentMethodProviderMapping @relation(fields: [providerMappingId], references: [id], onDelete: Restrict)
+  instructions    PaymentInstruction[]
+  providerEvents  PaymentProviderEvent[]
+  statusHistory   PaymentStatusHistory[]
+
+  @@unique([environment, orderId, idempotencyKey], map: "uq_pa_idem_scope")
+  @@unique([environment, providerCode, providerAccountReference, merchantReference], map: "uq_pa_merchant_ref")
+  @@index([orderId, createdAt], map: "idx_pa_order_created")
+  @@index([userId, createdAt], map: "idx_pa_user_created")
+  @@index([paymentStatus, expiresAt], map: "idx_pa_status_expiry")
+  @@index([providerCode, providerPaymentReference], map: "idx_pa_provider_ref")
+  @@map("payment_attempts")
+}
+
+model PaymentInstruction {
+  id                        String                 @id @default(uuid())
+  paymentAttemptId          String                 @map("payment_attempt_id")
+  instructionVersion        Int                    @default(1) @map("instruction_version")
+  instructionType           PaymentInstructionType @map("instruction_type")
+  displayLabel              String?                @map("display_label")
+  displayReference          String?                @map("display_reference")
+  // Ciphertext AES-256-GCM at-rest untuk payload QR / nomor VA / kode bayar
+  encryptedInstructionValue String?                @map("encrypted_instruction_value")
+  secureValueReference      String?                @map("secure_value_reference")
+  redirectUrl               String?                @map("redirect_url")
+  qrAssetReference          String?                @map("qr_asset_reference")
+  expiresAt                 DateTime?              @map("expires_at")
+  issuedAt                  DateTime               @default(now()) @map("issued_at")
+  isCurrent                 Boolean                @default(true) @map("is_current")
+  createdAt                 DateTime               @default(now()) @map("created_at")
+
+  paymentAttempt PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentAttemptId, instructionVersion], map: "uq_pi_attempt_version")
+  @@index([paymentAttemptId, isCurrent], map: "idx_pi_attempt_current")
+  @@map("payment_instructions")
+}
+
+model PaymentProviderEvent {
+  id                       String                        @id @default(uuid())
+  providerCode             String                        @map("provider_code")
+  providerAccountReference String?                       @map("provider_account_reference")
+  environment              ProviderEnvironment
+  providerEventId          String?                       @map("provider_event_id")
+  eventDedupeKey           String                        @unique(map: "uq_ppe_dedupe_key") @map("event_dedupe_key")
+  eventType                String                        @map("event_type")
+  providerPaymentReference String?                       @map("provider_payment_reference")
+  merchantReference        String?                       @map("merchant_reference")
+  providerOrderReference   String?                       @map("provider_order_reference")
+  paymentAttemptId         String?                       @map("payment_attempt_id")
+  payloadHash              String                        @map("payload_hash")
+  sanitizedPayloadSummary  Json?                         @map("sanitized_payload_summary")
+  signatureValid           Boolean                       @map("signature_valid")
+  merchantValid            Boolean?                      @map("merchant_valid")
+  environmentValid         Boolean?                      @map("environment_valid")
+  amountValid              Boolean?                      @map("amount_valid")
+  currencyValid            Boolean?                      @map("currency_valid")
+  orderReferenceValid      Boolean?                      @map("order_reference_valid")
+  providerEventAt          DateTime?                     @map("provider_event_at")
+  receivedAt               DateTime                      @default(now()) @map("received_at")
+  processingStatus         ProviderEventProcessingStatus @default(RECEIVED) @map("processing_status")
+  normalizedStatus         PaymentAttemptStatus?         @map("normalized_status")
+  processingErrorCode      String?                       @map("processing_error_code")
+  processedAt              DateTime?                     @map("processed_at")
+  correlationId            String                        @map("correlation_id")
+
+  paymentAttempt PaymentAttempt?        @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
+  statusHistory  PaymentStatusHistory[]
+
+  @@index([paymentAttemptId, receivedAt], map: "idx_ppe_attempt_received")
+  @@index([processingStatus, receivedAt], map: "idx_ppe_status_received")
+  @@map("payment_provider_events")
+}
+
+model PaymentStatusHistory {
+  id                String                    @id @default(uuid())
+  paymentAttemptId  String                    @map("payment_attempt_id")
+  fromStatus        PaymentAttemptStatus?     @map("from_status")
+  toStatus          PaymentAttemptStatus      @map("to_status")
+  changeType        PaymentStatusChangeType   @map("change_type")
+  sourceType        PaymentStatusSourceType   @map("source_type")
+  providerEventId   String?                   @map("provider_event_id")
+  actorUserId       String?                   @map("actor_user_id")
+  reasonCode        String?                   @map("reason_code")
+  reasonDetail      String?                   @map("reason_detail")
+  verificationLevel PaymentVerificationLevel? @map("verification_level")
+  correlationId     String?                   @map("correlation_id")
+  createdAt         DateTime                  @default(now()) @map("created_at")
+
+  paymentAttempt PaymentAttempt        @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
+  providerEvent  PaymentProviderEvent? @relation(fields: [providerEventId], references: [id], onDelete: Restrict)
+  actor          User?                 @relation("PaymentStatusHistoryActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([paymentAttemptId, createdAt], map: "idx_psh_attempt_time")
+  @@map("payment_status_history")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-19 / PB-30)
 // ============================================================================
 
 model AuditLog {

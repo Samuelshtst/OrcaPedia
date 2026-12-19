@@ -180,3 +180,23 @@
   - Memperbarui [brand-logo.tsx](file:///c:/OrcaPedia/modules/landing_page/components/brand-logo.tsx) agar secara default (`asLink = true`) merender `<Link>` menuju `/` saat belum login dan menuju `/dashboard` saat sudah login, lengkap dengan `aria-label` dinamis dan target sentuh minimum `48px`.
   - Menghapus wrapper `<Link>`, `<a>`, atau `<button>` statis pada 18 halaman view modul agar seluruh logo di header, sidebar, dan footer mengikuti aturan yang sama tanpa tautan bersarang, serta menambahkan `asLink={false}` pada logo pratinjau dokumen invoice/receipt di [checkout-modals.tsx](file:///c:/OrcaPedia/modules/subscription_checkout_order_management/components/checkout-modals.tsx).
 - **Status verifikasi:** `npx tsc --noEmit` lolos tanpa galat, `git diff --check` bersih, dan `npm run build` berhasil membangun seluruh `47/47` halaman serta 23 API routes.
+
+
+## 2026-12-19 — Implementasi Payment Processing & Verification (PB-19)
+
+- **Prompt pengguna:** `Baca @[AGENTS.md] dan @[product/general/prd.md] , implementasikan@[c:\OrcaPedia\product\payment_processing_verification]`
+- **Perubahan yang dilakukan:**
+  - **Skema Database (`db/schema.prisma`):** Menambahkan 4 entitas baru DT-19 (`payment_attempts`, `payment_instructions`, `payment_provider_events`, `payment_status_history`) beserta 6 enum PB-19 dan relasi balik pada `User`, `Order`, `PaymentMethod`, dan `PaymentMethodProviderMapping` (tetap kompatibel dual-provider SQLite ↔ PostgreSQL tanpa atribut khusus, serta `provider = "postgresql"` siap deploy Vercel/Neon). Menambahkan migrasi SQLite lokal `20261219154755_add_pb19_payment_processing_verification` dan melengkapi seed kanal DEMO di `db/seed.ts` (QRIS, VA BCA/Mandiri/BRI/BNI/Bank Jago, GoPay aktif + ShopeePay `MAINTENANCE`, sementara 8 kanal LIVE tetap `PLANNED`/fail-closed).
+  - **Modul Backend & Domain (`modules/payment_processing_verification/`):**
+    - `types/payment-processing.ts` & `schemas/payment-processing.ts` (Zod).
+    - `lib/crypto.ts` (enkripsi AES-256-GCM at-rest untuk instruksi pembayaran, HMAC-SHA256 webhook signature verification timing-safe, SHA-256 `payloadHash` & `requestFingerprint`, sanitasi payload log tanpa secret/PIN/OTP/raw body).
+    - `lib/state-machine.ts` (state machine DT-19 §6 dengan proteksi *no-downgrade* dari `SUCCESS`, deteksi *stale/out-of-order*, *late payment*, dan `REVIEW_REQUIRED`).
+    - `api/payments.ts` meliputi `handleGetPaymentContext`, `handleInitiatePayment` (cek ownership PB-17, revalidasi TOCTOU PB-18, idempotency + fingerprint guard, transisi atomik + sinyal ke PB-17), `handleProviderWebhook` (6 cek verifikasi server-side, deduplikasi `eventDedupeKey`, transisi PB-17 `PAYMENT_CONFIRMED`/`REVIEW_REQUIRED` tanpa aktivasi entitlement langsung di PB-19), `handlePaymentInquiry` (cooldown 8 detik, tidak menandai kedaluwarsa sepihak), dan `handleSimulateProviderEvent` (khusus `DEMO`).
+  - **UI & Thin Routes:**
+    - Rute tipis `app/pembayaran/page.tsx` dan 5 thin API routes (`app/api/payments/route.ts`, `initiate`, `webhook`, `inquiry`, `simulate`).
+    - Komponen modular (`payment-status-badge.tsx`, `instruction-panel.tsx`, `result-and-receipt-panel.tsx`, `attempt-history-list.tsx`, `simulator-drawer.tsx`) dan view utama `views/payment-processing-page.tsx` mengikuti WF-19 & MO-19 (Banner DEMO, stepper 3 langkah, S1–S4, countdown `tabular-nums`, lencana status Amber/Slate/Teal tanpa merah, Ringkasan Pesanan read-only terpisah dari status pembayaran, 3 kartu kepercayaan, Simulator Drawer 6 cek, sticky CTA mobile, footer kepatuhan).
+    - Menambahkan helper `formatDateTimeId` di `shared/lib/format.ts` serta tautan `Buka Pembayaran PB-19 →` dari `/checkout` (PB-17).
+- **Status verifikasi:**
+  - Migrasi SQLite lokal (`20261219154755_add_pb19_payment_processing_verification`) dan `npx tsx db/seed.ts` berhasil.
+  - Smoke test end-to-end pada `next start` lokal (`http://127.0.0.1:3019`) lulus 11/11 skenario: `GET /pembayaran` (200), `GET /api/payments` tanpa sesi (401), login Raka, buat order PB-17, 8 metode DEMO (QRIS eligible, ShopeePay `MAINTENANCE`), inisiasi + `idempotentHit`, simulasi `INVALID_SIGNATURE` (`REJECTED_SIGNATURE`), `AMOUNT_MISMATCH` (`REJECTED_MISMATCH`), `SUCCESS` (`attempt=SUCCESS`, `order=PAYMENT_CONFIRMED`), `DUPLICATE_SUCCESS` (`DUPLICATE`), dan `OUT_OF_ORDER_PENDING` (`STALE` tanpa downgrade).
+  - Skema dikembalikan ke `provider = "postgresql"`, `npx prisma validate` dan `npx prisma generate` lolos, `git diff --check` bersih, `npx tsc --noEmit` dan `npm run build` berhasil (`53/53` halaman statis + 28 API routes).
