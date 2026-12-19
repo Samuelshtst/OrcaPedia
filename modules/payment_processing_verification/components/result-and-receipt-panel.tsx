@@ -104,9 +104,22 @@ export function ResultAndReceiptPanel({
           </div>
 
           <div className="mt-5 flex flex-wrap gap-3">
+            {attempt.orderType === "SUBSCRIPTION" && (
+              <Link
+                href="/akun/langganan"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
+              >
+                Kelola & Aktifkan Langganan
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </Link>
+            )}
             <Link
               href="/checkout"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
+              className={`inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 text-sm font-semibold transition ${
+                attempt.orderType === "SUBSCRIPTION"
+                  ? "border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50"
+                  : "bg-[#0D9488] text-white hover:bg-teal-700"
+              }`}
             >
               Lihat Status Pesanan
               <ArrowRight className="h-4 w-4" strokeWidth={2} />

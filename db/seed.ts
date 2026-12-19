@@ -1705,8 +1705,235 @@ async function seedPaymentMethods(adminId: string) {
   }
 }
 
+async function seedDefaultSubscriptions(
+  users: Record<string, { id: string }>
+) {
+  const freePkg = await prisma.subscriptionPackage.findUnique({
+    where: { packageCode: "FREE" },
+    include: {
+      versions: {
+        where: { versionStatus: "PUBLISHED" },
+        orderBy: { versionNumber: "desc" },
+        take: 1,
+      },
+    },
+  });
+  const plusPkg = await prisma.subscriptionPackage.findUnique({
+    where: { packageCode: "PLUS" },
+    include: {
+      versions: {
+        where: { versionStatus: "PUBLISHED" },
+        orderBy: { versionNumber: "desc" },
+        take: 1,
+      },
+    },
+  });
+
+  if (!freePkg || !freePkg.versions[0]) return;
+  const freeVersion = freePkg.versions[0];
+
+  // 1. Default Free untuk Raka dan Nadia (idempoten)
+  for (const email of ["raka@orcapedia.id", "nadia@orcapedia.id"]) {
+    const u = users[email];
+    if (!u) continue;
+    const subNumber = `SUB-FREE-${email.split("@")[0].toUpperCase()}-DEMO`;
+    const existing = await prisma.userSubscription.findUnique({
+      where: { subscriptionNumber: subNumber },
+    });
+    if (!existing) {
+      const sub = await prisma.userSubscription.create({
+        data: {
+          subscriptionNumber: subNumber,
+          userId: u.id,
+          packageId: freePkg.id,
+          packageVersionId: freeVersion.id,
+          subscriptionKind: "FREE",
+          subscriptionStatus: "ACTIVE",
+          renewalMode: "MANUAL",
+          environment: "DEMO",
+          startedAt: new Date("2026-12-01T00:00:00Z"),
+        },
+      });
+      await prisma.subscriptionStatusHistory.upsert({
+        where: {
+          sourceType_sourceEventId_eventType: {
+            sourceType: "PB02_EVENT",
+            sourceEventId: `seed-free-${subNumber}`,
+            eventType: "FREE_ASSIGNED",
+          },
+        },
+        update: {},
+        create: {
+          subscriptionId: sub.id,
+          eventType: "FREE_ASSIGNED",
+          fromStatus: null,
+          toStatus: "ACTIVE",
+          toPackageVersionId: freeVersion.id,
+          reasonCode: "ACCOUNT_ACTIVATED_DEFAULT_FREE",
+          sourceType: "PB02_EVENT",
+          sourceEventId: `seed-free-${subNumber}`,
+          safeMetadata: { environment: "DEMO", seeded: true },
+        },
+      });
+    }
+  }
+
+  // 2. Paket Plus aktif DEMO untuk Dimas Prakoso (dengan period + ledger 3 kredit)
+  const dimas = users["dimas@orcapedia.id"];
+  if (dimas && plusPkg && plusPkg.versions[0]) {
+    const plusVersion = plusPkg.versions[0];
+    const subNumber = "SUB-PLUS-DIMAS-DEMO";
+    const existingDimas = await prisma.userSubscription.findUnique({
+      where: { subscriptionNumber: subNumber },
+    });
+
+    if (!existingDimas) {
+      const now = new Date();
+      const startsAt = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 10, 0, 0, 0)
+      );
+      const endsAt = new Date(
+        Date.UTC(startsAt.getUTCFullYear(), startsAt.getUTCMonth() + 1, startsAt.getUTCDate(), 0, 0, 0)
+      );
+
+      const order = await prisma.order.upsert({
+        where: { orderNumber: "ORD-SEED-PLUS-DIMAS-01" },
+        update: {},
+        create: {
+          orderNumber: "ORD-SEED-PLUS-DIMAS-01",
+          invoiceNumber: "INV-SEED-PLUS-DIMAS-01",
+          userId: dimas.id,
+          orderType: "SUBSCRIPTION",
+          orderStatus: "COMPLETED",
+          subscriptionAction: "NEW",
+          subtotalAmount: plusVersion.priceAmount,
+          totalAmount: plusVersion.priceAmount,
+          currencyCode: "IDR",
+          idempotencyKey: "seed-order-plus-dimas-01",
+          invoiceIssuedAt: startsAt,
+          invoiceDueAt: new Date(startsAt.getTime() + 24 * 60 * 60 * 1000),
+          checkoutMode: "SIMULATED",
+          termsVersion: "S&K-ORCA-v1.3",
+          termsAcceptedAt: startsAt,
+          expiresAt: new Date(startsAt.getTime() + 24 * 60 * 60 * 1000),
+          completedAt: startsAt,
+          item: {
+            create: {
+              itemType: "SUBSCRIPTION_PACKAGE",
+              packageVersionId: plusVersion.id,
+              packageCodeSnapshot: "PLUS",
+              itemNameSnapshot: "Paket Plus (1 Bulan)",
+              itemDescriptionSnapshot: plusVersion.termsSummary,
+              itemVersionSnapshot: `v${plusVersion.versionNumber}`,
+              accessScopeSnapshot: "SUBSCRIPTION_PERIOD",
+              quantity: 1,
+              unitPriceAmount: plusVersion.priceAmount,
+              lineTotalAmount: plusVersion.priceAmount,
+              currencyCode: "IDR",
+              termsSnapshot: {
+                manualRenewal: true,
+                termsVersion: "S&K-ORCA-v1.3",
+                summary: plusVersion.termsSummary,
+              },
+            },
+          },
+        },
+        include: { item: true },
+      });
+
+      if (order.item) {
+        const sub = await prisma.userSubscription.create({
+          data: {
+            subscriptionNumber: subNumber,
+            userId: dimas.id,
+            packageId: plusPkg.id,
+            packageVersionId: plusVersion.id,
+            subscriptionKind: "PAID",
+            subscriptionStatus: "ACTIVE",
+            renewalMode: "MANUAL",
+            startedAt: startsAt,
+            sourceOrderId: order.id,
+            sourceOrderItemId: order.item.id,
+            lastFulfillmentEventId: "fulfill-seed-plus-dimas-01",
+            environment: "DEMO",
+          },
+        });
+
+        const period = await prisma.subscriptionPeriod.create({
+          data: {
+            subscriptionId: sub.id,
+            periodSequence: 1,
+            packageVersionId: plusVersion.id,
+            periodAction: "NEW",
+            periodStatus: "ACTIVE",
+            startsAt,
+            endsAt,
+            sourceOrderId: order.id,
+            sourceOrderItemId: order.item.id,
+            verifiedPaymentReference: "SIM-VERIFIED-DIMAS-01",
+            fulfillmentEventId: "fulfill-seed-plus-dimas-01",
+            priceAmountSnapshot: plusVersion.priceAmount,
+            currencyCode: "IDR",
+            termsVersionSnapshot: "S&K-ORCA-v1.3",
+            activatedAt: startsAt,
+          },
+        });
+
+        await prisma.subscriptionStatusHistory.create({
+          data: {
+            subscriptionId: sub.id,
+            periodId: period.id,
+            eventType: "ACTIVATED",
+            fromStatus: null,
+            toStatus: "ACTIVE",
+            toPackageVersionId: plusVersion.id,
+            reasonCode: "ORDER_FULFILLMENT",
+            sourceType: "PB17_COMMAND",
+            sourceEventId: "fulfill-seed-plus-dimas-01",
+            safeMetadata: { packageCode: "PLUS", environment: "DEMO", seeded: true },
+          },
+        });
+
+        await prisma.subscriptionBenefitLedger.create({
+          data: {
+            subscriptionId: sub.id,
+            subscriptionPeriodId: period.id,
+            packageVersionId: plusVersion.id,
+            benefitCode: "LEVEL_3_ACCESS",
+            entryType: "GRANT",
+            quantityDelta: 3,
+            balanceAfter: 3,
+            sourceModule: "PB20",
+            sourceReference: order.orderNumber,
+            idempotencyKey: `grant:${period.id}:LEVEL_3_ACCESS`,
+            reasonCode: "PLUS_PERIOD_GRANT",
+            expiresAt: endsAt,
+          },
+        });
+
+        await prisma.subscriptionBenefitLedger.create({
+          data: {
+            subscriptionId: sub.id,
+            subscriptionPeriodId: period.id,
+            packageVersionId: plusVersion.id,
+            benefitCode: "LEVEL_3_ACCESS",
+            entryType: "REDEEM",
+            quantityDelta: -1,
+            balanceAfter: 2,
+            sourceModule: "PB16",
+            sourceReference: "SEED-L3-UNIT-01",
+            idempotencyKey: `redeem:${period.id}:SEED-L3-UNIT-01`,
+            reasonCode: "CONTENT_REDEMPTION",
+            expiresAt: endsAt,
+          },
+        });
+      }
+    }
+  }
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-18)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-20)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -1717,6 +1944,7 @@ async function main() {
   await seedLearningPaths(adminId, unitByCode);
   await seedPackagesAndOffers(adminId, reviewerId, unitByCode);
   await seedPaymentMethods(adminId);
+  await seedDefaultSubscriptions(users);
 
   console.log("Seed selesai dengan sukses.");
 }

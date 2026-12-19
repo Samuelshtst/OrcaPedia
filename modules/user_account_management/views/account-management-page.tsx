@@ -609,6 +609,9 @@ export function AccountManagementPage() {
             <Link href="/dashboard" className="inline-flex min-h-12 items-center rounded-lg px-3 hover:bg-[#F9FAFB]">
               Dashboard
             </Link>
+            <Link href="/akun/langganan" className="inline-flex min-h-12 items-center rounded-lg px-3 text-[#0D9488] hover:bg-teal-50">
+              Langganan Saya
+            </Link>
             <span className="hidden min-h-12 items-center px-3 font-semibold text-[#0F172A] sm:inline-flex" aria-current="page">
               Akun Saya
             </span>

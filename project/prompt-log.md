@@ -200,3 +200,23 @@
   - Migrasi SQLite lokal (`20261219154755_add_pb19_payment_processing_verification`) dan `npx tsx db/seed.ts` berhasil.
   - Smoke test end-to-end pada `next start` lokal (`http://127.0.0.1:3019`) lulus 11/11 skenario: `GET /pembayaran` (200), `GET /api/payments` tanpa sesi (401), login Raka, buat order PB-17, 8 metode DEMO (QRIS eligible, ShopeePay `MAINTENANCE`), inisiasi + `idempotentHit`, simulasi `INVALID_SIGNATURE` (`REJECTED_SIGNATURE`), `AMOUNT_MISMATCH` (`REJECTED_MISMATCH`), `SUCCESS` (`attempt=SUCCESS`, `order=PAYMENT_CONFIRMED`), `DUPLICATE_SUCCESS` (`DUPLICATE`), dan `OUT_OF_ORDER_PENDING` (`STALE` tanpa downgrade).
   - Skema dikembalikan ke `provider = "postgresql"`, `npx prisma validate` dan `npx prisma generate` lolos, `git diff --check` bersih, `npx tsc --noEmit` dan `npm run build` berhasil (`53/53` halaman statis + 28 API routes).
+
+
+## 2026-12-19 — Implementasi Subscription Activation & Lifecycle Management (PB-20)
+
+- **Prompt pengguna:** `Baca @[AGENTS.md] dan @[product/general/prd.md] , implementasikan @[product/subscription_activation_lifecycle_management]`
+- **Perubahan yang dilakukan:**
+  - **Skema Database (`db/schema.prisma`) & Seed (`db/seed.ts`):**
+    - Menambahkan 4 entitas baru DT-20 (`user_subscriptions`, `subscription_periods`, `subscription_status_history`, `subscription_benefit_ledger`) beserta 8 enum PB-20 dan relasi balik pada `User`, `SubscriptionPackage`, `SubscriptionPackageVersion`, `Order`, dan `OrderItem` (kompatibel dual-provider SQLite ↔ PostgreSQL, dengan `provider = "postgresql"` siap produksi Vercel/Neon).
+    - Menjalankan migrasi SQLite lokal `20261219160518_add_pb20_subscription_activation_lifecycle` dan menambahkan `seedDefaultSubscriptions` idempoten pada `db/seed.ts` (Free default untuk Raka & Nadia, Plus aktif + ledger 3 kredit untuk Dimas).
+  - **Engine Domain & API (`modules/subscription_activation_lifecycle_management/`):**
+    - `types/subscription-lifecycle.ts`, `schemas/subscription-lifecycle.ts` (Zod), dan `lib/calendar-month.ts` (algoritma 1 bulan kalender deterministik untuk EOM & tahun kabisat, interval `startsAt <= now < endsAt`, format WIB dari UTC).
+    - `lib/lifecycle-engine.ts` meliputi `assignFreeSubscription` (idempoten, no-expiry, tanpa period row), `fulfillSubscriptionOrder` (validasi PB-17/PB-19, isolasi lingkungan DEMO/LIVE, idempotency, renewal manual tanpa menimpa period lama, guard `UPGRADE` ditahan `REVIEW_REQUIRED`, grant 3 kredit Plus idempoten, ACK `COMPLETED` ke PB-17), `evaluateSubscriptionEntitlement` (fail-closed terhadap waktu server meski worker terlambat), `redeemSubscriptionCredit` (atomik & idempoten), `runExpiryReconciliation` (penutupan sisa kredit Plus non-rollover), dan `executeAdminLifecycleAction` (RBAC `ADMIN`/`PAYMENT_OPS`).
+    - `api/subscriptions.ts` dan 5 thin API routes di `app/api/subscriptions/` (`route.ts`, `fulfill`, `entitlement`, `credits/redeem`, `lifecycle`).
+  - **Antarmuka UI (`/akun/langganan`) & Integrasi:**
+    - Rute tipis `app/akun/langganan/page.tsx`, view utama `views/subscription-lifecycle-page.tsx`, data pratinjau skenario demo `data/demo-scenarios.ts`, serta 6 komponen modular (`status-badge.tsx`, `period-bar.tsx`, `activation-stepper.tsx`, `benefit-matrix.tsx`, `credit-ledger-card.tsx`, `history-timeline.tsx`, `renew-modal.tsx`) mengikuti WF-20 & MO-20 (Banner DEMO + pemilih skenario, StatusBadge tanpa merah, PeriodBar inklusif/eksklusif WIB, RenewalModeBadge manual tanpa auto-renew, ActivationStepper yang mengabaikan `?success=true`, BenefitMatrix PB-15, CreditLedger Plus non-rollover, HistoryTimeline append-only, kartu My Library PB-16, fail-closed error state, dan footer kepatuhan OJK).
+    - Menambahkan tautan `Langganan Saya` pada `/akun` dan tombol `Kelola & Aktifkan Langganan` pada bukti pembayaran terverifikasi `/pembayaran`.
+- **Status verifikasi:**
+  - Migrasi SQLite lokal (`20261219160518_add_pb20_subscription_activation_lifecycle`) dan `npx tsx db/seed.ts` berhasil.
+  - Uji integrasi domain PB-20 (`verify-pb20.ts`) lulus 5/5 grup uji: kalender bulan EOM/kabisat & start-inclusive/end-exclusive, `AssignFreeSubscription` idempoten, `evaluateSubscriptionEntitlement` aktif & fail-closed saat expired, `RedeemSubscriptionCredit` atomik & idempoten, `FulfillSubscriptionOrder` + duplicate idempotency + ACK PB-17 `COMPLETED` + admin `SUSPEND`/`REINSTATE` + `runExpiryReconciliation` (penutupan sisa kredit Plus jadi 0 tanpa rollover).
+  - Skema dikembalikan ke `provider = "postgresql"`, `npx prisma validate`, `npx prisma generate`, `npx tsc --noEmit`, dan `npm run build` berhasil tanpa galat.

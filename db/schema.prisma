@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-19 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-20 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -480,6 +480,74 @@ enum PaymentStatusSourceType {
   SIMULATOR
 }
 
+enum SubscriptionKind {
+  FREE
+  PAID
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  CANCELLED
+  TERMINATED
+}
+
+enum SubscriptionRenewalMode {
+  MANUAL
+  EXPLICIT_AUTO_RENEW
+}
+
+enum SubscriptionEnvironment {
+  LIVE
+  SANDBOX
+  DEMO
+}
+
+enum SubscriptionPeriodStatus {
+  SCHEDULED
+  ACTIVE
+  EXPIRED
+  VOIDED
+  UNDER_REVIEW
+}
+
+enum SubscriptionHistoryEventType {
+  FREE_ASSIGNED
+  ACTIVATED
+  RENEWED
+  UPGRADED
+  EXPIRED
+  SUSPENDED
+  REINSTATED
+  CANCELLED
+  TERMINATED
+  CORRECTED
+}
+
+enum SubscriptionHistorySourceType {
+  PB02_EVENT
+  PB17_COMMAND
+  LIFECYCLE_WORKER
+  ADMIN
+  RECONCILIATION
+}
+
+enum SubscriptionBenefitEntryType {
+  GRANT
+  REDEEM
+  EXPIRE
+  ADJUSTMENT
+  REVERSAL
+}
+
+enum SubscriptionBenefitSourceModule {
+  PB20
+  PB16
+  ADMIN
+  LIFECYCLE_WORKER
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -550,9 +618,12 @@ model User {
   unitPurchases           UserLearningUnitPurchase[]
   orders                  Order[]
   paymentMethodHistory    PaymentMethodStatusHistory[]       @relation("PaymentMethodHistoryActor")
-  paymentAttempts         PaymentAttempt[]
-  paymentStatusHistory    PaymentStatusHistory[]             @relation("PaymentStatusHistoryActor")
-  auditLogs               AuditLog[]                         @relation("AuditLogActor")
+  paymentAttempts                  PaymentAttempt[]
+  paymentStatusHistory             PaymentStatusHistory[]      @relation("PaymentStatusHistoryActor")
+  userSubscriptions                UserSubscription[]
+  subscriptionHistoryActions       SubscriptionStatusHistory[] @relation("SubscriptionHistoryActor")
+  subscriptionBenefitLedgerActions SubscriptionBenefitLedger[] @relation("SubscriptionBenefitLedgerActor")
+  auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
   @@index([accountStatus])
@@ -1789,7 +1860,8 @@ model SubscriptionPackage {
   createdAt          DateTime                @default(now()) @map("created_at")
   updatedAt          DateTime                @updatedAt @map("updated_at")
 
-  versions SubscriptionPackageVersion[]
+  versions          SubscriptionPackageVersion[]
+  userSubscriptions UserSubscription[]
 
   @@map("subscription_packages")
 }
@@ -1818,6 +1890,9 @@ model SubscriptionPackageVersion {
   approvedBy          User?                        @relation("PackageVersionApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
   benefits            SubscriptionPackageBenefit[]
   orderItems          OrderItem[]
+  userSubscriptions   UserSubscription[]
+  subscriptionPeriods SubscriptionPeriod[]
+  benefitLedgerEntries SubscriptionBenefitLedger[]
 
   @@unique([subscriptionPackageId, versionNumber])
   @@index([subscriptionPackageId, versionStatus, effectiveFrom])
@@ -1954,8 +2029,10 @@ model Order {
   user            User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
   item            OrderItem?
   statusHistory   OrderStatusHistory[]
-  unitPurchases   UserLearningUnitPurchase[]
-  paymentAttempts PaymentAttempt[]
+  unitPurchases       UserLearningUnitPurchase[]
+  paymentAttempts     PaymentAttempt[]
+  userSubscriptions   UserSubscription[]
+  subscriptionPeriods SubscriptionPeriod[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
@@ -1989,7 +2066,9 @@ model OrderItem {
   packageVersion       SubscriptionPackageVersion?       @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
   purchaseOfferVersion LearningUnitPurchaseOfferVersion? @relation(fields: [purchaseOfferVersionId], references: [id], onDelete: Restrict)
   learningUnit         LearningUnit?                     @relation(fields: [learningUnitId], references: [id], onDelete: Restrict)
-  unitPurchase         UserLearningUnitPurchase?
+  unitPurchase        UserLearningUnitPurchase?
+  userSubscriptions   UserSubscription[]
+  subscriptionPeriods SubscriptionPeriod[]
 
   @@index([packageVersionId])
   @@index([purchaseOfferVersionId])
@@ -2250,7 +2329,137 @@ model PaymentStatusHistory {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-19 / PB-30)
+// GRUP 9B: SUBSCRIPTION ACTIVATION & LIFECYCLE MANAGEMENT (PB-20 / DT-20)
+// ============================================================================
+
+model UserSubscription {
+  id                     String                  @id @default(uuid())
+  subscriptionNumber     String                  @unique(map: "uq_us_subscription_number") @map("subscription_number")
+  userId                 String                  @map("user_id")
+  packageId              String                  @map("package_id")
+  packageVersionId       String                  @map("package_version_id")
+  subscriptionKind       SubscriptionKind        @map("subscription_kind")
+  subscriptionStatus     SubscriptionStatus      @default(ACTIVE) @map("subscription_status")
+  renewalMode            SubscriptionRenewalMode @default(MANUAL) @map("renewal_mode")
+  autoRenewConsentVersion String?                @map("auto_renew_consent_version")
+  autoRenewConsentedAt   DateTime?               @map("auto_renew_consented_at")
+  startedAt              DateTime                @default(now()) @map("started_at")
+  endedAt                DateTime?               @map("ended_at")
+  endReasonCode          String?                 @map("end_reason_code")
+  sourceOrderId          String?                 @map("source_order_id")
+  sourceOrderItemId      String?                 @map("source_order_item_id")
+  lastFulfillmentEventId String?                 @map("last_fulfillment_event_id")
+  environment            SubscriptionEnvironment @default(DEMO)
+  rowVersion             Int                     @default(1) @map("row_version")
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
+
+  user            User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  package         SubscriptionPackage        @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  packageVersion  SubscriptionPackageVersion @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+  sourceOrder     Order?                     @relation(fields: [sourceOrderId], references: [id], onDelete: Restrict)
+  sourceOrderItem OrderItem?                 @relation(fields: [sourceOrderItemId], references: [id], onDelete: Restrict)
+  periods         SubscriptionPeriod[]
+  statusHistory   SubscriptionStatusHistory[]
+  benefitLedger   SubscriptionBenefitLedger[]
+
+  @@index([userId, subscriptionStatus], map: "idx_us_user_status")
+  @@index([userId, environment, subscriptionStatus], map: "idx_us_user_env_status")
+  @@map("user_subscriptions")
+}
+
+model SubscriptionPeriod {
+  id                       String                   @id @default(uuid())
+  subscriptionId           String                   @map("subscription_id")
+  periodSequence           Int                      @map("period_sequence")
+  packageVersionId         String                   @map("package_version_id")
+  periodAction             SubscriptionAction       @map("period_action")
+  periodStatus             SubscriptionPeriodStatus @default(ACTIVE) @map("period_status")
+  startsAt                 DateTime                 @map("starts_at")
+  endsAt                   DateTime                 @map("ends_at")
+  sourceOrderId            String                   @map("source_order_id")
+  sourceOrderItemId        String                   @map("source_order_item_id")
+  verifiedPaymentReference String                   @map("verified_payment_reference")
+  fulfillmentEventId       String                   @unique(map: "uq_sp_fulfillment_event") @map("fulfillment_event_id")
+  previousPeriodId         String?                  @map("previous_period_id")
+  priceAmountSnapshot      BigInt                   @map("price_amount_snapshot")
+  currencyCode             String                   @default("IDR") @map("currency_code")
+  termsVersionSnapshot     String?                  @map("terms_version_snapshot")
+  effectivePolicySnapshot  Json?                    @map("effective_policy_snapshot")
+  activatedAt              DateTime                 @default(now()) @map("activated_at")
+  expiredAt                DateTime?                @map("expired_at")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+
+  subscription    UserSubscription            @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  packageVersion  SubscriptionPackageVersion  @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+  sourceOrder     Order                       @relation(fields: [sourceOrderId], references: [id], onDelete: Restrict)
+  sourceOrderItem OrderItem                   @relation(fields: [sourceOrderItemId], references: [id], onDelete: Restrict)
+  previousPeriod  SubscriptionPeriod?         @relation("PeriodSequenceChain", fields: [previousPeriodId], references: [id], onDelete: SetNull)
+  nextPeriods     SubscriptionPeriod[]        @relation("PeriodSequenceChain")
+  statusHistory   SubscriptionStatusHistory[]
+  benefitLedger   SubscriptionBenefitLedger[]
+
+  @@unique([subscriptionId, periodSequence], map: "uq_sp_sub_seq")
+  @@unique([sourceOrderId, sourceOrderItemId], map: "uq_sp_order_item")
+  @@index([subscriptionId, startsAt, endsAt, periodStatus], map: "idx_sp_active_window")
+  @@index([periodStatus, endsAt], map: "idx_sp_expiry")
+  @@map("subscription_periods")
+}
+
+model SubscriptionStatusHistory {
+  id                   String                        @id @default(uuid())
+  subscriptionId       String                        @map("subscription_id")
+  periodId             String?                       @map("period_id")
+  eventType            SubscriptionHistoryEventType  @map("event_type")
+  fromStatus           SubscriptionStatus?           @map("from_status")
+  toStatus             SubscriptionStatus?           @map("to_status")
+  fromPackageVersionId String?                       @map("from_package_version_id")
+  toPackageVersionId   String?                       @map("to_package_version_id")
+  reasonCode           String                        @map("reason_code")
+  sourceType           SubscriptionHistorySourceType @map("source_type")
+  sourceEventId        String?                       @map("source_event_id")
+  actorUserId          String?                       @map("actor_user_id")
+  correlationId        String?                       @map("correlation_id")
+  safeMetadata         Json?                         @map("safe_metadata")
+  createdAt            DateTime                      @default(now()) @map("created_at")
+
+  subscription UserSubscription    @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  period       SubscriptionPeriod? @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  actor        User?               @relation("SubscriptionHistoryActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceType, sourceEventId, eventType], map: "uq_ssh_source_event")
+  @@index([subscriptionId, createdAt], map: "idx_ssh_timeline")
+  @@map("subscription_status_history")
+}
+
+model SubscriptionBenefitLedger {
+  id                   String                          @id @default(uuid())
+  subscriptionId       String                          @map("subscription_id")
+  subscriptionPeriodId String                          @map("subscription_period_id")
+  packageVersionId     String                          @map("package_version_id")
+  benefitCode          SubscriptionBenefitCode         @default(LEVEL_3_ACCESS) @map("benefit_code")
+  entryType            SubscriptionBenefitEntryType    @map("entry_type")
+  quantityDelta        Int                             @map("quantity_delta")
+  balanceAfter         Int?                            @map("balance_after")
+  sourceModule         SubscriptionBenefitSourceModule @map("source_module")
+  sourceReference      String?                         @map("source_reference")
+  idempotencyKey       String                          @unique(map: "uq_sbl_idempotency") @map("idempotency_key")
+  reasonCode           String                          @map("reason_code")
+  expiresAt            DateTime?                       @map("expires_at")
+  actorUserId          String?                         @map("actor_user_id")
+  createdAt            DateTime                        @default(now()) @map("created_at")
+
+  subscription       UserSubscription           @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  subscriptionPeriod SubscriptionPeriod         @relation(fields: [subscriptionPeriodId], references: [id], onDelete: Restrict)
+  packageVersion     SubscriptionPackageVersion @relation(fields: [packageVersionId], references: [id], onDelete: Restrict)
+  actor              User?                      @relation("SubscriptionBenefitLedgerActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionPeriodId, benefitCode, createdAt], map: "idx_sbl_period_benefit")
+  @@map("subscription_benefit_ledger")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-20 / PB-30)
 // ============================================================================
 
 model AuditLog {
