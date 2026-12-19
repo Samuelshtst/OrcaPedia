@@ -1932,8 +1932,552 @@ async function seedDefaultSubscriptions(
   }
 }
 
+async function seedFfsExplorerData(adminId: string, reviewerId: string) {
+  type SeedSnapSpec = {
+    code: string;
+    productId: string;
+    sourceName: string;
+    documentTitle: string;
+    sourceUrl: string | null;
+    storageObjectKey: string | null;
+    fileSha256: string | null;
+    documentStatus: "ACCEPTED" | "UNDER_REVIEW" | "REJECTED";
+    snapshotStatus: "PUBLISHED" | "DRAFT" | "REJECTED";
+    qualityStatus: "COMPLETE" | "PARTIAL" | "UNVERIFIED";
+    snapshotVersion: number;
+    dataAsOf: string;
+    reportingPeriodLabel: string;
+    navPerUnit: number;
+    aumIdr: number;
+    expenseRatio: number;
+    benchmarkName: string | null;
+    allocations: Array<{ code: string; label: string; weight: number }>;
+    holdings: Array<{ name: string; weight: number; holdingType?: string }>;
+    returns: Array<{ code: string; label: string; value: number }> | null;
+  };
+
+  const specs: SeedSnapSpec[] = [
+    // 1. RDPU Nusantara — 2 published complete snapshots
+    {
+      code: "SN-RDPU-2611-V1",
+      productId: "prod-sim-rdpu-nusantara",
+      sourceName: "MI Nusantara Kapital",
+      documentTitle: "FFS November 2026 — MI Nusantara Kapital (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/rdpu-nusantara-2026-11.pdf",
+      storageObjectKey: "demo/ffs/rdpu-nusantara-2026-11.pdf",
+      fileSha256: "a1".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 1,
+      dataAsOf: "2026-11-30T00:00:00.000Z",
+      reportingPeriodLabel: "November 2026",
+      navPerUnit: 1847.321,
+      aumIdr: 1_820_000_000_000,
+      expenseRatio: 0.55,
+      benchmarkName: "Rata-rata bunga deposito 1 bulan",
+      allocations: [
+        { code: "DEPOSIT", label: "Deposito", weight: 61.8 },
+        { code: "SBN_SBI_SHORT", label: "SBN/SBI ≤ 1 tahun", weight: 21.4 },
+        { code: "CORP_BOND_SHORT", label: "Obligasi ≤ 1 tahun", weight: 14.2 },
+        { code: "CASH_EQUIV", label: "Kas & setara kas", weight: 2.6 },
+      ],
+      holdings: [
+        { name: "Deposito Bank Contoh A", weight: 14.2, holdingType: "Deposito" },
+        { name: "Deposito Bank Contoh B", weight: 12.8, holdingType: "Deposito" },
+        { name: "Deposito Bank Contoh C", weight: 11.5, holdingType: "Deposito" },
+        { name: "SBN Jangka Pendek Seri I", weight: 10.9, holdingType: "SBN" },
+        { name: "Deposito Bank Contoh D", weight: 9.7, holdingType: "Deposito" },
+        { name: "SBI Seri II", weight: 8.6, holdingType: "SBI" },
+        { name: "Obligasi Korporasi ≤1 th Contoh E", weight: 7.4, holdingType: "Obligasi" },
+        { name: "Deposito Bank Contoh F", weight: 6.1, holdingType: "Deposito" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: 0.38 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 1.14 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 3.92 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 4.31 },
+      ],
+    },
+    {
+      code: "SN-RDPU-2610-V1",
+      productId: "prod-sim-rdpu-nusantara",
+      sourceName: "MI Nusantara Kapital",
+      documentTitle: "FFS Oktober 2026 — MI Nusantara Kapital (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/rdpu-nusantara-2026-10.pdf",
+      storageObjectKey: "demo/ffs/rdpu-nusantara-2026-10.pdf",
+      fileSha256: "a2".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 1,
+      dataAsOf: "2026-10-31T00:00:00.000Z",
+      reportingPeriodLabel: "Oktober 2026",
+      navPerUnit: 1839.9317,
+      aumIdr: 1_798_160_000_000,
+      expenseRatio: 0.55,
+      benchmarkName: "Rata-rata bunga deposito 1 bulan",
+      allocations: [
+        { code: "DEPOSIT", label: "Deposito", weight: 61.8 },
+        { code: "SBN_SBI_SHORT", label: "SBN/SBI ≤ 1 tahun", weight: 21.4 },
+        { code: "CORP_BOND_SHORT", label: "Obligasi ≤ 1 tahun", weight: 14.2 },
+        { code: "CASH_EQUIV", label: "Kas & setara kas", weight: 2.6 },
+      ],
+      holdings: [
+        { name: "Deposito Bank Contoh A", weight: 13.9, holdingType: "Deposito" },
+        { name: "Deposito Bank Contoh B", weight: 12.5, holdingType: "Deposito" },
+        { name: "Deposito Bank Contoh C", weight: 11.3, holdingType: "Deposito" },
+        { name: "SBN Jangka Pendek Seri I", weight: 10.7, holdingType: "SBN" },
+        { name: "Deposito Bank Contoh D", weight: 9.5, holdingType: "Deposito" },
+        { name: "SBI Seri II", weight: 8.4, holdingType: "SBI" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: 0.34 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 1.03 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 3.53 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 3.88 },
+      ],
+    },
+    // 2. RDPT Samudra Obligasi — 3 published (incl. 1 doc unavailable) + 2 hidden (DRAFT & REJECTED)
+    {
+      code: "SN-RDPT-2611-V1",
+      productId: "prod-sim-rdpt-samudra",
+      sourceName: "MI Samudra Asset",
+      documentTitle: "FFS November 2026 — MI Samudra Asset (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/rdpt-samudra-2026-11.pdf",
+      storageObjectKey: "demo/ffs/rdpt-samudra-2026-11.pdf",
+      fileSha256: "b1".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 1,
+      dataAsOf: "2026-11-30T00:00:00.000Z",
+      reportingPeriodLabel: "November 2026",
+      navPerUnit: 1612.7745,
+      aumIdr: 3_410_000_000_000,
+      expenseRatio: 1.25,
+      benchmarkName: "Indeks obligasi pemerintah (simulasi)",
+      allocations: [
+        { code: "GOV_BOND", label: "Obligasi pemerintah", weight: 71.2 },
+        { code: "CORP_BOND", label: "Obligasi korporasi", weight: 22.6 },
+        { code: "MONEY_MARKET", label: "Pasar uang", weight: 6.2 },
+      ],
+      holdings: [
+        { name: "Obligasi Pemerintah Seri A (10 th)", weight: 18.4, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri B (5 th)", weight: 14.1, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri C (15 th)", weight: 11.6, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri D (20 th)", weight: 9.3, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Korporasi AAA Contoh F", weight: 7.9, holdingType: "Obligasi Korporasi" },
+        { name: "Obligasi Korporasi AA+ Contoh G", weight: 6.4, holdingType: "Obligasi Korporasi" },
+        { name: "Obligasi Pemerintah Seri E (7 th)", weight: 5.2, holdingType: "Obligasi Pemerintah" },
+        { name: "Sukuk Korporasi AAA Contoh H", weight: 4.1, holdingType: "Sukuk" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: 0.52 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 1.63 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 5.84 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 6.12 },
+      ],
+    },
+    {
+      code: "SN-RDPT-2610-V1",
+      productId: "prod-sim-rdpt-samudra",
+      sourceName: "MI Samudra Asset",
+      documentTitle: "FFS Oktober 2026 — MI Samudra Asset (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/rdpt-samudra-2026-10.pdf",
+      storageObjectKey: "demo/ffs/rdpt-samudra-2026-10.pdf",
+      fileSha256: "b2".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 1,
+      dataAsOf: "2026-10-31T00:00:00.000Z",
+      reportingPeriodLabel: "Oktober 2026",
+      navPerUnit: 1606.3234,
+      aumIdr: 3_369_080_000_000,
+      expenseRatio: 1.25,
+      benchmarkName: "Indeks obligasi pemerintah (simulasi)",
+      allocations: [
+        { code: "GOV_BOND", label: "Obligasi pemerintah", weight: 71.2 },
+        { code: "CORP_BOND", label: "Obligasi korporasi", weight: 22.6 },
+        { code: "MONEY_MARKET", label: "Pasar uang", weight: 6.2 },
+      ],
+      holdings: [
+        { name: "Obligasi Pemerintah Seri A (10 th)", weight: 18.0, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri B (5 th)", weight: 13.8, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri C (15 th)", weight: 11.4, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri D (20 th)", weight: 9.1, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Korporasi AAA Contoh F", weight: 7.7, holdingType: "Obligasi Korporasi" },
+        { name: "Obligasi Korporasi AA+ Contoh G", weight: 6.3, holdingType: "Obligasi Korporasi" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: 0.47 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 1.47 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 5.26 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 5.51 },
+      ],
+    },
+    {
+      code: "SN-RDPT-2609-V2",
+      productId: "prod-sim-rdpt-samudra",
+      sourceName: "MI Samudra Asset",
+      documentTitle: "FFS September 2026 — MI Samudra Asset (fiktif)",
+      // AC-20: Dokumen sumber sedang tidak dapat dibuka (sourceUrl & storageObjectKey null)
+      sourceUrl: null,
+      storageObjectKey: null,
+      fileSha256: "b3".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 2,
+      dataAsOf: "2026-09-30T00:00:00.000Z",
+      reportingPeriodLabel: "September 2026",
+      navPerUnit: 1599.8723,
+      aumIdr: 3_328_160_000_000,
+      expenseRatio: 1.25,
+      benchmarkName: "Indeks obligasi pemerintah (simulasi)",
+      allocations: [
+        { code: "GOV_BOND", label: "Obligasi pemerintah", weight: 71.2 },
+        { code: "CORP_BOND", label: "Obligasi korporasi", weight: 22.6 },
+        { code: "MONEY_MARKET", label: "Pasar uang", weight: 6.2 },
+      ],
+      holdings: [
+        { name: "Obligasi Pemerintah Seri A (10 th)", weight: 17.7, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri B (5 th)", weight: 13.5, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri C (15 th)", weight: 11.1, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Pemerintah Seri D (20 th)", weight: 8.9, holdingType: "Obligasi Pemerintah" },
+        { name: "Obligasi Korporasi AAA Contoh F", weight: 7.6, holdingType: "Obligasi Korporasi" },
+        { name: "Obligasi Korporasi AA+ Contoh G", weight: 6.1, holdingType: "Obligasi Korporasi" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: 0.42 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 1.3 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 4.67 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 4.9 },
+      ],
+    },
+    // Hidden DRAFT snapshot (tidak boleh tampil ke user)
+    {
+      code: "SN-RDPT-2612-DRAFT",
+      productId: "prod-sim-rdpt-samudra",
+      sourceName: "MI Samudra Asset",
+      documentTitle: "FFS Desember 2026 (Draft Internal) — MI Samudra Asset",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/rdpt-samudra-2026-12-draft.pdf",
+      storageObjectKey: "demo/ffs/rdpt-samudra-2026-12-draft.pdf",
+      fileSha256: "b4".repeat(32),
+      documentStatus: "UNDER_REVIEW",
+      snapshotStatus: "DRAFT",
+      qualityStatus: "UNVERIFIED",
+      snapshotVersion: 1,
+      dataAsOf: "2026-12-15T00:00:00.000Z",
+      reportingPeriodLabel: "Desember 2026 (Draft)",
+      navPerUnit: 1618.0,
+      aumIdr: 3_450_000_000_000,
+      expenseRatio: 1.25,
+      benchmarkName: "Indeks obligasi pemerintah (simulasi)",
+      allocations: [{ code: "GOV_BOND", label: "Obligasi pemerintah", weight: 100 }],
+      holdings: [{ name: "Draft Holding", weight: 10 }],
+      returns: null,
+    },
+    // Hidden REJECTED snapshot (tidak boleh tampil ke user)
+    {
+      code: "SN-RDPT-2608-REJ",
+      productId: "prod-sim-rdpt-samudra",
+      sourceName: "MI Samudra Asset",
+      documentTitle: "FFS Agustus 2026 (Ditolak) — MI Samudra Asset",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/rdpt-samudra-2026-08-rej.pdf",
+      storageObjectKey: "demo/ffs/rdpt-samudra-2026-08-rej.pdf",
+      fileSha256: "b5".repeat(32),
+      documentStatus: "REJECTED",
+      snapshotStatus: "REJECTED",
+      qualityStatus: "UNVERIFIED",
+      snapshotVersion: 1,
+      dataAsOf: "2026-08-31T00:00:00.000Z",
+      reportingPeriodLabel: "Agustus 2026 (Ditolak)",
+      navPerUnit: 1580.0,
+      aumIdr: 3_200_000_000_000,
+      expenseRatio: 1.25,
+      benchmarkName: null,
+      allocations: [{ code: "GOV_BOND", label: "Obligasi pemerintah", weight: 100 }],
+      holdings: [{ name: "Rejected Holding", weight: 10 }],
+      returns: null,
+    },
+    // 3. RD Campuran Arunika — Nov 2026 PARTIAL (AC-23), Okt 2026 allocation sum 99.8% (EF-14)
+    {
+      code: "SN-CAMP-2611-V1",
+      productId: "prod-sim-campuran-arunika",
+      sourceName: "MI Arunika Investama",
+      documentTitle: "FFS November 2026 — MI Arunika Investama (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/campuran-arunika-2026-11.pdf",
+      storageObjectKey: "demo/ffs/campuran-arunika-2026-11.pdf",
+      fileSha256: "c1".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "PARTIAL",
+      snapshotVersion: 1,
+      dataAsOf: "2026-11-30T00:00:00.000Z",
+      reportingPeriodLabel: "November 2026",
+      navPerUnit: 2205.9013,
+      aumIdr: 1_070_000_000_000,
+      expenseRatio: 1.85,
+      benchmarkName: null, // Missing in partial snapshot (AC-23)
+      allocations: [
+        { code: "EQUITY", label: "Saham", weight: 49.1 },
+        { code: "BOND", label: "Obligasi", weight: 38.4 },
+        { code: "MONEY_MARKET", label: "Pasar uang", weight: 12.5 },
+      ],
+      holdings: [
+        { name: "Obligasi Pemerintah Seri A", weight: 17.5, holdingType: "Obligasi" },
+        { name: "Saham Bank Contoh A", weight: 8.9, holdingType: "Saham" },
+        { name: "Obligasi Pemerintah Seri B", weight: 8.2, holdingType: "Obligasi" },
+        { name: "Saham Telekomunikasi Contoh B", weight: 5.6, holdingType: "Saham" },
+        { name: "Saham Bank Contoh C", weight: 5.1, holdingType: "Saham" },
+        { name: "Obligasi Korporasi Contoh D", weight: 4.7, holdingType: "Obligasi" },
+        { name: "Saham Konsumer Contoh E", weight: 4.2, holdingType: "Saham" },
+        { name: "Saham Energi Contoh F", weight: 3.4, holdingType: "Saham" },
+      ],
+      returns: null, // Missing in partial snapshot (AC-23)
+    },
+    {
+      code: "SN-CAMP-2610-V1",
+      productId: "prod-sim-campuran-arunika",
+      sourceName: "MI Arunika Investama",
+      documentTitle: "FFS Oktober 2026 — MI Arunika Investama (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/campuran-arunika-2026-10.pdf",
+      storageObjectKey: "demo/ffs/campuran-arunika-2026-10.pdf",
+      fileSha256: "c2".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 1,
+      dataAsOf: "2026-10-31T00:00:00.000Z",
+      reportingPeriodLabel: "Oktober 2026",
+      navPerUnit: 2197.0777,
+      aumIdr: 1_057_160_000_000,
+      expenseRatio: 1.85,
+      benchmarkName: "50% indeks saham + 50% indeks obligasi (simulasi)",
+      // EF-14: Jumlah bobot = 99,8% (tidak dinormalisasi otomatis)
+      allocations: [
+        { code: "EQUITY", label: "Saham", weight: 49.1 },
+        { code: "BOND", label: "Obligasi", weight: 38.4 },
+        { code: "MONEY_MARKET", label: "Pasar uang", weight: 12.3 },
+      ],
+      holdings: [
+        { name: "Obligasi Pemerintah Seri A", weight: 17.2, holdingType: "Obligasi" },
+        { name: "Saham Bank Contoh A", weight: 8.7, holdingType: "Saham" },
+        { name: "Obligasi Pemerintah Seri B", weight: 8.0, holdingType: "Obligasi" },
+        { name: "Saham Telekomunikasi Contoh B", weight: 5.5, holdingType: "Saham" },
+        { name: "Saham Bank Contoh C", weight: 5.0, holdingType: "Saham" },
+        { name: "Obligasi Korporasi Contoh D", weight: 4.6, holdingType: "Obligasi" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: 0.64 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 1.85 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 5.68 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 6.19 },
+      ],
+    },
+    // 4. RD Saham Dwipa — OUTDATED (> 60 hari, data_as_of 30 Jun 2026, AC-24)
+    {
+      code: "SN-SAHA-2606-V1",
+      productId: "prod-sim-saham-dwipa",
+      sourceName: "MI Dwipa Sekuritas",
+      documentTitle: "FFS Semester I 2026 — MI Dwipa Sekuritas (fiktif)",
+      sourceUrl: "https://simulasi.orcapedia.id/ffs/saham-dwipa-2026-06.pdf",
+      storageObjectKey: "demo/ffs/saham-dwipa-2026-06.pdf",
+      fileSha256: "d1".repeat(32),
+      documentStatus: "ACCEPTED",
+      snapshotStatus: "PUBLISHED",
+      qualityStatus: "COMPLETE",
+      snapshotVersion: 1,
+      dataAsOf: "2026-06-30T00:00:00.000Z",
+      reportingPeriodLabel: "Semester I 2026",
+      navPerUnit: 3041.225,
+      aumIdr: 760_000_000_000,
+      expenseRatio: 2.05,
+      benchmarkName: "Indeks saham gabungan (simulasi)",
+      allocations: [
+        { code: "EQUITY", label: "Saham", weight: 94.6 },
+        { code: "CASH_EQUIV", label: "Kas & setara kas", weight: 5.4 },
+      ],
+      holdings: [
+        { name: "Saham Bank Contoh A", weight: 9.8, holdingType: "Saham" },
+        { name: "Saham Bank Contoh B", weight: 8.7, holdingType: "Saham" },
+        { name: "Saham Telekomunikasi Contoh C", weight: 7.9, holdingType: "Saham" },
+        { name: "Saham Konsumer Contoh D", weight: 6.4, holdingType: "Saham" },
+        { name: "Saham Energi Contoh E", weight: 5.8, holdingType: "Saham" },
+        { name: "Saham Bank Contoh F", weight: 5.2, holdingType: "Saham" },
+        { name: "Saham Barang Baku Contoh G", weight: 4.6, holdingType: "Saham" },
+        { name: "Saham Konsumer Contoh H", weight: 4.1, holdingType: "Saham" },
+      ],
+      returns: [
+        { code: "FFS_REPORTED_RETURN_1M", label: "1 bulan", value: -1.12 },
+        { code: "FFS_REPORTED_RETURN_3M", label: "3 bulan", value: 2.4 },
+        { code: "FFS_REPORTED_RETURN_YTD", label: "Tahun berjalan", value: 6.75 },
+        { code: "FFS_REPORTED_RETURN_1Y", label: "1 tahun", value: 8.03 },
+      ],
+    },
+    // 5. RD Terproteksi Cakrawala sengaja tidak memiliki snapshot published (empty state AC-07)
+  ];
+
+  for (const spec of specs) {
+    const existingSnap = await prisma.ffsSnapshot.findUnique({
+      where: { snapshotCode: spec.code },
+    });
+    if (existingSnap) continue;
+
+    const dataAsOfDate = new Date(spec.dataAsOf);
+    const collectedAt = new Date(dataAsOfDate.getTime() + 2 * 86_400_000);
+
+    const doc = await prisma.ffsSourceDocument.create({
+      data: {
+        productId: spec.productId,
+        sourceType: "DEMO",
+        sourceName: spec.sourceName,
+        documentTitle: spec.documentTitle,
+        sourceUrl: spec.sourceUrl,
+        storageObjectKey: spec.storageObjectKey,
+        mimeType: spec.sourceUrl ? "application/pdf" : null,
+        fileSizeBytes: spec.sourceUrl ? BigInt(412_800) : null,
+        fileSha256: spec.fileSha256,
+        reportingPeriodEnd: dataAsOfDate,
+        documentPublishedAt: collectedAt,
+        collectedAt,
+        documentStatus: spec.documentStatus,
+        createdBy: adminId,
+        reviewedBy: spec.documentStatus === "ACCEPTED" ? reviewerId : null,
+        reviewedAt: spec.documentStatus === "ACCEPTED" ? collectedAt : null,
+        reviewNote:
+          spec.documentStatus === "ACCEPTED"
+            ? "Dokumen simulasi PB-22 disetujui untuk environment DEMO."
+            : null,
+        environment: "DEMO",
+      },
+    });
+
+    const snap = await prisma.ffsSnapshot.create({
+      data: {
+        snapshotCode: spec.code,
+        productId: spec.productId,
+        sourceDocumentId: doc.id,
+        snapshotVersion: spec.snapshotVersion,
+        dataAsOf: dataAsOfDate,
+        reportingPeriodLabel: spec.reportingPeriodLabel,
+        reportingPeriodEnd: dataAsOfDate,
+        ingestedAt: collectedAt,
+        publishedAt: spec.snapshotStatus === "PUBLISHED" ? collectedAt : null,
+        snapshotStatus: spec.snapshotStatus,
+        qualityStatus: spec.qualityStatus,
+        environment: "DEMO",
+        createdBy: adminId,
+        approvedBy: spec.snapshotStatus === "PUBLISHED" ? reviewerId : null,
+        approvedAt: spec.snapshotStatus === "PUBLISHED" ? collectedAt : null,
+      },
+    });
+
+    const metricsData: Array<{
+      snapshotId: string;
+      metricCode: string;
+      valueNumeric?: number | null;
+      valueText?: string | null;
+      unitCode?: string | null;
+      currencyCode?: string | null;
+      periodLabel?: string | null;
+      componentStatus: "AVAILABLE" | "MISSING";
+      sourcePageNumber: number;
+      displayOrder: number;
+    }> = [
+      {
+        snapshotId: snap.id,
+        metricCode: "NAV_PER_UNIT",
+        valueNumeric: spec.navPerUnit,
+        unitCode: "IDR_PER_UNIT",
+        currencyCode: "IDR",
+        componentStatus: "AVAILABLE",
+        sourcePageNumber: 1,
+        displayOrder: 1,
+      },
+      {
+        snapshotId: snap.id,
+        metricCode: "AUM",
+        valueNumeric: spec.aumIdr,
+        unitCode: "IDR",
+        currencyCode: "IDR",
+        componentStatus: "AVAILABLE",
+        sourcePageNumber: 1,
+        displayOrder: 2,
+      },
+      {
+        snapshotId: snap.id,
+        metricCode: "EXPENSE_RATIO",
+        valueNumeric: spec.expenseRatio,
+        unitCode: "PERCENT",
+        periodLabel: "per tahun",
+        componentStatus: "AVAILABLE",
+        sourcePageNumber: 2,
+        displayOrder: 3,
+      },
+    ];
+
+    if (spec.benchmarkName) {
+      metricsData.push({
+        snapshotId: snap.id,
+        metricCode: "BENCHMARK_NAME",
+        valueText: spec.benchmarkName,
+        unitCode: "TEXT",
+        componentStatus: "AVAILABLE",
+        sourcePageNumber: 1,
+        displayOrder: 4,
+      });
+    }
+
+    if (spec.returns) {
+      spec.returns.forEach((ret, idx) => {
+        metricsData.push({
+          snapshotId: snap.id,
+          metricCode: ret.code,
+          valueNumeric: ret.value,
+          unitCode: "PERCENT",
+          periodLabel: ret.label,
+          componentStatus: "AVAILABLE",
+          sourcePageNumber: 3,
+          displayOrder: 10 + idx,
+        });
+      });
+    }
+
+    await prisma.ffsMetricValue.createMany({ data: metricsData });
+
+    if (spec.allocations.length > 0) {
+      await prisma.ffsAssetAllocation.createMany({
+        data: spec.allocations.map((a, idx) => ({
+          snapshotId: snap.id,
+          categoryCode: a.code,
+          categoryLabelSource: a.label,
+          weightPercentage: a.weight,
+          sourcePageNumber: 2,
+          displayOrder: idx,
+        })),
+      });
+    }
+
+    if (spec.holdings.length > 0) {
+      await prisma.ffsTopHolding.createMany({
+        data: spec.holdings.map((h, idx) => ({
+          snapshotId: snap.id,
+          rankPosition: idx + 1,
+          holdingName: h.name,
+          holdingType: h.holdingType ?? null,
+          portfolioWeightPercentage: h.weight,
+          sourcePageNumber: 3,
+        })),
+      });
+    }
+  }
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-20)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-22)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -1945,6 +2489,7 @@ async function main() {
   await seedPackagesAndOffers(adminId, reviewerId, unitByCode);
   await seedPaymentMethods(adminId);
   await seedDefaultSubscriptions(users);
+  await seedFfsExplorerData(adminId, reviewerId);
 
   console.log("Seed selesai dengan sukses.");
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { FlaskConical, LoaderCircle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, FlaskConical, LoaderCircle, ShieldCheck } from "lucide-react";
 import {
   FFS_HOTSPOT_FIELDS,
   findSimulatedProductById,
@@ -223,6 +224,13 @@ export function WorkspacePanel({
         </div>
 
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <Link
+            href={`/ffs-lab/explorer?productId=${encodeURIComponent(session.productId)}`}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
+          >
+            <span>Buka FFS Explorer Penuh</span>
+            <ArrowRight strokeWidth={2} className="h-4 w-4" />
+          </Link>
           <button
             type="button"
             disabled={busyAction}

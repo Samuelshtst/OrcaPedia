@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-21 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-22 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -563,6 +563,53 @@ enum FfsLabUsageEntryType {
   ADMIN_ADJUSTMENT
 }
 
+// PB-22: FFS Explorer & Interactive Breakdown (DT-22)
+enum FfsSourceType {
+  OFFICIAL_MI_DOCUMENT
+  OFFICIAL_MI_WEB
+  APPROVED_PROVIDER
+  CURATED
+  DEMO
+}
+
+enum FfsDocumentStatus {
+  RECEIVED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  ARCHIVED
+}
+
+enum FfsSnapshotStatus {
+  DRAFT
+  VALIDATING
+  READY_FOR_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum FfsQualityStatus {
+  COMPLETE
+  PARTIAL
+  UNVERIFIED
+}
+
+enum FfsComponentStatus {
+  AVAILABLE
+  MISSING
+  PARTIAL
+  UNVERIFIED
+  OUTDATED
+  DEMO
+}
+
+enum FfsEnvironment {
+  DEMO
+  SANDBOX
+  LIVE
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -642,6 +689,10 @@ model User {
   ffsLabUsageEntries               FfsLabUsageLedger[]         @relation("FfsLabUsageOwner")
   ffsLabUsageActorActions          FfsLabUsageLedger[]         @relation("FfsLabUsageActor")
   ffsLabUsageApproverActions       FfsLabUsageLedger[]         @relation("FfsLabUsageApprover")
+  createdFfsSourceDocuments        FfsSourceDocument[]         @relation("FfsSourceDocumentCreator")
+  reviewedFfsSourceDocuments       FfsSourceDocument[]         @relation("FfsSourceDocumentReviewer")
+  createdFfsSnapshots              FfsSnapshot[]               @relation("FfsSnapshotCreator")
+  approvedFfsSnapshots             FfsSnapshot[]               @relation("FfsSnapshotApprover")
   auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -2559,6 +2610,145 @@ model FfsLabUsageLedger {
   @@index([subscriptionPeriodId, environment, createdAt], map: "idx_flul_period")
   @@index([userId, subscriptionPeriodId, benefitCode], map: "idx_flul_user_period")
   @@map("ffs_lab_usage_ledger")
+}
+
+// ============================================================================
+// GRUP 9D: FFS EXPLORER & INTERACTIVE BREAKDOWN (PB-22 / DT-22)
+// ============================================================================
+
+model FfsSourceDocument {
+  id                   String            @id @default(uuid())
+  productId            String            @map("product_id")
+  sourceType           FfsSourceType     @map("source_type")
+  sourceName           String            @map("source_name")
+  documentTitle        String            @map("document_title")
+  sourceUrl            String?           @map("source_url")
+  storageObjectKey     String?           @map("storage_object_key")
+  mimeType             String?           @map("mime_type")
+  fileSizeBytes        BigInt?           @map("file_size_bytes")
+  fileSha256           String?           @map("file_sha256")
+  reportingPeriodStart DateTime?         @map("reporting_period_start")
+  reportingPeriodEnd   DateTime?         @map("reporting_period_end")
+  documentPublishedAt  DateTime?         @map("document_published_at")
+  collectedAt          DateTime          @default(now()) @map("collected_at")
+  documentStatus       FfsDocumentStatus @default(RECEIVED) @map("document_status")
+  createdBy            String?           @map("created_by")
+  reviewedBy           String?           @map("reviewed_by")
+  reviewedAt           DateTime?         @map("reviewed_at")
+  reviewNote           String?           @map("review_note")
+  environment          FfsEnvironment    @default(DEMO)
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  creator   User?         @relation("FfsSourceDocumentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  reviewer  User?         @relation("FfsSourceDocumentReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  snapshots FfsSnapshot[]
+
+  @@index([productId, environment, documentStatus, collectedAt], map: "idx_fsd_product_env_status")
+  @@index([fileSha256, environment], map: "idx_fsd_sha_env")
+  @@map("ffs_source_documents")
+}
+
+model FfsSnapshot {
+  id                   String            @id @default(uuid())
+  snapshotCode         String            @unique(map: "uq_fs_snapshot_code") @map("snapshot_code")
+  productId            String            @map("product_id")
+  sourceDocumentId     String            @map("source_document_id")
+  snapshotVersion      Int               @default(1) @map("snapshot_version")
+  dataAsOf             DateTime          @map("data_as_of")
+  reportingPeriodLabel String?           @map("reporting_period_label")
+  reportingPeriodStart DateTime?         @map("reporting_period_start")
+  reportingPeriodEnd   DateTime?         @map("reporting_period_end")
+  ingestedAt           DateTime          @default(now()) @map("ingested_at")
+  publishedAt          DateTime?         @map("published_at")
+  snapshotStatus       FfsSnapshotStatus @default(DRAFT) @map("snapshot_status")
+  qualityStatus        FfsQualityStatus  @default(UNVERIFIED) @map("quality_status")
+  environment          FfsEnvironment    @default(DEMO)
+  supersedesSnapshotId String?           @map("supersedes_snapshot_id")
+  createdBy            String?           @map("created_by")
+  approvedBy           String?           @map("approved_by")
+  approvedAt           DateTime?         @map("approved_at")
+  validationSummary    Json?             @map("validation_summary")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  sourceDocument     FfsSourceDocument    @relation(fields: [sourceDocumentId], references: [id], onDelete: Restrict)
+  supersedesSnapshot FfsSnapshot?         @relation("FfsSnapshotSupersession", fields: [supersedesSnapshotId], references: [id], onDelete: SetNull)
+  supersededBy       FfsSnapshot[]        @relation("FfsSnapshotSupersession")
+  creator            User?                @relation("FfsSnapshotCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  approver           User?                @relation("FfsSnapshotApprover", fields: [approvedBy], references: [id], onDelete: Restrict)
+  metricValues       FfsMetricValue[]
+  assetAllocations   FfsAssetAllocation[]
+  topHoldings        FfsTopHolding[]
+
+  @@unique([productId, sourceDocumentId, dataAsOf, snapshotVersion, environment], map: "uq_fs_product_doc_asof_ver_env")
+  @@index([productId, environment, snapshotStatus, dataAsOf, publishedAt], map: "idx_fs_product_env_pub")
+  @@index([sourceDocumentId], map: "idx_fs_source_doc")
+  @@map("ffs_snapshots")
+}
+
+model FfsMetricValue {
+  id               String             @id @default(uuid())
+  snapshotId       String             @map("snapshot_id")
+  metricCode       String             @map("metric_code")
+  valueNumeric     Decimal?           @map("value_numeric")
+  valueText        String?            @map("value_text")
+  unitCode         String?            @map("unit_code")
+  currencyCode     String?            @map("currency_code")
+  periodLabel      String?            @map("period_label")
+  componentStatus  FfsComponentStatus @default(AVAILABLE) @map("component_status")
+  sourcePageNumber Int?               @map("source_page_number")
+  sourceNote       String?            @map("source_note")
+  displayOrder     Int?               @map("display_order")
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  snapshot FfsSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, metricCode], map: "uq_fmv_snapshot_metric")
+  @@index([snapshotId], map: "idx_fmv_snapshot")
+  @@map("ffs_metric_values")
+}
+
+model FfsAssetAllocation {
+  id                  String   @id @default(uuid())
+  snapshotId          String   @map("snapshot_id")
+  categoryCode        String   @map("category_code")
+  categoryLabelSource String   @map("category_label_source")
+  weightPercentage    Decimal? @map("weight_percentage")
+  marketValueAmount   Decimal? @map("market_value_amount")
+  currencyCode        String?  @map("currency_code")
+  sourcePageNumber    Int?     @map("source_page_number")
+  displayOrder        Int      @default(0) @map("display_order")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  snapshot FfsSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, categoryCode, displayOrder], map: "uq_faa_snapshot_cat_order")
+  @@index([snapshotId, displayOrder], map: "idx_faa_snapshot_order")
+  @@index([snapshotId, categoryCode], map: "idx_faa_snapshot_cat")
+  @@map("ffs_asset_allocations")
+}
+
+model FfsTopHolding {
+  id                        String   @id @default(uuid())
+  snapshotId                String   @map("snapshot_id")
+  rankPosition              Int      @map("rank_position")
+  holdingName               String   @map("holding_name")
+  instrumentIdentifier      String?  @map("instrument_identifier")
+  holdingType               String?  @map("holding_type")
+  portfolioWeightPercentage Decimal? @map("portfolio_weight_percentage")
+  marketValueAmount         Decimal? @map("market_value_amount")
+  currencyCode              String?  @map("currency_code")
+  sectorLabel               String?  @map("sector_label")
+  countryCode               String?  @map("country_code")
+  sourcePageNumber          Int?     @map("source_page_number")
+  createdAt                 DateTime @default(now()) @map("created_at")
+
+  snapshot FfsSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, rankPosition], map: "uq_fth_snapshot_rank")
+  @@index([snapshotId], map: "idx_fth_snapshot")
+  @@map("ffs_top_holdings")
 }
 
 // ============================================================================
