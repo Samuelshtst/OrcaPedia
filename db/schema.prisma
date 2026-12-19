@@ -1,5 +1,5 @@
 // ============================================================================
-// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-25 + Centralized Audit)
+// OrcaPedia Centralized Database Schema (PB-01 s.d. PB-26 + Centralized Audit)
 // Schema-first Prisma ORM — Dinormalisasi dari seluruh product/*/dt*.md
 //
 // Kompatibilitas Dual-Provider:
@@ -783,6 +783,29 @@ enum ProductDetailVerificationStatus {
   REVOKED
 }
 
+// PB-26: Risk-Based Product Filtering (DT-26)
+enum ProductFilterRuleSetStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  PUBLISHED
+  REJECTED
+  RETIRED
+}
+
+enum RiskLabelSourceRefType {
+  PB22_METRIC
+  PB25_DETAIL_SOURCE
+  OFFICIAL_DOCUMENT
+}
+
+enum RiskLabelMappingReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  RETIRED
+}
+
 // ============================================================================
 // GRUP 1: USER MANAGEMENT, CONSENT, VERIFICATION, SESSION (PB-02, PB-03, PB-04)
 // ============================================================================
@@ -872,6 +895,9 @@ model User {
   verifiedProductDataSources       ProductDataSource[]         @relation("ProductDataSourceVerifier")
   createdProductDetailVersions     ProductDetailVersion[]      @relation("ProductDetailVersionCreator")
   reviewedProductDetailVersions    ProductDetailVersion[]      @relation("ProductDetailVersionReviewer")
+  createdProductFilterRuleSets     ProductFilterRuleSet[]      @relation("ProductFilterRuleSetCreator")
+  approvedProductFilterRuleSets    ProductFilterRuleSet[]      @relation("ProductFilterRuleSetApprover")
+  approvedRiskLabelMappings        ProductRiskLabelMapping[]   @relation("RiskLabelMappingApprover")
   auditLogs                        AuditLog[]                  @relation("AuditLogActor")
 
   @@unique([contactType, contactValue])
@@ -3303,7 +3329,101 @@ model ProductDetailSourceRef {
 }
 
 // ============================================================================
-// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-25 / PB-30)
+// GRUP 9H: RISK-BASED PRODUCT FILTERING (PB-26 / DT-26)
+// ============================================================================
+
+model ProductFilterRuleSet {
+  id                 String                     @id @default(uuid())
+  ruleSetCode        String                     @map("rule_set_code")
+  versionNumber      Int                        @map("version_number")
+  displayName        String                     @map("display_name")
+  methodologyCode    String                     @map("methodology_code")
+  methodologyVersion String                     @map("methodology_version")
+  schemaVersion      String                     @map("schema_version")
+  status             ProductFilterRuleSetStatus @default(DRAFT)
+  environment        CatalogueEnvironment       @default(DEMO)
+  dataMode           CatalogueDataMode          @default(DEMO) @map("data_mode")
+  effectiveFrom      DateTime                   @map("effective_from")
+  effectiveUntil     DateTime?                  @map("effective_until")
+  configHash         String                     @map("config_hash")
+  changeSummary      String?                    @map("change_summary")
+  approvedByUserId   String?                    @map("approved_by_user_id")
+  approvedAt         DateTime?                  @map("approved_at")
+  publishedAt        DateTime?                  @map("published_at")
+  createdByUserId    String?                    @map("created_by_user_id")
+  createdAt          DateTime                   @default(now()) @map("created_at")
+  updatedAt          DateTime                   @updatedAt @map("updated_at")
+
+  approvedBy        User?                      @relation("ProductFilterRuleSetApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  createdBy         User?                      @relation("ProductFilterRuleSetCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  profileRules      ProductFilterProfileRule[]
+  riskLabelMappings ProductRiskLabelMapping[]
+
+  @@unique([ruleSetCode, versionNumber], map: "uq_pfrs_code_ver")
+  @@index([status, environment, dataMode, effectiveFrom, effectiveUntil], map: "idx_pfrs_stat_env_mode_eff")
+  @@index([ruleSetCode, environment, dataMode, status], map: "idx_pfrs_code_env_mode_stat")
+  @@map("product_filter_rule_sets")
+}
+
+model ProductFilterProfileRule {
+  id                      String       @id @default(uuid())
+  ruleSetId               String       @map("rule_set_id")
+  profileCategory         RiskCategory @map("profile_category")
+  templateCode            String?      @map("template_code")
+  goalQuestionCode        String?      @map("goal_question_code")
+  goalOptionCode          String?      @map("goal_option_code")
+  horizonQuestionCode     String?      @map("horizon_question_code")
+  horizonOptionCode       String?      @map("horizon_option_code")
+  allowWildcard           Boolean      @default(false) @map("allow_wildcard")
+  // Null-safe deterministic unique key (portabel SQLite & PostgreSQL)
+  ruleMatchKey            String       @map("rule_match_key")
+  maxProductRiskLevelRank Int?         @map("max_product_risk_level_rank")
+  preferredCategoryCodes  Json?        @map("preferred_category_codes")
+  excludedCategoryCodes   Json?        @map("excluded_category_codes")
+  sortPriorityCode        String       @map("sort_priority_code")
+  warningPolicyCode       String?      @map("warning_policy_code")
+  publicExplanationCode   String       @map("public_explanation_code")
+  priorityOrder           Int          @map("priority_order")
+  isEnabled               Boolean      @default(true) @map("is_enabled")
+  createdAt               DateTime     @default(now()) @map("created_at")
+  updatedAt               DateTime     @updatedAt @map("updated_at")
+
+  ruleSet ProductFilterRuleSet @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+
+  @@unique([ruleSetId, ruleMatchKey], map: "uq_pfpr_ruleset_match_key")
+  @@unique([ruleSetId, priorityOrder], map: "uq_pfpr_ruleset_priority")
+  @@index([ruleSetId, profileCategory, isEnabled, priorityOrder], map: "idx_pfpr_rs_cat_en_prio")
+  @@map("product_filter_profile_rules")
+}
+
+model ProductRiskLabelMapping {
+  id                  String                       @id @default(uuid())
+  ruleSetId           String                       @map("rule_set_id")
+  sourceSchemeCode    String                       @map("source_scheme_code")
+  sourceLabelCode     String                       @map("source_label_code")
+  sourceLabelText     String                       @map("source_label_text")
+  normalizedMatchKey  String                       @map("normalized_match_key")
+  riskLevelRank       Int                          @map("risk_level_rank")
+  publicBandLabelCode String?                      @map("public_band_label_code")
+  sourceReferenceType RiskLabelSourceRefType       @map("source_reference_type")
+  reviewStatus        RiskLabelMappingReviewStatus @default(PENDING_REVIEW) @map("review_status")
+  reviewNotes         String?                      @map("review_notes")
+  approvedByUserId    String?                      @map("approved_by_user_id")
+  approvedAt          DateTime?                    @map("approved_at")
+  createdAt           DateTime                     @default(now()) @map("created_at")
+  updatedAt           DateTime                     @updatedAt @map("updated_at")
+
+  ruleSet    ProductFilterRuleSet @relation(fields: [ruleSetId], references: [id], onDelete: Restrict)
+  approvedBy User?                @relation("RiskLabelMappingApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([ruleSetId, sourceSchemeCode, normalizedMatchKey], map: "uq_prlm_rs_scheme_key")
+  @@index([ruleSetId, sourceSchemeCode, normalizedMatchKey, reviewStatus], map: "idx_prlm_lookup")
+  @@index([ruleSetId, riskLevelRank], map: "idx_prlm_rs_rank")
+  @@map("product_risk_label_mappings")
+}
+
+// ============================================================================
+// GRUP 10: AUDIT LOG TERPUSAT (Lintas PB-03 s.d. PB-26 / PB-30)
 // ============================================================================
 
 model AuditLog {

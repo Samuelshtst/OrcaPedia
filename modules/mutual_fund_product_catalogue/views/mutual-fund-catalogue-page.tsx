@@ -780,26 +780,12 @@ export function MutualFundCataloguePage() {
                 PB-26. Katalog PB-24 tidak menilai kecocokan produk secara
                 personal.
               </p>
-              {authUser ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    showToast(
-                      "Handoff menuju penyaringan profil risiko (PB-26) menggunakan hasil asesmen Anda."
-                    )
-                  }
-                  className="mt-3 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
-                >
-                  Buka filter profil risiko
-                </button>
-              ) : (
-                <Link
-                  href="/masuk"
-                  className="mt-3 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
-                >
-                  Masuk untuk melanjutkan
-                </Link>
-              )}
+              <Link
+                href="/katalog/filter-risiko"
+                className="mt-3 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
+              >
+                Buka filter profil risiko
+              </Link>
             </div>
           </div>
         </aside>

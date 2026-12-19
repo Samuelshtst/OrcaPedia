@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import {
   PrismaClient,
@@ -2946,8 +2947,55 @@ async function seedMutualFundCatalogueData(reviewerId: string) {
   }
 }
 
+async function seedRiskBasedProductFilterDraft(adminId: string) {
+  // DT-26 §11 #6–8: Seed 1 ruleset DEMO dalam status DRAFT (jangan publish otomatis,
+  // jangan menetapkan threshold risiko/goal/horizon atau mapping fiktif).
+  const ruleSetCode = "PRODUCT_FILTER_BASELINE";
+  const versionNumber = 1;
+  const effectiveFrom = new Date("2026-12-01T00:00:00.000Z");
+
+  const canonical = JSON.stringify({
+    ruleSetCode,
+    versionNumber,
+    methodologyCode: "RISK_BASED_FILTER_V1",
+    methodologyVersion: "1.0.0",
+    schemaVersion: "dt26-v1.0",
+    environment: "DEMO",
+    dataMode: "DEMO",
+    effectiveFrom: effectiveFrom.toISOString(),
+    effectiveUntil: null,
+    profileRules: [],
+    riskLabelMappings: [],
+  });
+  const configHash = crypto.createHash("sha256").update(canonical).digest("hex");
+
+  await prisma.productFilterRuleSet.upsert({
+    where: {
+      ruleSetCode_versionNumber: { ruleSetCode, versionNumber },
+    },
+    update: {},
+    create: {
+      ruleSetCode,
+      versionNumber,
+      displayName: "Ruleset Penyaringan Risiko Baseline (DEMO — Draft)",
+      methodologyCode: "RISK_BASED_FILTER_V1",
+      methodologyVersion: "1.0.0",
+      schemaVersion: "dt26-v1.0",
+      status: "DRAFT",
+      environment: "DEMO",
+      dataMode: "DEMO",
+      effectiveFrom,
+      effectiveUntil: null,
+      configHash,
+      changeSummary:
+        "Draft awal PB-26 sesuai DT-26 §11. Menunggu penetapan metodologi tertulis, profile rules, dan mapping label risiko resmi sebelum review & publikasi.",
+      createdByUserId: adminId,
+    },
+  });
+}
+
 async function main() {
-  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-24)...");
+  console.log("Menjalankan seed database OrcaPedia (PB-02 s.d. PB-26)...");
   const users = await seedUsers();
   const adminId = users["admin@orcapedia.id"].id;
   const reviewerId = users["reviewer@orcapedia.id"].id;
@@ -2962,6 +3010,7 @@ async function main() {
   await seedFfsExplorerData(adminId, reviewerId);
   await seedFfsAnalysisNavData();
   await seedMutualFundCatalogueData(reviewerId);
+  await seedRiskBasedProductFilterDraft(adminId);
 
   console.log("Seed selesai dengan sukses.");
 }
