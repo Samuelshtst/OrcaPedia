@@ -777,22 +777,55 @@ export function resolveHandoffScenario(): CheckoutOfferScenario | null {
     if (pb15Raw) {
       const parsed = JSON.parse(pb15Raw) as {
         packageVersionId?: string;
+        packageCode?: string;
+        packageName?: string;
+        priceAmount?: number;
+        versionNumber?: number;
+        currentUserPlan?: string;
         source?: string;
       };
       const verId = (parsed.packageVersionId ?? "").toLowerCase();
-      if (verId.includes("premium")) {
+      const rawCode = (parsed.packageCode ?? "").toUpperCase();
+      const resolvedCode =
+        rawCode === "PREMIUM" ||
+        rawCode === "PLUS" ||
+        rawCode === "BASIC"
+          ? rawCode
+          : verId.includes("premium") ||
+              verId.endsWith("000000000004") ||
+              verId.endsWith("000000000104")
+            ? "PREMIUM"
+            : verId.includes("basic") ||
+                verId.endsWith("000000000002") ||
+                verId.endsWith("000000000102")
+              ? "BASIC"
+              : verId.includes("plus") ||
+                  verId.endsWith("000000000003") ||
+                  verId.endsWith("000000000103")
+                ? "PLUS"
+                : null;
+      const versionLabel =
+        resolvedCode && typeof parsed.versionNumber === "number"
+          ? `PKG-${resolvedCode} v${parsed.versionNumber}`
+          : parsed.packageVersionId;
+      const isUpgrade =
+        parsed.currentUserPlan &&
+        parsed.currentUserPlan.toLowerCase() !== "free";
+
+      if (resolvedCode === "PREMIUM") {
         return {
           key: "upgrade",
           orderType: "SUBSCRIPTION",
-          subscriptionAction: "UPGRADE",
+          subscriptionAction: isUpgrade ? "UPGRADE" : "NEW",
           itemType: "SUBSCRIPTION_PACKAGE",
           badgeLabel: "Langganan dari Katalog PB-15",
-          name: "Paket Premium",
+          name: parsed.packageName ? `Paket ${parsed.packageName}` : "Paket Premium",
           subtitle: "Akses penuh Level 1–3, Orca FFS Lab, dan Sonar Premium Insight.",
-          priceAmount: 30000,
+          priceAmount:
+            typeof parsed.priceAmount === "number" ? parsed.priceAmount : 30000,
           periodLabel: "30 hari",
-          currentUserPlan: "Free",
-          versionLabel: parsed.packageVersionId ?? "PKG-PREMIUM v1",
+          currentUserPlan: parsed.currentUserPlan ?? "Free",
+          versionLabel: versionLabel ?? "PKG-PREMIUM v1",
           packageVersionId: parsed.packageVersionId ?? "pkg-ver-premium-v1",
           packageCode: "PREMIUM",
           purchaseOfferVersionId: null,
@@ -808,20 +841,34 @@ export function resolveHandoffScenario(): CheckoutOfferScenario | null {
           accessScope: "SUBSCRIPTION_PERIOD",
         };
       }
-      if (verId.includes("basic")) {
+      if (resolvedCode === "BASIC") {
         return {
           ...CHECKOUT_SCENARIOS.renewal,
-          subscriptionAction: "NEW",
+          name: parsed.packageName ? `Paket ${parsed.packageName}` : CHECKOUT_SCENARIOS.renewal.name,
+          priceAmount:
+            typeof parsed.priceAmount === "number"
+              ? parsed.priceAmount
+              : CHECKOUT_SCENARIOS.renewal.priceAmount,
+          currentUserPlan: parsed.currentUserPlan ?? "Free",
+          subscriptionAction:
+            parsed.currentUserPlan?.toLowerCase() === "basic" ? "RENEWAL" : "NEW",
           badgeLabel: "Langganan dari Katalog PB-15",
-          versionLabel: parsed.packageVersionId ?? "PKG-BASIC v1",
+          versionLabel: versionLabel ?? "PKG-BASIC v1",
           packageVersionId: parsed.packageVersionId ?? "pkg-ver-basic-v1",
         };
       }
-      if (verId.includes("plus")) {
+      if (resolvedCode === "PLUS") {
         return {
           ...CHECKOUT_SCENARIOS.new,
+          name: parsed.packageName ? `Paket ${parsed.packageName}` : CHECKOUT_SCENARIOS.new.name,
+          priceAmount:
+            typeof parsed.priceAmount === "number"
+              ? parsed.priceAmount
+              : CHECKOUT_SCENARIOS.new.priceAmount,
+          currentUserPlan: parsed.currentUserPlan ?? "Free",
+          subscriptionAction: isUpgrade ? "UPGRADE" : "NEW",
           badgeLabel: "Langganan dari Katalog PB-15",
-          versionLabel: parsed.packageVersionId ?? "PKG-PLUS v1",
+          versionLabel: versionLabel ?? "PKG-PLUS v1",
           packageVersionId: parsed.packageVersionId ?? "pkg-ver-plus-v1",
         };
       }

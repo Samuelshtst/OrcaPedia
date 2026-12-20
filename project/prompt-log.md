@@ -509,3 +509,22 @@
   - `npx tsc --noEmit`: lulus tanpa galat (`EXIT:0`).
   - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT:0`, seluruh rute statis & dinamis termasuk `/ffs-lab/analysis` terkompilasi).
   - `db/schema.prisma` tidak diubah (`git status --short db` bersih; `datasource db.provider = "postgresql"` tetap terjaga).
+
+
+## 2026-12-20 — Perbaikan Bug Sesi Logout & Peringatan Login di Laman Paket Belajar (`/paket`)
+
+- **Prompt pengguna:** `Ditemukan bug. Ketika sudah login, masuk dashboard, lihat paket, ketika masuk laman paket belajar tiba-tiba log-out dan ketika mau langganan keluar peringatan "masuk untuk melanjutkan"`
+- **Akar masalah:**
+  - `modules/subscription_package_management/views/subscription-package-management-page.tsx` menginisialisasi `userScenario` secara *hardcoded* ke `"visitor"` tanpa menyinkronkan sesi aktif dari `/api/auth/session` (atau fallback `sessionStorage` `orcapedia-demo-session`) maupun paket aktif pengguna dari `/api/subscriptions`. Akibatnya, `SiteHeader` menampilkan tombol `Masuk` / `Daftar Gratis` seolah pengguna logout, dan `choosePackage()` memicu dialog `"Masuk untuk melanjutkan"` saat memilih paket berbayar.
+  - `modules/subscription_checkout_order_management/data/subscription-checkout.ts` (`resolveHandoffScenario`) hanya mencocokkan substring `"basic"`/`"plus"`/`"premium"` pada `packageVersionId`, padahal ID versi dari katalog PB-15 berbentuk UUID (`15000000-0000-4000-8000-000000000002` s.d. `...0104`), sehingga pilihan paket dari `/paket` tidak terbawa akurat ke `/checkout`.
+- **Perubahan yang dilakukan:**
+  - **`modules/subscription_package_management/views/subscription-package-management-page.tsx`:**
+    - Menambahkan sinkronisasi sesi otomatis saat mount melalui `GET /api/auth/session` (dengan fallback `sessionStorage` `orcapedia-demo-session` saat jaringan/API gagal) serta pembacaan paket aktif pengguna dari `GET /api/subscriptions` (default aman ke `FREE`).
+    - Menjaga `hasManualScenarioOverrideRef` agar perubahan manual pada dropdown simulasi tetap berfungsi, sekaligus menampilkan header autentikasi yang konsisten (badge paket, tombol `Dashboard`, dan `Akun`) serta placeholder loading singkat agar tidak terjadi *flash* tombol `Masuk` / `Daftar Gratis`.
+    - Menambahkan guard `if (sessionLoading && !currentPlan) return;` pada `choosePackage()` untuk mencegah dialog login muncul sebelum pengecekan sesi selesai.
+    - Memperkaya payload handoff `orcapedia-demo-package-handoff` dengan `packageCode`, `packageName`, `priceAmount`, `versionNumber`, dan `currentUserPlan`.
+  - **`modules/subscription_checkout_order_management/data/subscription-checkout.ts`:**
+    - Memperbarui `resolveHandoffScenario()` agar membaca `packageCode` (beserta `packageName`, `priceAmount`, `versionNumber`, `currentUserPlan`) serta mendukung pemetaan UUID demo PB-15 (`...0002`/`...0102`, `...0003`/`...0103`, `...0004`/`...0104`) selain pencocokan substring lama.
+- **Status verifikasi:**
+  - `npx tsc --noEmit`: lulus tanpa galat (`EXIT:0`).
+  - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT:0`, `102/102` halaman statis & seluruh route API terkompilasi). Catatan: percobaan pertama di sandbox gagal karena pembatasan NTFS junction point Windows (`os error 5`), dan rerun di luar sandbox berhasil penuh.

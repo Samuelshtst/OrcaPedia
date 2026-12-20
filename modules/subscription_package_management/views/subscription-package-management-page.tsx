@@ -16,7 +16,9 @@ import {
   FlaskConical,
   Info,
   Layers,
+  LayoutDashboard,
   ShieldCheck,
+  UserRound,
   Waves,
   X,
 } from "lucide-react";
@@ -51,6 +53,31 @@ type RevisedOffer = {
   price: number;
   versionId: string;
 };
+
+const DEMO_SESSION_KEY = "orcapedia-demo-session";
+const VALID_PACKAGE_CODES: PackageCode[] = ["FREE", "BASIC", "PLUS", "PREMIUM"];
+
+function isPackageCode(value: unknown): value is PackageCode {
+  return (
+    typeof value === "string" &&
+    VALID_PACKAGE_CODES.includes(value as PackageCode)
+  );
+}
+
+function readValidLocalSession(): { name?: string; expiresAt: number } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(DEMO_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { name?: string; expiresAt?: number };
+    if (typeof parsed.expiresAt !== "number" || parsed.expiresAt <= Date.now()) {
+      return null;
+    }
+    return { name: parsed.name, expiresAt: parsed.expiresAt };
+  } catch {
+    return null;
+  }
+}
 
 const benefitRows: {
   code: BenefitCode;
@@ -212,13 +239,129 @@ export function SubscriptionPackageManagementPage({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
+  const hasManualScenarioOverrideRef = useRef(false);
   const [userScenario, setUserScenario] = useState<UserScenario>("visitor");
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [authUserName, setAuthUserName] = useState<string | null>(null);
+  const [isUsingDemoOverride, setIsUsingDemoOverride] = useState(false);
   const [catalogScenario, setCatalogScenario] =
     useState<CatalogScenario>("published");
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [detailCode, setDetailCode] = useState<BenefitCode | null>(null);
   const [catalogVersion, setCatalogVersion] = useState(catalog.versionNumber);
   const [revisedOffer, setRevisedOffer] = useState<RevisedOffer | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const applyAuthenticatedFallback = (name?: string) => {
+      if (cancelled) return;
+      setAuthUserName(name && name.trim() ? name : "Pengguna");
+      if (!hasManualScenarioOverrideRef.current) {
+        setUserScenario("FREE");
+        setIsUsingDemoOverride(false);
+      }
+    };
+
+    const localSession = readValidLocalSession();
+    if (localSession) {
+      applyAuthenticatedFallback(localSession.name);
+    }
+
+    const syncSession = async () => {
+      try {
+        const res = await fetch("/api/auth/session", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            authenticated?: boolean;
+            expiresAt?: string;
+            user?: { fullName?: string; contactValue?: string };
+          };
+
+          if (cancelled) return;
+
+          if (data?.authenticated && data.user) {
+            const fullName = data.user.fullName?.trim() || "Pengguna";
+            const expMs = data.expiresAt
+              ? new Date(data.expiresAt).getTime()
+              : Date.now() + 24 * 60 * 60 * 1000;
+
+            try {
+              window.sessionStorage.setItem(
+                DEMO_SESSION_KEY,
+                JSON.stringify({
+                  name: fullName,
+                  identifier: data.user.contactValue ?? "",
+                  expiresAt: expMs,
+                }),
+              );
+            } catch {
+              // Abaikan bila sessionStorage tidak tersedia
+            }
+
+            let resolvedPlan: PackageCode = "FREE";
+            try {
+              const subRes = await fetch("/api/subscriptions", {
+                cache: "no-store",
+              });
+              if (subRes.ok) {
+                const subData = (await subRes.json()) as {
+                  ok?: boolean;
+                  subscription?: { packageCode?: string };
+                };
+                if (
+                  subData?.ok &&
+                  isPackageCode(subData.subscription?.packageCode)
+                ) {
+                  resolvedPlan = subData.subscription.packageCode;
+                }
+              }
+            } catch {
+              // Tetap gunakan paket FREE sebagai default aman bila gagal mengambil langganan
+            }
+
+            if (cancelled) return;
+            setAuthUserName(fullName);
+            if (!hasManualScenarioOverrideRef.current) {
+              setUserScenario(resolvedPlan);
+              setIsUsingDemoOverride(false);
+            }
+            return;
+          }
+
+          if (data?.authenticated === false) {
+            setAuthUserName(null);
+            if (!hasManualScenarioOverrideRef.current) {
+              setUserScenario("visitor");
+              setIsUsingDemoOverride(false);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Fallback ke sesi lokal yang valid bila permintaan jaringan gagal
+      }
+
+      const fallback = readValidLocalSession();
+      if (fallback) {
+        applyAuthenticatedFallback(fallback.name);
+      } else if (!cancelled) {
+        setAuthUserName(null);
+        if (!hasManualScenarioOverrideRef.current) {
+          setUserScenario("visitor");
+          setIsUsingDemoOverride(false);
+        }
+      }
+    };
+
+    syncSession().finally(() => {
+      if (!cancelled) setSessionLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const element = dialogRef.current;
@@ -273,6 +416,7 @@ export function SubscriptionPackageManagementPage({
   };
 
   const choosePackage = (code: PackageCode) => {
+    if (sessionLoading && !currentPlan) return;
     if (currentPlan === code) return;
     if (catalogScenario === "paid-unavailable" && code !== "FREE") return;
 
@@ -319,6 +463,11 @@ export function SubscriptionPackageManagementPage({
         "orcapedia-demo-package-handoff",
         JSON.stringify({
           packageVersionId: offer.versionId,
+          packageCode: plan.code,
+          packageName: plan.name,
+          priceAmount: offer.price,
+          versionNumber: offer.versionNumber,
+          currentUserPlan: currentPlan ? getPlan(currentPlan).name : undefined,
           source: "SUBSCRIPTION_CATALOG",
         }),
       );
@@ -378,7 +527,12 @@ export function SubscriptionPackageManagementPage({
           { label: "Paket", href: "/paket", active: true },
         ]}
         rightSlot={
-          userScenario === "visitor" ? (
+          sessionLoading && !authUserName ? (
+            <div
+              aria-hidden="true"
+              className="h-12 w-28 animate-pulse rounded-xl bg-[#E2E8F0]/70"
+            />
+          ) : userScenario === "visitor" ? (
             <div className="flex items-center gap-2">
               <Link href="/masuk" className="hidden min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB] sm:inline-flex">
                 Masuk
@@ -388,9 +542,29 @@ export function SubscriptionPackageManagementPage({
               </Link>
             </div>
           ) : (
-            <span className="rounded-full bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white">
-              {getPlan(userScenario).name} (demo)
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="hidden rounded-full bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white md:inline-flex">
+                {getPlan(userScenario).name}
+                {isUsingDemoOverride ? " (demo)" : ""}
+              </span>
+              <Link
+                href="/dashboard"
+                className="hidden min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB] sm:inline-flex"
+              >
+                <LayoutDashboard className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+                <span>Dashboard</span>
+              </Link>
+              <Link
+                href="/akun"
+                aria-label="Pengaturan Akun"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
+              >
+                <UserRound className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+                <span className="hidden sm:inline">
+                  {authUserName ? authUserName.split(" ")[0] : "Akun"}
+                </span>
+              </Link>
+            </div>
           )
         }
       />
@@ -441,9 +615,11 @@ export function SubscriptionPackageManagementPage({
             Pengguna (simulasi)
             <select
               value={userScenario}
-              onChange={(event) =>
-                setUserScenario(event.target.value as UserScenario)
-              }
+              onChange={(event) => {
+                hasManualScenarioOverrideRef.current = true;
+                setIsUsingDemoOverride(true);
+                setUserScenario(event.target.value as UserScenario);
+              }}
               className="min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-3 font-normal"
             >
               <option value="visitor">Visitor (belum masuk)</option>
@@ -469,10 +645,11 @@ export function SubscriptionPackageManagementPage({
               <option value="offer-updated">Penawaran diperbarui</option>
             </select>
           </label>
-          <p className="text-xs leading-5 text-[#78350F] md:max-w-56">
-            Peran, harga, versi, dan checkout pada halaman ini belum memakai
-            layanan backend.
-          </p>
+            <p className="text-xs leading-5 text-[#78350F] md:max-w-56">
+              {authUserName && !isUsingDemoOverride
+                ? `Tersinkron dengan sesi akun ${authUserName}. Ubah dropdown untuk menguji skenario lain.`
+                : "Harga, versi, dan checkout pada halaman ini berjalan dalam mode simulasi."}
+            </p>
         </section>
 
         {catalogScenario === "paid-unavailable" && (
