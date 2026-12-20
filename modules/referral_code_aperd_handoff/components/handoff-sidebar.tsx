@@ -85,7 +85,7 @@ export function HandoffSidebar({
               {minText}
             </p>
             {session.aperd.dataAsOf && (
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-[11px] text-[#64748B] tabular-nums">
                 per {formatShortDateId(session.aperd.dataAsOf)}
               </p>
             )}
@@ -134,14 +134,14 @@ export function HandoffSidebar({
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-[#64748B]">Ref. sesi</span>
-            <span className="font-mono text-[11px] font-medium text-[#475569]">
+            <span className="font-mono text-[11px] font-medium text-[#475569] tabular-nums">
               {session.publicReference}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-[#64748B]">Ref. korelasi</span>
-            <span className="max-w-[140px] truncate font-mono text-[11px] text-[#64748B]">
+            <span className="max-w-[140px] truncate font-mono text-[11px] text-[#64748B] tabular-nums">
               {session.correlationId}
             </span>
           </div>

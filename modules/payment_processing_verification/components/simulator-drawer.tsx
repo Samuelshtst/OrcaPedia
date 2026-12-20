@@ -145,7 +145,7 @@ export function SimulatorDrawer({
             type="button"
             onClick={onClose}
             aria-label="Tutup simulator"
-            className="grid h-10 w-10 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+            className="grid h-12 w-12 place-items-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>

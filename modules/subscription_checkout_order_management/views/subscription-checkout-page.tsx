@@ -27,7 +27,9 @@ import {
   TriangleAlert,
   Wallet,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import {
   acknowledgeSimulatedFulfillment,
   applySimulatedPaymentOutcome,
@@ -467,68 +469,34 @@ export function SubscriptionCheckoutPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* Banner DEMO / SIMULASI permanen (WF-17 §4, AC-43) */}
-      <div
-        role="status"
-        className="flex items-center justify-center gap-2 bg-[#FEF3C7] px-3 py-2 text-center text-xs font-semibold text-[#92400E]"
-      >
-        <FlaskConical className="h-4 w-4 shrink-0" strokeWidth={2} />
-        <span>
-          MODE DEMO / SIMULASI — tidak ada dana nyata yang diproses dan tidak
-          ada akses yang benar-benar diaktifkan.
-        </span>
-      </div>
+      <DemoBanner
+        label="MODE DEMO / SIMULASI"
+        description="Tidak ada dana nyata yang diproses dan tidak ada akses yang benar-benar diaktifkan."
+      />
 
-      {/* Header navigasi */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-3 px-4 py-2">
-          <BrandLogo className="py-1" />
-
-          <nav
-            aria-label="Navigasi checkout dan riwayat order"
-            className="flex items-center gap-1"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveTab("checkout")}
-              aria-current={activeTab === "checkout" ? "page" : undefined}
-              className={`inline-flex min-h-12 items-center rounded-xl px-3.5 text-sm font-semibold transition ${
-                activeTab === "checkout"
-                  ? "bg-[#F0FDFA] text-[#0D9488]"
-                  : "text-[#475569] hover:bg-[#F9FAFB]"
-              }`}
-            >
-              Checkout
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("history")}
-              aria-current={activeTab === "history" ? "page" : undefined}
-              className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition ${
-                activeTab === "history"
-                  ? "bg-[#F0FDFA] text-[#0D9488]"
-                  : "text-[#475569] hover:bg-[#F9FAFB]"
-              }`}
-            >
-              <span>Riwayat Order</span>
+      <SiteHeader
+        ariaLabel="Navigasi checkout dan riwayat order"
+        navItems={[
+          {
+            label: "Checkout",
+            onClick: () => setActiveTab("checkout"),
+            active: activeTab === "checkout",
+          },
+          {
+            label: "Riwayat Order",
+            onClick: () => setActiveTab("history"),
+            active: activeTab === "history",
+            badge: (
               <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#0F172A]/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-[#0F172A]">
                 {orders.length}
               </span>
-            </button>
-            <Link
-              href="/paket"
-              className="hidden min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB] md:inline-flex"
-            >
-              Katalog Paket
-            </Link>
-            <Link
-              href="/dashboard"
-              className="hidden min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB] md:inline-flex"
-            >
-              Dashboard
-            </Link>
-          </nav>
-
-          <div className="ml-auto flex items-center gap-2.5">
+            ),
+          },
+          { label: "Katalog Paket", href: "/paket" },
+          { label: "Dashboard", href: "/dashboard" },
+        ]}
+        rightSlot={
+          <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center rounded-full bg-[#F0FDFA] px-2.5 py-1 text-xs font-semibold text-[#0D9488]">
               {offer.currentUserPlan}
             </span>
@@ -539,8 +507,8 @@ export function SubscriptionCheckoutPage() {
               <span>Nadia K.</span>
             </span>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Konten utama */}
       <main
@@ -597,8 +565,8 @@ export function SubscriptionCheckoutPage() {
             </ol>
 
             {/* Panel Simulasi (khusus demo) */}
-            <details className="mb-5 rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-4">
-              <summary className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-semibold text-[#0F172A]">
+            <details className="mb-5 rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-4 py-2">
+              <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-[#0F172A]">
                 <SlidersHorizontal
                   className="h-4 w-4 text-[#0D9488]"
                   strokeWidth={2}
@@ -729,7 +697,7 @@ export function SubscriptionCheckoutPage() {
                               <p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">
                                 {offer.badgeLabel}
                               </p>
-                              <h1 className="mt-1 font-heading text-2xl font-bold leading-tight text-[#0F172A] sm:text-[28px]">
+                              <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
                                 {offer.name}
                               </h1>
                               <p className="mt-1 text-sm leading-relaxed text-[#475569]">
@@ -1334,8 +1302,8 @@ export function SubscriptionCheckoutPage() {
                         )}
 
                         {/* Timeline append-only order_status_history */}
-                        <details className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-                          <summary className="min-h-8 cursor-pointer text-sm font-semibold text-[#0F172A]">
+                        <details className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
+                          <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold tabular-nums text-[#0F172A]">
                             Riwayat status order ({activeOrder.history.length})
                           </summary>
                           <ol className="ml-2 mt-3 space-y-2.5 border-l-2 border-[#E2E8F0] pl-4 text-sm">
@@ -1420,8 +1388,8 @@ export function SubscriptionCheckoutPage() {
                           </div>
                         </section>
 
-                        <details className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-                          <summary className="min-h-8 cursor-pointer text-sm font-semibold text-[#0F172A]">
+                        <details className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
+                          <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold tabular-nums text-[#0F172A]">
                             Riwayat status order ({activeOrder.history.length})
                           </summary>
                           <ol className="ml-2 mt-3 space-y-2.5 border-l-2 border-[#E2E8F0] pl-4 text-sm">
@@ -1524,22 +1492,16 @@ export function SubscriptionCheckoutPage() {
       </main>
 
       {/* Footer kepatuhan */}
-      <footer className="mt-auto bg-[#0F172A] text-slate-300">
-        <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-8 md:grid-cols-[auto_1fr]">
-          <BrandLogo reverse />
-          <p className="text-xs leading-relaxed">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-            OrcaPedia{" "}
-            <strong className="text-white">
-              tidak menghimpun dana masyarakat
-            </strong>
-            , bukan APERD/Manajer Investasi, dan bukan penjual efek. Pembayaran
-            di halaman ini hanya untuk layanan edukasi OrcaPedia — bukan
-            pembelian unit penyertaan reksa dana. Kinerja masa lalu tidak
-            menjamin kinerja masa depan. Invoice dan receipt bukan faktur pajak.
+      <ComplianceFooter
+        className="mt-auto"
+        extraNote={
+          <p>
+            Pembayaran di halaman ini hanya untuk layanan edukasi OrcaPedia —
+            bukan pembelian unit penyertaan reksa dana. Invoice dan receipt
+            bukan faktur pajak.
           </p>
-        </div>
-      </footer>
+        }
+      />
 
       {/* Drawer & Modals */}
       <OrderDetailDrawer

@@ -91,7 +91,7 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
         if (nextAttempts >= 5) setRateLimitSeconds(30);
-        setCredentialsError(data.message ?? "Email/nomor HP atau kata sandi tidak sesuai. Periksa lagi, ya.");
+        setCredentialsError(data.message ?? "Email/nomor HP atau kata sandi tidak sesuai. Silakan periksa kembali.");
         return;
       }
 
@@ -153,21 +153,21 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
                 ? "border-[#F59E0B]/40 bg-[#F59E0B]/10"
                 : "border-[#80CBC4]/50 bg-[#80CBC4]/10"
             }`} role="status">
-              {banner === "ended" && <p>Sesimu berakhir demi keamanan. Masuk lagi untuk melanjutkan.</p>}
-              {banner === "required" && <p>Masuk dulu untuk membuka materi Level 2.</p>}
+              {banner === "ended" && <p>Sesi Anda berakhir demi keamanan. Silakan masuk kembali untuk melanjutkan.</p>}
+              {banner === "required" && <p>Silakan masuk terlebih dahulu untuk membuka materi Level 2.</p>}
               {banner === "pending" && (
                 <>
-                  <p className="font-semibold">Akunmu belum terverifikasi.</p>
+                  <p className="font-semibold">Akun Anda masih Menunggu Verifikasi.</p>
                   <p className="mt-1">Selesaikan verifikasi kontak untuk masuk.</p>
-                  <a href="/daftar" className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">Lanjutkan verifikasi</a>
+                  <Link href="/daftar" className="mt-3 inline-flex min-h-12 items-center font-semibold text-[#0D9488]">Lanjutkan verifikasi</Link>
                 </>
               )}
               {banner === "suspended" && <p>Akun ini sedang tidak dapat digunakan. Hubungi bantuan OrcaPedia untuk informasi lebih lanjut.</p>}
             </div>
           )}
 
-          <h1 className="font-heading text-[28px] font-bold leading-tight md:text-3xl">Masuk ke OrcaPedia</h1>
-          <p className="mt-2 text-sm text-[#475569]">Lanjutkan belajar dan buka progresmu.</p>
+          <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">Masuk ke OrcaPedia</h1>
+          <p className="mt-2 text-sm text-[#475569]">Lanjutkan belajar dan buka progres Anda.</p>
 
           <form className="mt-7 space-y-5" noValidate onSubmit={submit}>
             <div>
@@ -198,8 +198,8 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
                   className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-12 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25"
                   autoComplete="current-password"
                 />
-                <button type="button" className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-lg text-[#475569]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                <button type="button" className="absolute right-0 top-0 grid h-12 w-12 place-items-center rounded-xl text-[#475569] hover:text-[#0F172A]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
+                  {showPassword ? <EyeOff className="h-5 w-5" strokeWidth={2} /> : <Eye className="h-5 w-5" strokeWidth={2} />}
                 </button>
               </div>
               {passwordError && <p id="password-error" className="mt-1.5 text-[13px] text-[#92400E]">{passwordError}</p>}
@@ -225,18 +225,21 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
               </p>
             )}
 
-            <button type="submit" disabled={loading || rateLimitSeconds > 0} className="min-h-12 w-full rounded-xl bg-[#0D9488] px-5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={loading || rateLimitSeconds > 0} className="min-h-12 w-full rounded-xl bg-[#0D9488] px-5 font-semibold tabular-nums text-white hover:bg-[#0F766E] disabled:cursor-not-allowed disabled:opacity-50">
               {loading ? "Memproses..." : rateLimitSeconds > 0 ? `Coba lagi dalam ${formatTime(rateLimitSeconds)}` : "Masuk"}
             </button>
           </form>
 
           <p className="mt-5 text-center text-sm text-[#475569]">
-            Belum punya akun? <a href="/daftar" className="font-semibold text-[#0D9488]">Daftar</a>
+            Belum punya akun?{" "}
+            <Link href="/daftar" className="inline-flex min-h-12 items-center px-1 font-semibold text-[#0D9488]">
+              Daftar Gratis
+            </Link>
           </p>
 
-          <details className="mt-8 rounded-xl border border-[#E2E8F0] bg-white p-4">
-            <summary className="cursor-pointer text-sm font-semibold">Akun Seed Database (skenario uji)</summary>
-            <div className="mt-3 grid gap-2 text-xs text-[#475569]">
+          <details className="mt-8 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2">
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Akun Seed Database (skenario uji)</summary>
+            <div className="grid gap-2 pb-2 pt-1 text-xs text-[#475569]">
               <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("raka@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Aktif (DB): <b>raka@orcapedia.id</b> / <code>OrcaBelajar1!</code></button>
               <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("admin@orcapedia.id"); setPassword("OrcaAdmin1!"); }}>Admin (DB): <b>admin@orcapedia.id</b> / <code>OrcaAdmin1!</code></button>
               <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("pending@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Menunggu Verifikasi (DB): <b>pending@orcapedia.id</b></button>
@@ -244,6 +247,9 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
               <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("gagal@orcapedia.id")}>Simulasi Gagal Sistem: <b>gagal@orcapedia.id</b></button>
             </div>
           </details>
+          <footer className="mt-10 border-t border-[#E2E8F0] pt-5 text-xs leading-relaxed text-[#475569] lg:hidden">
+            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+          </footer>
         </div>
       </section>
     </main>

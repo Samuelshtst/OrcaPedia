@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ChevronRight,
-  FlaskConical,
   Info,
   LayoutGrid,
   ShieldCheck,
@@ -15,7 +14,9 @@ import {
   Table2,
   UserRoundCheck,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 import type {
   ComparisonProviderRowDTO,
@@ -224,91 +225,70 @@ export function MultiAperdComparisonPage({
   const showNotFound = prototypeMode ? protoScenario === "unpub" : notFound;
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] font-sans text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] font-sans text-[#0F172A]">
       {/* Banner DEMO permanen */}
-      <div className="flex items-center justify-center gap-2 bg-[#FEF3C7] px-3 py-1.5 text-center text-xs font-semibold text-[#92400E]">
-        <FlaskConical
-          className="h-4 w-4 shrink-0"
-          strokeWidth={2}
-          aria-hidden="true"
-        />
-        <span>
-          DATA DEMO / SIMULASI — nama APERD, ketentuan, dan sumber di halaman ini
-          bersifat simulasi sebelum kerja sama mitra aktif.
-        </span>
-      </div>
+      <DemoBanner
+        label="DATA DEMO / SIMULASI"
+        description="Nama APERD, ketentuan, dan sumber di halaman ini bersifat simulasi sebelum kerja sama mitra aktif."
+      />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-          <BrandLogo />
-          <nav
-            aria-label="Navigasi utama"
-            className="ml-4 hidden items-center gap-1 text-sm font-semibold text-[#475569] md:flex"
-          >
+      <SiteHeader
+        navItems={[
+          { label: "Katalog", href: "/katalog", active: true },
+          { label: "Filter Risiko", href: "/katalog/filter-risiko" },
+          { label: "Belajar", href: "/education" },
+          { label: "FFS Lab", href: "/ffs-lab" },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          isUserLoggedIn ? (
             <Link
-              href="/foundation"
-              className="inline-flex min-h-[48px] items-center rounded-xl px-3.5 hover:bg-[#F1F5F9]"
+              href="/dashboard"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3.5 text-xs font-semibold text-[#0F766E] transition hover:bg-[#0D9488]/15"
             >
-              Belajar
+              <UserRoundCheck
+                className="h-4 w-4"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Terdaftar</span>
             </Link>
-            <Link
-              href="/katalog"
-              className="inline-flex min-h-[48px] items-center rounded-xl bg-[#0F172A] px-3.5 text-white"
-            >
-              Katalog Produk
-            </Link>
-            <Link
-              href="/ffs-lab"
-              className="inline-flex min-h-[48px] items-center rounded-xl px-3.5 hover:bg-[#F1F5F9]"
-            >
-              FFS Lab
-            </Link>
-          </nav>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link
+                href="/masuk"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
+              >
+                Masuk
+              </Link>
+              <Link
+                href="/daftar"
+                className="hidden min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0F766E] sm:inline-flex"
+              >
+                Daftar Gratis
+              </Link>
+            </div>
+          )
+        }
+      />
 
-          <div className="ml-auto flex items-center gap-2">
-            {isUserLoggedIn ? (
-              <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">
-                <UserRoundCheck
-                  className="h-3.5 w-3.5"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <span>Terdaftar</span>
-              </span>
-            ) : (
-              <>
-                <Link
-                  href="/masuk"
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-                >
-                  Masuk
-                </Link>
-                <Link
-                  href="/daftar"
-                  className="hidden min-h-[48px] items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E] sm:inline-flex"
-                >
-                  Daftar Gratis
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-6" aria-live="polite">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6" aria-live="polite">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
           className="flex flex-wrap items-center gap-1.5 text-xs text-[#475569]"
         >
-          <Link href="/katalog" className="font-medium hover:text-[#0D9488]">
+          <Link
+            href="/katalog"
+            className="inline-flex min-h-12 items-center font-medium hover:text-[#0D9488]"
+          >
             Katalog Produk
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           <Link
             href={detailBackHref}
-            className="font-medium hover:text-[#0D9488]"
+            className="inline-flex min-h-12 items-center font-medium hover:text-[#0D9488]"
           >
             Detail Produk
           </Link>
@@ -317,13 +297,13 @@ export function MultiAperdComparisonPage({
         </nav>
 
         {/* Kepala Produk */}
-        <section className="mt-3 rounded-2xl border border-[#E2E8F0] bg-white p-5">
+        <section className="mt-2 rounded-2xl border border-[#E2E8F0] bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="font-heading text-xs font-bold uppercase tracking-wider text-[#0D9488]">
                 Bandingkan ketersediaan APERD
               </p>
-              <h1 className="mt-1 font-heading text-2xl font-bold leading-tight text-[#0F172A] md:text-3xl">
+              <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
                 {effectiveData
                   ? effectiveData.productContext.productName
                   : "Perbandingan Multi-APERD"}
@@ -456,8 +436,8 @@ export function MultiAperdComparisonPage({
                     }
                     className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
                   >
-                    <option value="1">Registered User</option>
-                    <option value="0">Visitor</option>
+                    <option value="1">Pengguna Terdaftar</option>
+                    <option value="0">Pengunjung</option>
                   </select>
                 </label>
               </>
@@ -557,7 +537,7 @@ export function MultiAperdComparisonPage({
                       type="button"
                       aria-pressed={viewMode === "table"}
                       onClick={() => setViewMode("table")}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                      className={`inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition ${
                         viewMode === "table"
                           ? "bg-[#0F172A] text-white"
                           : "text-[#475569] hover:bg-[#F1F5F9]"
@@ -574,7 +554,7 @@ export function MultiAperdComparisonPage({
                       type="button"
                       aria-pressed={viewMode === "cards"}
                       onClick={() => setViewMode("cards")}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                      className={`inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition ${
                         viewMode === "cards"
                           ? "bg-[#0F172A] text-white"
                           : "text-[#475569] hover:bg-[#F1F5F9]"
@@ -726,22 +706,7 @@ export function MultiAperdComparisonPage({
       </main>
 
       {/* Footer Kepatuhan */}
-      <footer className="mt-10 bg-[#0F172A] text-[#CBD5E1]">
-        <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-8 md:grid-cols-[auto_1fr]">
-          <BrandLogo reverse />
-          <p className="text-xs leading-relaxed">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-            OrcaPedia{" "}
-            <strong className="font-semibold text-white">
-              tidak menghimpun dana masyarakat
-            </strong>
-            , bukan APERD atau Manajer Investasi, dan bukan penjual efek.
-            Registrasi, KYC, pembukaan rekening, dan transaksi dilakukan di
-            APERD. Perbandingan ini bersifat informasional dan bukan rekomendasi
-            investasi. Kinerja masa lalu tidak menjamin kinerja masa depan.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter />
 
       <HandoffSummaryModal
         productName={

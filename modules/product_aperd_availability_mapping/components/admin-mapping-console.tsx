@@ -741,9 +741,12 @@ export function AdminMappingConsole({
               <AvailabilityStatusBadge status={detail.mapping.effectiveStatus} />
             </div>
 
-            <h3 className="mt-4 text-sm font-semibold text-[#0F172A]">
+            <h3 className="mt-4 font-heading text-sm font-semibold text-[#0F172A]">
               Ketentuan (versi{" "}
-              {detail.termsVersions[0]?.versionNumber ?? "belum ada"})
+              <span className="tabular-nums">
+                {detail.termsVersions[0]?.versionNumber ?? "belum ada"}
+              </span>
+              )
             </h3>
             {detail.termsVersions[0] ? (
               <dl className="mt-1.5 space-y-1 text-sm">
@@ -772,7 +775,7 @@ export function AdminMappingConsole({
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-[#475569]">Status biaya</dt>
-                  <dd className="text-[#0F172A]">
+                  <dd className="text-[#0F172A] tabular-nums">
                     {detail.termsVersions[0].feeTermsStatus === "PROVIDED"
                       ? detail.termsVersions[0].feeComponents
                           ?.map((f) =>
@@ -797,8 +800,8 @@ export function AdminMappingConsole({
               Rp0.
             </p>
 
-            <h3 className="mt-4 text-sm font-semibold text-[#0F172A]">
-              Bukti Sumber ({detail.sources.length})
+            <h3 className="mt-4 font-heading text-sm font-semibold text-[#0F172A]">
+              Bukti Sumber (<span className="tabular-nums">{detail.sources.length}</span>)
             </h3>
             {detail.sources.length === 0 ? (
               <p className="mt-1 text-sm text-[#64748B]">Belum ada bukti.</p>

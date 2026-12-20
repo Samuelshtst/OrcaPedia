@@ -18,7 +18,7 @@ export function SectionOperational({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Operasional (Hanya Baca)
           </h1>
           <p className="mt-1 text-sm text-[#475569]">

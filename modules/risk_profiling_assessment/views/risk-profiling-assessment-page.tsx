@@ -9,12 +9,14 @@ import {
   ChevronDown,
   CircleAlert,
   Clock3,
+  LayoutDashboard,
   LockKeyhole,
-  LogOut,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 
 type Screen = "intro" | "question" | "review" | "submitted";
 type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
@@ -309,16 +311,21 @@ export function RiskProfilingAssessmentPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-6 px-4">
-          <BrandLogo />
-          <nav className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex" aria-label="Navigasi utama">
-            <button type="button" onClick={() => router.push("/foundation")} className="min-h-12 content-center">Belajar</button>
-            <button type="button" onClick={() => router.push("/#bandingkan")} className="min-h-12 content-center">Bandingkan</button>
-            <button type="button" onClick={() => router.push("/paket")} className="min-h-12 content-center">Langganan</button>
-          </nav>
-          <div className="relative ml-auto">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="MODE DEMO"
+        description="Jawaban asesmen disimpan untuk personalisasi edukasi OrcaPedia."
+      />
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Asesmen", href: "/asesmen", active: true },
+          { label: "Belajar", href: "/foundation" },
+          { label: "Katalog", href: "/katalog" },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          <div className="relative">
             <button
               type="button"
               className="flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold"
@@ -329,33 +336,33 @@ export function RiskProfilingAssessmentPage() {
                 {userName.slice(0, 1).toUpperCase()}
               </span>
               <span className="hidden sm:inline">{userName}</span>
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-4 w-4" strokeWidth={2} />
             </button>
             {accountMenuOpen && (
               <div className="absolute right-0 mt-1 w-48 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
                 <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[#F9FAFB]" onClick={() => router.push("/akun")}>
-                  <UserRound className="h-4 w-4" /> Akun Saya
+                  <UserRound className="h-4 w-4" strokeWidth={2} /> Akun Saya
                 </button>
                 <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[#F9FAFB]" onClick={() => router.push("/dashboard")}>
-                  <LogOut className="h-4 w-4" /> Ke Dashboard
+                  <LayoutDashboard className="h-4 w-4" strokeWidth={2} /> Ke Dashboard
                 </button>
               </div>
             )}
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {screen === "intro" && (
-        <main className="mx-auto max-w-5xl px-4 py-8 md:py-12">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:py-12">
           <div className="mb-6">
             <button type="button" onClick={() => router.push("/dashboard")} className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#475569]">
-              <ArrowLeft className="h-4 w-4" /> Kembali ke Dashboard
+              <ArrowLeft className="h-4 w-4" strokeWidth={2} /> Kembali ke Dashboard
             </button>
           </div>
           <div className="grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 md:p-8">
               <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">Asesmen profil risiko</span>
-              <h1 className="mt-5 font-heading text-3xl font-bold md:text-4xl">Kenali cara pandang Anda terhadap risiko</h1>
+              <h1 className="mt-5 font-heading text-[28px] font-bold leading-tight md:text-4xl">Kenali cara pandang Anda terhadap risiko</h1>
               <p className="mt-3 max-w-2xl text-base leading-7 text-[#475569]">
                 Enam pertanyaan singkat untuk mengenali cara pandang Anda terhadap risiko. Tidak ada jawaban benar atau salah.
               </p>
@@ -468,16 +475,16 @@ export function RiskProfilingAssessmentPage() {
             </div>
           </section>
 
-          <nav className="mt-5 flex justify-center gap-2" aria-label="Navigator pertanyaan">
+          <nav className="mt-5 flex flex-wrap justify-center gap-2" aria-label="Navigator pertanyaan">
             {QUESTIONS.map((question, index) => (
               <button
                 key={question.id}
                 type="button"
                 onClick={() => setQuestionIndex(index)}
-                className={`grid h-11 w-11 place-items-center rounded-full border text-sm font-semibold tabular-nums ${index === questionIndex ? "border-[#0F172A] bg-[#0F172A] text-white" : attempt.answers[question.id] ? "border-[#80CBC4] bg-[#80CBC4]/15 text-[#0D9488]" : "border-[#E2E8F0] bg-white text-[#475569]"}`}
+                className={`grid h-12 w-12 place-items-center rounded-full border text-sm font-semibold tabular-nums ${index === questionIndex ? "border-[#0F172A] bg-[#0F172A] text-white" : attempt.answers[question.id] ? "border-[#80CBC4] bg-[#80CBC4]/15 text-[#0D9488]" : "border-[#E2E8F0] bg-white text-[#475569]"}`}
                 aria-label={`Pertanyaan ${index + 1}${attempt.answers[question.id] ? ", terjawab" : ", belum dijawab"}`}
               >
-                {attempt.answers[question.id] ? <Check className="h-4 w-4" /> : index + 1}
+                {attempt.answers[question.id] ? <Check className="h-4 w-4" strokeWidth={2} /> : index + 1}
               </button>
             ))}
           </nav>
@@ -490,10 +497,10 @@ export function RiskProfilingAssessmentPage() {
           <button type="button" onClick={() => setScreen("question")} className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#475569]">
             <ArrowLeft className="h-4 w-4" /> Kembali ke pertanyaan
           </button>
-          <h1 className="mt-3 font-heading text-3xl font-bold">Tinjau jawaban</h1>
+          <h1 className="mt-3 font-heading text-[28px] font-bold leading-tight md:text-4xl">Tinjau jawaban</h1>
           {unanswered.length > 0 ? (
             <div className="mt-5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4">
-              <p className="text-sm font-semibold text-[#92400E]">Masih ada {unanswered.length} pertanyaan yang belum dijawab.</p>
+              <p className="text-sm font-semibold tabular-nums text-[#92400E]">Masih ada {unanswered.length} pertanyaan yang belum dijawab.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {unanswered.map((question) => (
                   <button key={question.id} type="button" className="min-h-12 rounded-lg border border-[#F59E0B]/40 bg-white px-3 text-sm font-semibold" onClick={() => { setQuestionIndex(QUESTIONS.indexOf(question)); setScreen("question"); }}>
@@ -531,20 +538,20 @@ export function RiskProfilingAssessmentPage() {
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#0D9488]/10">
               <Check className="h-8 w-8 text-[#0D9488]" />
             </div>
-            <h1 className="mt-5 font-heading text-3xl font-bold">Jawabanmu sudah terkirim dan terkunci</h1>
+            <h1 className="mt-5 font-heading text-[28px] font-bold leading-tight md:text-4xl">Jawaban Anda sudah terkirim dan terkunci</h1>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[#475569]">
               Hasil penilaian akan ditampilkan pada tahap berikutnya. Asesmen ini hanya mengumpulkan jawaban untuk personalisasi edukasi.
             </p>
             <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] px-4 py-2 text-sm">
-              <Clock3 className="h-4 w-4 text-[#475569]" />
+              <Clock3 className="h-4 w-4 text-[#475569]" strokeWidth={2} />
               <span className="text-[#475569]">Terkirim</span>
               <span className="font-semibold tabular-nums">{formatTime(attempt.submittedAt)}</span>
             </div>
             <button type="button" className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/penilaian-risiko")}>
               Lihat pemrosesan hasil
             </button>
-            <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-4 text-left">
-              <summary className="cursor-pointer text-sm font-semibold text-[#0F172A]">
+            <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] px-4 py-2 text-left">
+              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-[#0F172A]">
                 Lihat ringkasan jawaban terkunci (read-only)
               </summary>
               <dl className="mt-3 space-y-2 text-xs text-[#475569]">
@@ -561,9 +568,7 @@ export function RiskProfilingAssessmentPage() {
         </main>
       )}
 
-      <footer className="border-t border-[#E2E8F0] px-4 py-5 text-center text-xs leading-5 text-[#475569]">
-        OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-      </footer>
+      <ComplianceFooter />
 
       <dialog ref={confirmRef} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 text-[#0F172A]">
         <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F59E0B]/15">

@@ -14,7 +14,9 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import {
   formatIndonesianDate,
   formatRupiah,
@@ -85,52 +87,35 @@ export function MyLibraryPage() {
     viewMode === "subscription_expired" || scenario === "BASIC_EXPIRED";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F9FAFB] pb-20 text-[#0F172A] md:pb-0">
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <BrandLogo />
-          <nav
-            className="hidden items-center gap-1 md:flex"
-            aria-label="Navigasi utama"
-          >
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/belajar/level-3"
-              className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-            >
-              Belajar
-            </Link>
-            <Link
-              href="/my-library"
-              aria-current="page"
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#0D9488]/10 px-3 text-sm font-semibold text-[#0D9488]"
-            >
-              <span>My Library</span>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Kepemilikan konten satuan PB-16 berjalan di lingkungan simulasi browser."
+      />
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Belajar", href: "/belajar/level-3" },
+          {
+            label: "My Library",
+            href: "/my-library",
+            active: true,
+            badge: (
               <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#0D9488] px-1.5 py-0.5 text-xs font-bold tabular-nums text-white">
                 {activeCount}
               </span>
-            </Link>
-            <Link
-              href="/paket"
-              className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-            >
-              Paket
-            </Link>
-          </nav>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex min-h-10 items-center rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 text-xs font-semibold text-[#0F172A]">
-              {getPackageLabel(
-                isSubscriptionExpiredBanner ? "BASIC_EXPIRED" : scenario,
-              )}
-            </span>
-          </div>
-        </div>
-      </header>
+            ),
+          },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          <span className="inline-flex min-h-10 items-center rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 text-xs font-semibold text-[#0F172A]">
+            {getPackageLabel(
+              isSubscriptionExpiredBanner ? "BASIC_EXPIRED" : scenario,
+            )}
+          </span>
+        }
+      />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -138,7 +123,7 @@ export function MyLibraryPage() {
             <p className="text-sm font-semibold text-[#0D9488]">
               PB-16 · Kepemilikan Satuan
             </p>
-            <h1 className="mt-1 font-heading text-3xl font-bold md:text-4xl">
+            <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               My Library
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] leading-7 text-[#475569]">
@@ -496,14 +481,7 @@ export function MyLibraryPage() {
         </div>
       </main>
 
-      <footer className="border-t border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs leading-5 text-[#475569] sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-semibold text-[#0F172A]">OrcaPedia</p>
-          <p>
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter bottomClearanceClass="pb-20 md:pb-8" />
 
       {/* Mobile Bottom Navigation (WF-16 §4) */}
       <nav
@@ -528,7 +506,7 @@ export function MyLibraryPage() {
           <Link
             href="/my-library"
             aria-current="page"
-            className="flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-[#0D9488]"
+            className="flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold tabular-nums text-[#0D9488]"
           >
             <Library className="h-4 w-4" strokeWidth={2} />
             <span>My Library ({activeCount})</span>

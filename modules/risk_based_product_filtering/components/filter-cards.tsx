@@ -55,7 +55,7 @@ export function FilteredProductCard({
           <button
             type="button"
             onClick={() => onOpenWarning(ev.warningDetail!, item.productName)}
-            className="mt-1 inline-flex min-h-[40px] items-center gap-1 font-semibold text-[#92400E] underline underline-offset-2 hover:text-[#78350F]"
+            className="mt-1 inline-flex min-h-12 items-center gap-1 font-semibold text-[#92400E] underline underline-offset-2 hover:text-[#78350F]"
           >
             <HelpCircle className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>Mengapa peringatan ini?</span>

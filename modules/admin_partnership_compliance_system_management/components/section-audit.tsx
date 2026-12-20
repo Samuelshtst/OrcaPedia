@@ -32,7 +32,7 @@ export function SectionAudit({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">Audit Log</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">Audit Log</h1>
           <p className="mt-1 text-sm text-[#475569]">
             Append-only. Tidak ada tombol ubah atau hapus; koreksi dicatat sebagai event baru.
             Data sensitif tidak pernah dicatat.

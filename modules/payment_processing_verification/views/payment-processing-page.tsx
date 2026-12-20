@@ -19,7 +19,9 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import { formatRupiah } from "@/shared/lib/format";
 import type {
   PaymentAttemptDTO,
@@ -386,36 +388,30 @@ export function PaymentProcessingPage() {
     latestAttempt?.paymentStatus === "SUCCESS" && !latestAttempt.latePayment;
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] pb-28 text-[#0F172A] lg:pb-12">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* C1 Demo Banner */}
       {(!context || context.isDemoMode) && (
-        <div className="bg-[#0F172A] text-white text-xs sm:text-[13px]">
-          <div className="mx-auto flex max-w-6xl items-start gap-2 px-4 py-2">
-            <FlaskConical
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]"
-              strokeWidth={2}
-            />
-            <p>
-              <strong className="text-[#F59E0B]">MODE DEMO / SIMULASI</strong> —
-              Tidak ada dana nyata yang berpindah dan transaksi ini tidak memberi
-              akses produksi. Seluruh verifikasi berjalan di lingkungan simulasi.
-            </p>
-          </div>
-        </div>
+        <DemoBanner
+          label="MODE DEMO / SIMULASI"
+          description="Tidak ada dana nyata yang berpindah dan transaksi ini tidak memberi akses produksi."
+        />
       )}
 
       {/* C2 Header + Stepper + User Chip */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <BrandLogo />
-
+      <SiteHeader
+        navItems={[
+          { label: "Checkout", href: "/checkout" },
+          { label: "Pembayaran", href: "/pembayaran", active: true },
+          { label: "Langganan", href: "/akun/langganan" },
+        ]}
+        centerSlot={
           <ol
-            className="hidden items-center gap-2 text-xs sm:flex"
+            className="hidden items-center gap-2 text-xs lg:flex"
             aria-label="Alur pembayaran"
           >
             <li className="flex items-center gap-1.5 font-medium text-[#0D9488]">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-teal-50 text-[#0D9488] ring-1 ring-teal-200">
-                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0D9488]/10 text-[#0D9488] ring-1 ring-[#0D9488]/30">
+                <Check className="h-3.5 w-3.5" strokeWidth={2} />
               </span>
               Pesanan
             </li>
@@ -428,13 +424,13 @@ export function PaymentProcessingPage() {
               }`}
             >
               <span
-                className={`grid h-6 w-6 place-items-center rounded-full text-xs ${
+                className={`grid h-6 w-6 place-items-center rounded-full text-xs tabular-nums ${
                   isSuccessStep
-                    ? "bg-teal-50 text-[#0D9488] ring-1 ring-teal-200"
+                    ? "bg-[#0D9488]/10 text-[#0D9488] ring-1 ring-[#0D9488]/30"
                     : "bg-[#0F172A] text-white"
                 }`}
               >
-                {isSuccessStep ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : "2"}
+                {isSuccessStep ? <Check className="h-3.5 w-3.5" strokeWidth={2} /> : "2"}
               </span>
               Pembayaran
             </li>
@@ -447,7 +443,7 @@ export function PaymentProcessingPage() {
               }`}
             >
               <span
-                className={`grid h-6 w-6 place-items-center rounded-full text-xs ${
+                className={`grid h-6 w-6 place-items-center rounded-full text-xs tabular-nums ${
                   isSuccessStep
                     ? "bg-[#0D9488] text-white"
                     : "border border-[#E2E8F0] text-[#475569]"
@@ -458,8 +454,9 @@ export function PaymentProcessingPage() {
               Selesai
             </li>
           </ol>
-
-          {context?.user ? (
+        }
+        rightSlot={
+          context?.user ? (
             <div className="flex items-center gap-2 text-sm">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F172A] text-xs font-semibold text-white">
                 {getInitials(context.user.fullName)}
@@ -476,17 +473,17 @@ export function PaymentProcessingPage() {
           ) : (
             <Link
               href="/masuk"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0F172A] hover:bg-slate-50"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
             >
               <LogIn className="h-4 w-4" strokeWidth={2} />
               Masuk
             </Link>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 pt-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6">
         {loading ? (
           <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
             <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6">
@@ -572,7 +569,7 @@ export function PaymentProcessingPage() {
                 <div>
                   <h1
                     id="pb19-heading"
-                    className="font-heading text-2xl font-bold leading-tight text-[#0F172A] lg:text-4xl"
+                    className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl"
                   >
                     Pembayaran
                   </h1>
@@ -687,7 +684,7 @@ export function PaymentProcessingPage() {
                         onClick={() =>
                           setAlerts((prev) => prev.filter((x) => x.id !== al.id))
                         }
-                        className="text-xs font-semibold underline opacity-75 hover:opacity-100"
+                        className="inline-flex min-h-12 shrink-0 items-center px-2 text-xs font-semibold underline opacity-85 hover:opacity-100"
                       >
                         Tutup
                       </button>
@@ -1038,16 +1035,10 @@ export function PaymentProcessingPage() {
       )}
 
       {/* C20 Footer Kepatuhan */}
-      <footer className="mt-14 bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-5 px-4 py-8 sm:flex-row sm:items-center">
-          <BrandLogo reverse />
-          <p className="max-w-xl text-xs leading-relaxed text-slate-300">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-            OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-            Kinerja masa lalu tidak menjamin kinerja masa depan.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter
+        className="mt-14"
+        bottomClearanceClass="pb-28 lg:pb-8"
+      />
     </div>
   );
 }

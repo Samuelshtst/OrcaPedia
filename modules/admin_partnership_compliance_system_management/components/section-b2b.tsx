@@ -10,7 +10,7 @@ export function SectionB2b({ data }: { data: B2bOverviewDTO }) {
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-heading text-2xl font-bold text-[#0F172A]">Kemitraan B2B</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">Kemitraan B2B</h1>
             <p className="mt-1 text-sm text-[#475569]">
               Program literasi & edukasi reksa dana institusional (Phase 3).
             </p>
@@ -39,7 +39,7 @@ export function SectionB2b({ data }: { data: B2bOverviewDTO }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">Kemitraan B2B</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">Kemitraan B2B</h1>
           <p className="mt-1 text-sm text-[#475569]">
             Institusi mitra, perjanjian, program edukasi, dan pelabelan sponsorship (simulasi Phase 3).
           </p>

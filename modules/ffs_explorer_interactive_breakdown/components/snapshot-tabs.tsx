@@ -198,49 +198,53 @@ export function SnapshotTabs({
           })}
         </div>
 
-        <table className="mt-4 w-full text-sm">
-          <caption className="sr-only">Alokasi aset</caption>
-          <thead className="text-left text-xs text-[#475569]">
-            <tr>
-              <th className="py-2 font-semibold">Kategori</th>
-              <th className="py-2 text-right font-semibold">Bobot</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.allocations.map((a, idx) => {
-              const color = ALLOCATION_COLORS[idx % ALLOCATION_COLORS.length];
-              const isHi = highlightedAllocIdx === idx;
-              return (
-                <tr
-                  key={a.id}
-                  onClick={() => onToggleHighlightAlloc(idx)}
-                  className={`cursor-pointer border-t border-[#E2E8F0] transition ${
-                    isHi ? "bg-[#0D9488]/5" : "hover:bg-slate-50"
-                  }`}
-                >
-                  <td className="flex items-center gap-2 py-2.5 text-[#0F172A]">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-sm"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span>{a.categoryLabelSource}</span>
-                  </td>
-                  <td className="tabular-nums py-2.5 text-right font-semibold text-[#0F172A]">
-                    {a.weightPercentage !== null
-                      ? `${formatNumId(a.weightPercentage, 1)}%`
-                      : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-            <tr className="border-t border-[#E2E8F0] font-semibold text-[#0F172A]">
-              <td className="py-2.5">Jumlah</td>
-              <td className="tabular-nums py-2.5 text-right">
-                {formatNumId(detail.allocationSumPercentage, 1)}%
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Alokasi aset</caption>
+            <thead className="text-left text-xs text-[#475569]">
+              <tr>
+                <th className="py-2 font-semibold">Kategori</th>
+                <th className="py-2 text-right font-semibold">Bobot</th>
+              </tr>
+            </thead>
+            <tbody>
+              {detail.allocations.map((a, idx) => {
+                const color = ALLOCATION_COLORS[idx % ALLOCATION_COLORS.length];
+                const isHi = highlightedAllocIdx === idx;
+                return (
+                  <tr
+                    key={a.id}
+                    onClick={() => onToggleHighlightAlloc(idx)}
+                    className={`cursor-pointer border-t border-[#E2E8F0] transition ${
+                      isHi ? "bg-[#0D9488]/5" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <td className="py-2.5 text-[#0F172A]">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-sm"
+                          style={{ backgroundColor: color }}
+                        />
+                        <span>{a.categoryLabelSource}</span>
+                      </span>
+                    </td>
+                    <td className="tabular-nums py-2.5 text-right font-semibold text-[#0F172A]">
+                      {a.weightPercentage !== null
+                        ? `${formatNumId(a.weightPercentage, 1)}%`
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+              <tr className="border-t border-[#E2E8F0] font-semibold text-[#0F172A]">
+                <td className="py-2.5">Jumlah</td>
+                <td className="tabular-nums py-2.5 text-right">
+                  {formatNumId(detail.allocationSumPercentage, 1)}%
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         {detail.allocationSumDiffersFrom100 ? (
           <div className="mt-3">
@@ -280,44 +284,46 @@ export function SnapshotTabs({
 
     return (
       <div>
-        <table className="w-full text-sm">
-          <caption className="sr-only">Top holdings</caption>
-          <thead className="text-left text-xs text-[#475569]">
-            <tr>
-              <th className="w-8 py-2 font-semibold">#</th>
-              <th className="py-2 font-semibold">Instrumen / penerbit</th>
-              <th className="py-2 text-right font-semibold">Bobot</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleList.map((h) => {
-              const weight = h.portfolioWeightPercentage;
-              const barPct =
-                weight !== null ? Math.min(100, (weight / maxWeight) * 100) : 0;
-              return (
-                <tr key={h.id} className="border-t border-[#E2E8F0]">
-                  <td className="tabular-nums py-2.5 text-[#475569]">
-                    {h.rankPosition}
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    <span className="block text-[#0F172A]">
-                      {h.holdingName}
-                    </span>
-                    {weight !== null ? (
-                      <span
-                        className="mt-1.5 block h-1.5 rounded-full bg-[#0D9488]/70"
-                        style={{ width: `${barPct}%` }}
-                      />
-                    ) : null}
-                  </td>
-                  <td className="tabular-nums py-2.5 text-right font-semibold text-[#0F172A]">
-                    {weight !== null ? `${formatNumId(weight, 1)}%` : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Top holdings</caption>
+            <thead className="text-left text-xs text-[#475569]">
+              <tr>
+                <th className="w-8 py-2 font-semibold">#</th>
+                <th className="py-2 font-semibold">Instrumen / penerbit</th>
+                <th className="py-2 text-right font-semibold">Bobot</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleList.map((h) => {
+                const weight = h.portfolioWeightPercentage;
+                const barPct =
+                  weight !== null ? Math.min(100, (weight / maxWeight) * 100) : 0;
+                return (
+                  <tr key={h.id} className="border-t border-[#E2E8F0]">
+                    <td className="tabular-nums py-2.5 text-[#475569]">
+                      {h.rankPosition}
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <span className="block text-[#0F172A]">
+                        {h.holdingName}
+                      </span>
+                      {weight !== null ? (
+                        <span
+                          className="mt-1.5 block h-1.5 rounded-full bg-[#0D9488]/70"
+                          style={{ width: `${barPct}%` }}
+                        />
+                      ) : null}
+                    </td>
+                    <td className="tabular-nums py-2.5 text-right font-semibold text-[#0F172A]">
+                      {weight !== null ? `${formatNumId(weight, 1)}%` : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
           <span className="tabular-nums">
@@ -355,28 +361,30 @@ export function SnapshotTabs({
 
     return (
       <div>
-        <table className="w-full text-sm">
-          <caption className="sr-only">Kinerja yang tercantum di FFS</caption>
-          <thead className="text-left text-xs text-[#475569]">
-            <tr>
-              <th className="py-2 font-semibold">Periode</th>
-              <th className="py-2 text-right font-semibold">
-                Kinerja (sesuai FFS)
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.reportedReturns.map((r) => (
-              <tr key={r.metricCode} className="border-t border-[#E2E8F0]">
-                <td className="py-2.5 text-[#0F172A]">{r.periodLabel}</td>
-                <td className="tabular-nums py-2.5 text-right font-semibold text-[#0F172A]">
-                  {r.valuePercentage < 0 ? "−" : ""}
-                  {formatNumId(Math.abs(r.valuePercentage), 2)}%
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Kinerja yang tercantum di FFS</caption>
+            <thead className="text-left text-xs text-[#475569]">
+              <tr>
+                <th className="py-2 font-semibold">Periode</th>
+                <th className="py-2 text-right font-semibold">
+                  Kinerja (sesuai FFS)
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {detail.reportedReturns.map((r) => (
+                <tr key={r.metricCode} className="border-t border-[#E2E8F0]">
+                  <td className="py-2.5 text-[#0F172A]">{r.periodLabel}</td>
+                  <td className="tabular-nums py-2.5 text-right font-semibold text-[#0F172A]">
+                    {r.valuePercentage < 0 ? "−" : ""}
+                    {formatNumId(Math.abs(r.valuePercentage), 2)}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         <div className="mt-3">
           <ExplorerAlert

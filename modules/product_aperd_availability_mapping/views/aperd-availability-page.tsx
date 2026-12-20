@@ -9,7 +9,9 @@ import {
   Hourglass,
   Info,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 import {
   buildPrototypeAdminDetails,
@@ -163,120 +165,140 @@ export function AperdAvailabilityPage({
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <BrandLogo />
-          <nav
-            aria-label="Navigasi ketersediaan APERD"
-            className="flex items-center gap-1.5 text-sm font-medium"
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      {/* Bar Kontrol Prototipe (default: Runtime Database) */}
+      <DemoBanner
+        label={`MODE DEMO / SIMULASI · ${PROTOTYPE_TODAY_LABEL}`}
+        description={
+          isLoggedInView
+            ? "Mode pratinjau pengguna terdaftar."
+            : "Mode pratinjau pengunjung publik."
+        }
+      >
+        <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E]">
+          <input
+            type="checkbox"
+            checked={prototypeMode}
+            onChange={(e) => {
+              setPrototypeMode(e.target.checked);
+              setSimulatedError(false);
+              setStatusFilter("");
+            }}
+            className="h-4 w-4 accent-[#0D9488]"
+          />
+          <span>Kontrol prototipe</span>
+        </label>
+
+        {prototypeMode && activeTab === "user" ? (
+          <>
+            <label className="flex items-center gap-1.5 text-[#0F172A]">
+              <span>Produk</span>
+              <select
+                value={protoProductIdx}
+                onChange={(e) => {
+                  setProtoProductIdx(Number(e.target.value));
+                  setStatusFilter("");
+                  setSimulatedError(false);
+                }}
+                className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs"
+              >
+                {PROTOTYPE_PRODUCT_FIXTURES.map((fx, i) => (
+                  <option key={fx.id} value={i}>
+                    {fx.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-[#0F172A]">
+              <span>Akses</span>
+              <select
+                value={protoAccess}
+                onChange={(e) => setProtoAccess(e.target.value as "v" | "r")}
+                className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs"
+              >
+                <option value="v">Pengunjung</option>
+                <option value="r">Pengguna Terdaftar</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => setSimulatedError(true)}
+              className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+            >
+              Simulasikan gagal muat
+            </button>
+          </>
+        ) : null}
+
+        {prototypeMode && activeTab === "admin" ? (
+          <label className="flex items-center gap-1.5 text-[#0F172A]">
+            <span>Peran</span>
+            <select
+              value={protoRole}
+              onChange={(e) =>
+                setProtoRole(e.target.value as "op" | "rev" | "none")
+              }
+              className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs"
+            >
+              <option value="op">Data Operator</option>
+              <option value="rev">Reviewer</option>
+              <option value="none">Tanpa izin</option>
+            </select>
+          </label>
+        ) : null}
+      </DemoBanner>
+
+      <SiteHeader
+        mobileBreakpoint="lg"
+        navItems={[
+          { label: "Katalog", href: "/katalog" },
+          {
+            label: "Detail Produk",
+            href: backHref || `/katalog/${encodeURIComponent(productId)}`,
+          },
+          {
+            label: "Ketersediaan APERD",
+            href: `/katalog/${encodeURIComponent(productId)}/aperd`,
+            active: true,
+          },
+          {
+            label: "Bandingkan",
+            href: `/katalog/${encodeURIComponent(productId)}/bandingkan`,
+          },
+        ]}
+        rightSlot={
+          <div
+            role="group"
+            aria-label="Mode tampilan ketersediaan APERD"
+            className="flex items-center gap-1.5 text-xs font-semibold sm:text-sm"
           >
             <button
               type="button"
               onClick={() => setActiveTab("user")}
-              className={`min-h-[48px] rounded-xl px-3.5 transition ${
+              className={`min-h-12 rounded-xl px-3 transition ${
                 activeTab === "user"
                   ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
+                  : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F9FAFB]"
               }`}
             >
-              Tampilan Pengguna
+              Pengguna
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("admin")}
-              className={`min-h-[48px] rounded-xl px-3.5 transition ${
+              className={`min-h-12 rounded-xl px-3 transition ${
                 activeTab === "admin"
                   ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
+                  : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F9FAFB]"
               }`}
             >
               Admin Console
             </button>
-          </nav>
-        </div>
-      </header>
+          </div>
+        }
+      />
 
-      {/* Bar Kontrol Prototipe (default: Runtime Database) */}
-      <div className="border-b border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-          <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 font-semibold text-[#92400E]">
-            <input
-              type="checkbox"
-              checked={prototypeMode}
-              onChange={(e) => {
-                setPrototypeMode(e.target.checked);
-                setSimulatedError(false);
-                setStatusFilter("");
-              }}
-              className="h-4 w-4 accent-[#0D9488]"
-            />
-            <span>
-              Kontrol prototipe (DEMO / SIMULASI · {PROTOTYPE_TODAY_LABEL})
-            </span>
-          </label>
-
-          {prototypeMode && activeTab === "user" ? (
-            <>
-              <label className="flex items-center gap-1.5 text-[#0F172A]">
-                <span>Produk</span>
-                <select
-                  value={protoProductIdx}
-                  onChange={(e) => {
-                    setProtoProductIdx(Number(e.target.value));
-                    setStatusFilter("");
-                    setSimulatedError(false);
-                  }}
-                  className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-xs"
-                >
-                  {PROTOTYPE_PRODUCT_FIXTURES.map((fx, i) => (
-                    <option key={fx.id} value={i}>
-                      {fx.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1.5 text-[#0F172A]">
-                <span>Akses</span>
-                <select
-                  value={protoAccess}
-                  onChange={(e) => setProtoAccess(e.target.value as "v" | "r")}
-                  className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-xs"
-                >
-                  <option value="v">Visitor</option>
-                  <option value="r">Registered User</option>
-                </select>
-              </label>
-              <button
-                type="button"
-                onClick={() => setSimulatedError(true)}
-                className="font-medium text-[#92400E] underline"
-              >
-                Simulasikan gagal muat
-              </button>
-            </>
-          ) : null}
-
-          {prototypeMode && activeTab === "admin" ? (
-            <label className="flex items-center gap-1.5 text-[#0F172A]">
-              <span>Peran</span>
-              <select
-                value={protoRole}
-                onChange={(e) =>
-                  setProtoRole(e.target.value as "op" | "rev" | "none")
-                }
-                className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-xs"
-              >
-                <option value="op">Data Operator</option>
-                <option value="rev">Reviewer</option>
-                <option value="none">Tanpa izin</option>
-              </select>
-            </label>
-          ) : null}
-        </div>
-      </div>
-
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         {activeTab === "admin" ? (
           <AdminMappingConsole
             prototypeMode={prototypeMode}
@@ -461,7 +483,7 @@ export function AperdAvailabilityPage({
                   <button
                     type="button"
                     onClick={() => setStatusFilter("")}
-                    className="font-semibold text-[#0D9488] underline"
+                    className="inline-flex min-h-12 items-center px-2 font-semibold text-[#0D9488] underline"
                   >
                     Tampilkan semua
                   </button>
@@ -506,10 +528,7 @@ export function AperdAvailabilityPage({
         )}
       </main>
 
-      <footer className="mx-auto max-w-6xl border-t border-[#E2E8F0] px-4 py-8 text-xs leading-relaxed text-[#64748B]">
-        OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-        OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-      </footer>
+      <ComplianceFooter />
 
       <HandoffConsentModal
         productName={effectiveViewData?.product.productName ?? "Produk Reksa Dana"}

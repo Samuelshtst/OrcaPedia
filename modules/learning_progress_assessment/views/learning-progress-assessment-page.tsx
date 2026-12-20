@@ -19,7 +19,9 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import {
   abandonIdleAttempts,
   createInitialProgress,
@@ -597,22 +599,42 @@ export function LearningProgressAssessmentPage({
     );
   }
 
+  const headerNode = (
+    <>
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Progres artikel, video, dan kuis disimpan secara lokal untuk demonstrasi."
+      />
+      <SiteHeader
+        ariaLabel="Navigasi belajar"
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Pusat Edukasi", href: "/education" },
+          { label: "Level 1", href: "/foundation", active: true },
+          { label: "Level 2", href: "/belajar/level-2" },
+          { label: "Level 3", href: "/belajar/level-3" },
+        ]}
+        rightSlot={
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#475569]">
+            <UserRound className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+            <span>{isGuest ? "Tamu" : userName}</span>
+          </div>
+        }
+      />
+    </>
+  );
+
   if (learningAccess !== "OPEN") {
     const isLevel2 = learningAccess === "LEVEL_2_LOCKED";
     return (
-      <div className="min-h-screen bg-[#F9FAFB]">
-        <header className="border-b border-[#E2E8F0] bg-white">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-            <BrandLogo />
-            <span className="text-sm text-[#475569]">Akses materi · simulasi demo</span>
-          </div>
-        </header>
-        <main className="mx-auto max-w-2xl px-4 py-12">
+      <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+        {headerNode}
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-12">
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-7 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#F59E0B]/15 text-[#854D0E]">
-              <LockKeyhole className="h-6 w-6" />
+              <LockKeyhole className="h-6 w-6" strokeWidth={2} />
             </span>
-            <h1 className="mt-4 font-heading text-2xl font-bold">
+            <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               {isLevel2 ? "Kuota gratis Level 2 sudah habis" : "Materi Level 3 belum terbuka"}
             </h1>
             <p className="mt-2 text-sm leading-6 text-[#475569]">
@@ -629,29 +651,16 @@ export function LearningProgressAssessmentPage({
             </button>
           </section>
         </main>
+        <ComplianceFooter />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-5">
-            <BrandLogo />
-            <nav className="hidden items-center gap-1 text-sm font-medium md:flex" aria-label="Navigasi belajar">
-              <Link href="/dashboard" className="rounded-lg px-3 py-2 text-[#475569] hover:bg-[#F9FAFB]">Dashboard</Link>
-              <Link href="/foundation" className="rounded-lg bg-[#0D9488]/10 px-3 py-2 text-[#0D9488]">Belajar</Link>
-            </nav>
-          </div>
-          <div className="flex items-center gap-2 text-sm text-[#475569]">
-            <UserRound className="h-4 w-4" />
-            <span>{isGuest ? "Tamu" : userName}</span>
-          </div>
-        </div>
-      </header>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      {headerNode}
 
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:pb-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-5">
         <nav aria-label="Breadcrumb" className="mb-4 text-sm text-[#475569]">
           <ol className="flex flex-wrap items-center gap-2">
             <li><Link href="/foundation" className="hover:text-[#0D9488]">Belajar</Link></li>
@@ -705,7 +714,7 @@ export function LearningProgressAssessmentPage({
               <div className="relative flex flex-col-reverse justify-between gap-5 sm:flex-row sm:items-center">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#0D9488]">Learning unit · {unit.code}</p>
-                  <h1 className="mt-1 font-heading text-2xl font-bold leading-tight md:text-3xl">{unit.title}</h1>
+                  <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">{unit.title}</h1>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-[#475569]">{unit.summary}</p>
                   <p className="mt-3 text-xs text-[#475569]">
                     {isGuest
@@ -738,7 +747,7 @@ export function LearningProgressAssessmentPage({
                         </g>
                       );
                     })}
-                    <text x="60" y="58" textAnchor="middle" fill="#0F172A" fontSize="22" fontWeight="700">{isGuest ? "—" : `${totalProgress}%`}</text>
+                    <text x="60" y="58" textAnchor="middle" fill="#0F172A" fontSize="22" fontWeight="700" className="font-heading tabular-nums">{isGuest ? "—" : `${totalProgress}%`}</text>
                     <text x="60" y="75" textAnchor="middle" fill="#475569" fontSize="9">{unitComplete ? "selesai" : "progres"}</text>
                   </svg>
                 </div>
@@ -912,9 +921,9 @@ export function LearningProgressAssessmentPage({
                     setSupplementaryOpened(true);
                   }
                 }}
-                className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3.5 text-sm text-[#475569]"
+                className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] px-3.5 py-1 text-sm text-[#475569]"
               >
-                <summary className="cursor-pointer font-semibold text-[#0F172A]">
+                <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-[#0F172A]">
                   Buka glosarium ringkas unit {unit.code}
                 </summary>
                 <dl className="mt-3 space-y-2 text-xs leading-5">
@@ -948,7 +957,7 @@ export function LearningProgressAssessmentPage({
                   <span className="font-semibold tabular-nums">{isGuest ? "—" : `${item.percent}%`}</span>
                 </div>
               ))}
-              <p className="mt-1 text-xs text-[#475569]">{isGuest ? "Progres tamu tidak disimpan." : `${completedComponents} dari ${componentsProgress.length} komponen wajib selesai.`}</p>
+              <p className="mt-1 text-xs tabular-nums text-[#475569]">{isGuest ? "Progres tamu tidak disimpan." : `${completedComponents} dari ${componentsProgress.length} komponen wajib selesai.`}</p>
             </section>
 
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
@@ -968,8 +977,8 @@ export function LearningProgressAssessmentPage({
               <p className="mt-2">Progres dan penilaian pada halaman ini adalah simulasi di perangkat ini, bukan sinkronisasi lintas perangkat atau penilaian server.</p>
             </section>
 
-            <details className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-              <summary className="cursor-pointer py-1 text-sm font-semibold">Simulasi state akses & versi</summary>
+            <details className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
+              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Simulasi state akses & versi</summary>
               <p className="mt-3 text-xs leading-5 text-[#475569]">Hanya untuk demonstrasi. Keputusan akses sebenarnya tetap dimiliki PB-12/PB-13.</p>
               <label className="mt-3 grid gap-1 text-xs font-semibold text-[#475569]">
                 Skenario akses
@@ -993,12 +1002,9 @@ export function LearningProgressAssessmentPage({
             </details>
           </aside>
         </div>
-
-        <div className="mt-6 flex items-start gap-3 border-t border-[#E2E8F0] pt-5 text-xs leading-5 text-[#475569]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0D9488]" />
-          <p>OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.</p>
-        </div>
       </main>
+
+      <ComplianceFooter bottomClearanceClass="pb-24 md:pb-8" />
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white p-3 md:hidden">
         <button type="button" onClick={focusResumeTarget} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">
@@ -1006,7 +1012,7 @@ export function LearningProgressAssessmentPage({
         </button>
       </div>
 
-      <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); closeQuiz(); }} className="m-0 max-h-[90vh] w-full max-w-xl rounded-t-2xl p-0 backdrop:bg-[#0F172A]/60 md:m-auto md:rounded-2xl">
+      <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); closeQuiz(); }} className="m-0 mt-auto max-h-[90vh] w-full max-w-xl rounded-t-2xl p-0 backdrop:bg-[#0F172A]/60 md:m-auto md:rounded-2xl">
         <div className="max-h-[90vh] overflow-y-auto bg-white p-5 md:p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>

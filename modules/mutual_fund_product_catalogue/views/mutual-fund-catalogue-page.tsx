@@ -12,7 +12,9 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import {
   CATEGORY_LABELS,
   type CatalogueFilterOptionsDTO,
@@ -393,110 +395,87 @@ export function MutualFundCataloguePage() {
     category !== "ALL" && !debouncedKeyword && !managerId;
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <BrandLogo />
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex"
-          >
-            <Link
-              href="/katalog"
-              aria-current="page"
-              className="flex min-h-[48px] items-center border-b-2 border-[#0D9488] text-[#0D9488]"
-            >
-              Katalog
-            </Link>
-            <Link
-              href="/foundation"
-              className="flex min-h-[48px] items-center hover:text-[#0D9488]"
-            >
-              Belajar
-            </Link>
-            <Link
-              href="/paket"
-              className="flex min-h-[48px] items-center hover:text-[#0D9488]"
-            >
-              Harga
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {authUser ? (
-              <Link
-                href="/akun"
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl px-2 text-sm font-medium text-[#0F172A] hover:bg-[#F1F5F9]"
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0D9488] font-bold text-white">
-                  {authUser.fullName.charAt(0).toUpperCase()}
-                </span>
-                <span className="hidden sm:inline">{authUser.fullName}</span>
-              </Link>
-            ) : (
-              <Link
-                href="/masuk"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
-              >
-                Masuk
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
-
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* Strip Kontrol Simulasi Prototipe (khusus DEMO) */}
       {dataMode === "DEMO" && (
-        <div className="border-b border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-            <strong className="text-[#B45309]">
-              Kontrol simulasi PB-24 (data DEMO):
-            </strong>
-            <button
-              type="button"
-              onClick={() => setSimError((v) => !v)}
-              className="min-h-[36px] underline underline-offset-2 hover:text-[#0F172A]"
-            >
-              {simError
-                ? "Pulihkan layanan katalog"
-                : "Simulasikan gangguan layanan"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSimEmptySaham((v) => !v);
-                setCategory("RD_SAHAM");
-                setManagerId("");
-                setKeywordInput("");
-                setDebouncedKeyword("");
-              }}
-              className="min-h-[36px] underline underline-offset-2 hover:text-[#0F172A]"
-            >
-              {simEmptySaham
-                ? "Tampilkan kembali RD Saham"
-                : "Kosongkan kategori RD Saham"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSimPullOnOpen(true);
-                showToast(
-                  'Simulasi aktif: klik "Lihat Detail" pada salah satu produk untuk menguji EF-14.'
-                );
-              }}
-              className="min-h-[36px] underline underline-offset-2 hover:text-[#0F172A]"
-            >
-              Tarik produk saat dibuka
-            </button>
-          </div>
-        </div>
+        <DemoBanner
+          label="MODE DEMO / KONTROL SIMULASI PB-24"
+          description="Uji skenario gangguan layanan, kategori kosong, dan validasi produk."
+        >
+          <button
+            type="button"
+            onClick={() => setSimError((v) => !v)}
+            className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+          >
+            {simError
+              ? "Pulihkan layanan katalog"
+              : "Simulasikan gangguan layanan"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSimEmptySaham((v) => !v);
+              setCategory("RD_SAHAM");
+              setManagerId("");
+              setKeywordInput("");
+              setDebouncedKeyword("");
+            }}
+            className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+          >
+            {simEmptySaham
+              ? "Tampilkan kembali RD Saham"
+              : "Kosongkan kategori RD Saham"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSimPullOnOpen(true);
+              showToast(
+                'Simulasi aktif: klik "Lihat Detail" pada salah satu produk untuk menguji EF-14.'
+              );
+            }}
+            className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+          >
+            Tarik produk saat dibuka
+          </button>
+        </DemoBanner>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      {/* Header */}
+      <SiteHeader
+        navItems={[
+          { label: "Katalog", href: "/katalog", active: true },
+          { label: "Filter Risiko", href: "/katalog/filter-risiko" },
+          { label: "Belajar", href: "/education" },
+          { label: "FFS Lab", href: "/ffs-lab" },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          authUser ? (
+            <Link
+              href="/akun"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-sm font-medium text-[#0F172A] transition hover:bg-[#F9FAFB]"
+            >
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0D9488] text-xs font-bold text-white">
+                {authUser.fullName.charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden sm:inline">{authUser.fullName}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/masuk"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
+            >
+              Masuk
+            </Link>
+          )
+        }
+      />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         {/* Hero */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 md:p-8">
-          <h1 className="font-heading text-3xl font-bold leading-tight text-[#0F172A] md:text-4xl">
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Katalog Reksa Dana
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#475569] md:text-base">
@@ -542,7 +521,7 @@ export function MutualFundCataloguePage() {
                   Katalog ini terbuka untuk semua pengunjung.{" "}
                   <Link
                     href="/masuk"
-                    className="font-semibold text-[#0D9488] underline underline-offset-2"
+                    className="inline-flex min-h-12 items-center font-semibold text-[#0D9488] underline underline-offset-2"
                   >
                     Masuk
                   </Link>{" "}
@@ -616,7 +595,7 @@ export function MutualFundCataloguePage() {
                 maxLength={80}
                 onChange={(e) => setKeywordInput(e.target.value)}
                 placeholder="Cari nama produk atau Manajer Investasi"
-                className="min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-white pl-10 pr-11 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0D9488] focus:outline-none"
+                className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white pl-10 pr-12 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0D9488] focus:outline-none"
               />
               {keywordInput && (
                 <button
@@ -626,7 +605,7 @@ export function MutualFundCataloguePage() {
                     setDebouncedKeyword("");
                   }}
                   aria-label="Hapus pencarian"
-                  className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-[#475569] hover:bg-[#F1F5F9]"
+                  className="absolute right-0 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-xl text-[#475569] hover:bg-[#F1F5F9]"
                 >
                   <X className="h-4 w-4" strokeWidth={2} />
                 </button>
@@ -673,7 +652,7 @@ export function MutualFundCataloguePage() {
                     setDebouncedKeyword("");
                   }
                 }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#0D9488]/20"
+                className="inline-flex min-h-12 items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-4 text-xs font-semibold text-[#0F766E] hover:bg-[#0D9488]/20"
               >
                 <span>{chip.label}</span>
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -684,7 +663,7 @@ export function MutualFundCataloguePage() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[38px] px-2 text-xs font-medium text-[#475569] underline underline-offset-2 hover:text-[#0F172A]"
+                className="inline-flex min-h-12 items-center px-3 text-xs font-medium text-[#475569] underline underline-offset-2 hover:text-[#0F172A]"
               >
                 Reset
               </button>
@@ -707,6 +686,7 @@ export function MutualFundCataloguePage() {
 
         {/* Daftar Produk / Loading / Empty / Error */}
         <section aria-live="polite">
+          <h2 className="sr-only">Daftar Produk Reksa Dana</h2>
           {loading ? (
             <SkeletonGrid count={6} />
           ) : errorMessage ? (
@@ -792,17 +772,14 @@ export function MutualFundCataloguePage() {
       </main>
 
       {/* Footer Kepatuhan */}
-      <footer className="mx-auto mt-10 max-w-6xl border-t border-[#E2E8F0] px-4 py-8 text-xs leading-relaxed text-[#475569]">
-        <p>
-          <strong className="text-[#0F172A]">
-            Kinerja masa lalu tidak menjamin kinerja masa depan.
-          </strong>{" "}
-          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-          OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          Informasi ini bukan nasihat investasi. Keberadaan produk di katalog
-          tidak berarti tersedia di semua APERD.
-        </p>
-      </footer>
+      <ComplianceFooter
+        extraNote={
+          <p>
+            Keberadaan produk di katalog tidak berarti produk tersedia di semua
+            APERD.
+          </p>
+        }
+      />
 
       {/* Modals */}
       <DetailHandoffModal

@@ -14,7 +14,9 @@ import {
   RefreshCw,
   ShieldAlert,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import { formatRupiah } from "@/shared/lib/format";
 import { formatDateWib } from "../lib/calendar-month";
 import type {
@@ -229,88 +231,61 @@ export function SubscriptionLifecyclePage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      {/* Header */}
-      <header className="border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <BrandLogo />
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex"
-          >
-            <Link href="/education" className="hover:text-[#0F172A]">
-              Belajar
-            </Link>
-            <Link href="/paket" className="hover:text-[#0F172A]">
-              Paket
-            </Link>
-            <Link href="/checkout" className="hover:text-[#0F172A]">
-              Pesanan
-            </Link>
-            <Link
-              href="/akun/langganan"
-              className="border-b-2 border-[#0D9488] pb-1 font-semibold text-[#0F172A]"
-            >
-              Langganan
-            </Link>
-          </nav>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      {(!rawContext || rawContext.isDemoMode) && (
+        <DemoBanner
+          label="MODE DEMO / SIMULASI"
+          description="Status paket langganan dan ledger kredit Plus pada halaman ini berjalan di lingkungan simulasi."
+        >
+          {rawContext?.isDemoMode && (
+            <label className="flex items-center gap-2 text-xs text-[#92400E]">
+              <span className="shrink-0 font-semibold">Skenario:</span>
+              <select
+                aria-label="Pilih skenario pratinjau langganan"
+                value={scenario}
+                onChange={(e) =>
+                  setScenario(e.target.value as DemoLifecycleScenarioId)
+                }
+                className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#0F172A]"
+              >
+                {DEMO_SCENARIO_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </DemoBanner>
+      )}
 
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Belajar", href: "/education" },
+          { label: "Paket", href: "/paket" },
+          { label: "Pesanan", href: "/checkout" },
+          { label: "Langganan", href: "/akun/langganan", active: true },
+        ]}
+        rightSlot={
           <div className="flex items-center gap-2.5 text-sm">
             {context && !isSimulatedError && (
-              <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-[#0D9488] sm:inline-flex">
+              <span className="hidden rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488] sm:inline-flex">
                 {context.subscription.packageName}
               </span>
             )}
             <Link
               href="/akun"
               aria-label="Pengaturan Akun"
-              className="grid h-10 w-10 place-items-center rounded-full bg-[#0F172A] font-heading text-xs font-semibold text-white"
+              className="grid h-12 w-12 place-items-center rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F9FAFB]"
             >
-              {context ? getInitials(context.user.fullName) : "OP"}
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F172A] font-heading text-xs font-semibold text-white">
+                {context ? getInitials(context.user.fullName) : "OP"}
+              </span>
             </Link>
           </div>
-        </div>
-      </header>
-
-      {/* EnvBanner (AC-11: Label DEMO/SIMULASI permanen + pemilih skenario khusus demo) */}
-      {(!rawContext || rawContext.isDemoMode) && (
-        <div className="border-b border-[#E2E8F0] bg-slate-100">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center">
-            <span className="inline-flex items-center gap-2 text-[#475569]">
-              <FlaskConical
-                className="h-4 w-4 shrink-0 text-[#0F172A]"
-                strokeWidth={2}
-              />
-              <span>
-                <strong className="font-semibold text-[#0F172A]">
-                  Mode demo · data simulasi
-                </strong>{" "}
-                — bukan langganan live.
-              </span>
-            </span>
-
-            {rawContext?.isDemoMode && (
-              <label className="flex items-center gap-2 text-xs text-[#475569] sm:ml-auto">
-                <span className="shrink-0 font-medium">Skenario</span>
-                <select
-                  aria-label="Pilih skenario pratinjau langganan"
-                  value={scenario}
-                  onChange={(e) =>
-                    setScenario(e.target.value as DemoLifecycleScenarioId)
-                  }
-                  className="min-h-[48px] rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] sm:min-h-[38px]"
-                >
-                  {DEMO_SCENARIO_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-        </div>
-      )}
+        }
+      />
 
       {/* Toast Notification */}
       {toast && (
@@ -323,13 +298,13 @@ export function SubscriptionLifecyclePage() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">
               Akun · Langganan Saya
             </p>
-            <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
+            <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
               Langganan saya
             </h1>
             <p className="mt-1 text-sm text-[#475569]">
@@ -456,7 +431,7 @@ export function SubscriptionLifecyclePage() {
                     strokeWidth={2}
                   />
                   <p>
-                    <strong className="font-semibold">
+                    <strong className="font-semibold tabular-nums">
                       Berakhir dalam{" "}
                       {context.subscription.activePeriod.daysRemaining} hari.
                     </strong>{" "}
@@ -785,21 +760,13 @@ export function SubscriptionLifecyclePage() {
         isCreatingOrder={isCreatingRenewOrder}
       />
 
-      {/* Footer Kepatuhan OJK (WF-20 §6) */}
-      <footer className="mt-12 bg-[#0F172A] text-slate-300">
-        <div className="mx-auto max-w-6xl px-4 py-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <BrandLogo reverse />
-            <p className="max-w-3xl text-xs leading-relaxed text-slate-300">
-              OrcaPedia adalah platform edukasi dan agregasi informasi reksa
-              dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual
-              efek. Kinerja masa lalu tidak menjamin kinerja masa depan.
-              {(!rawContext || rawContext.isDemoMode) &&
-                " Data pada halaman ini adalah simulasi."}
-            </p>
-          </div>
-        </div>
-      </footer>
+      <ComplianceFooter
+        extraNote={
+          (!rawContext || rawContext.isDemoMode) ? (
+            <p>Data pada halaman ini adalah simulasi.</p>
+          ) : undefined
+        }
+      />
     </div>
   );
 }

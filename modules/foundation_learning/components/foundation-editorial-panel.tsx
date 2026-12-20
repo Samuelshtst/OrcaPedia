@@ -125,12 +125,12 @@ const STATUS_META: Record<
   EditorialStatus,
   { label: string; badgeClass: string }
 > = {
-  DRAFT: { label: "Draft", badgeClass: "bg-slate-100 text-slate-700" },
-  IN_REVIEW: { label: "Dalam review", badgeClass: "bg-amber-100 text-amber-800" },
-  APPROVED: { label: "Disetujui", badgeClass: "bg-teal-100 text-teal-800" },
-  REJECTED: { label: "Ditolak", badgeClass: "bg-rose-100 text-rose-800" },
-  PUBLISHED: { label: "Tayang", badgeClass: "bg-emerald-100 text-emerald-800" },
-  ARCHIVED: { label: "Arsip", badgeClass: "bg-slate-200 text-slate-600" },
+  DRAFT: { label: "Draft", badgeClass: "bg-[#F1F5F9] text-[#475569]" },
+  IN_REVIEW: { label: "Dalam review", badgeClass: "bg-[#F59E0B]/15 text-[#92400E]" },
+  APPROVED: { label: "Disetujui", badgeClass: "bg-[#80CBC4]/30 text-[#0F172A]" },
+  REJECTED: { label: "Ditolak", badgeClass: "border border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]" },
+  PUBLISHED: { label: "Tayang", badgeClass: "bg-[#0D9488]/15 text-[#0D9488]" },
+  ARCHIVED: { label: "Arsip", badgeClass: "bg-[#E2E8F0] text-[#475569]" },
 };
 
 const INITIAL_UNITS: EditorialUnit[] = [
@@ -519,13 +519,13 @@ export function FoundationEditorialPanel() {
   };
 
   return (
-    <main className="mx-auto max-w-[1200px] px-4 py-8">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-1 text-sm font-semibold text-[#0D9488]">
             PB-11 · Kurikulum Kanonis Level 1
           </p>
-          <h1 className="font-heading text-3xl font-bold text-[#0F172A]">
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Kurikulum & Editorial Foundation
           </h1>
           <p className="mt-1 text-sm text-[#475569]">
@@ -537,7 +537,7 @@ export function FoundationEditorialPanel() {
             <button
               type="button"
               onClick={() => setRole("CONTENT_MANAGER")}
-              className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${
+              className={`min-h-12 rounded-lg px-3.5 text-xs font-semibold ${
                 role === "CONTENT_MANAGER"
                   ? "bg-[#0F172A] text-white"
                   : "text-[#475569]"
@@ -548,7 +548,7 @@ export function FoundationEditorialPanel() {
             <button
               type="button"
               onClick={() => setRole("REVIEWER")}
-              className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${
+              className={`min-h-12 rounded-lg px-3.5 text-xs font-semibold ${
                 role === "REVIEWER" ? "bg-[#0F172A] text-white" : "text-[#475569]"
               }`}
             >
@@ -837,16 +837,16 @@ export function FoundationEditorialPanel() {
                     return (
                       <li
                         key={id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-2 text-sm"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-2 text-sm"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0F172A] text-xs font-bold tabular-nums text-white">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0F172A] text-xs font-bold tabular-nums text-white">
                             {idx + 1}
                           </span>
                           {m.type === "ARTICLE" ? (
-                            <FileText className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+                            <FileText className="h-4 w-4 shrink-0 text-[#0D9488]" strokeWidth={2} />
                           ) : (
-                            <PlayCircle className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+                            <PlayCircle className="h-4 w-4 shrink-0 text-[#0D9488]" strokeWidth={2} />
                           )}
                           <span className="font-medium text-[#0F172A]">{m.title}</span>
                         </div>
@@ -856,7 +856,7 @@ export function FoundationEditorialPanel() {
                             onClick={() => moveMedia(idx, -1)}
                             disabled={idx === 0}
                             aria-label="Naikkan urutan"
-                            className="grid h-10 w-10 place-items-center rounded-lg border border-[#E2E8F0] bg-white disabled:opacity-40"
+                            className="grid h-12 w-12 place-items-center rounded-xl border border-[#E2E8F0] bg-white disabled:opacity-40"
                           >
                             <ArrowUp className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -865,7 +865,7 @@ export function FoundationEditorialPanel() {
                             onClick={() => moveMedia(idx, 1)}
                             disabled={idx === formMediaIds.length - 1}
                             aria-label="Turunkan urutan"
-                            className="grid h-10 w-10 place-items-center rounded-lg border border-[#E2E8F0] bg-white disabled:opacity-40"
+                            className="grid h-12 w-12 place-items-center rounded-xl border border-[#E2E8F0] bg-white disabled:opacity-40"
                           >
                             <ArrowDown className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -875,7 +875,7 @@ export function FoundationEditorialPanel() {
                               setFormMediaIds((prev) => prev.filter((x) => x !== id))
                             }
                             aria-label="Hapus media"
-                            className="grid h-10 w-10 place-items-center rounded-lg border border-rose-200 bg-white text-rose-700"
+                            className="grid h-12 w-12 place-items-center rounded-xl border border-[#F59E0B]/50 bg-[#FFFBEB] text-[#92400E]"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={2} />
                           </button>
@@ -988,7 +988,7 @@ export function FoundationEditorialPanel() {
                 type="button"
                 disabled={reviewNotes.trim().length < 5}
                 onClick={() => handleReviewDecision(false)}
-                className="min-h-12 rounded-xl border border-rose-300 bg-rose-50 px-4 text-sm font-semibold text-rose-800 disabled:opacity-40"
+                className="min-h-12 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-4 text-sm font-semibold text-[#92400E] disabled:opacity-40"
               >
                 Tolak & minta revisi
               </button>

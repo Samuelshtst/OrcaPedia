@@ -25,7 +25,7 @@ export function HandoffStepper({ activeStep }: { activeStep: HandoffStepNumber }
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums transition ${
                     isCompleted
                       ? "bg-[#0D9488] text-white"
                       : isActive
@@ -34,7 +34,7 @@ export function HandoffStepper({ activeStep }: { activeStep: HandoffStepNumber }
                   }`}
                 >
                   {isCompleted ? (
-                    <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                    <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   ) : (
                     step.num
                   )}

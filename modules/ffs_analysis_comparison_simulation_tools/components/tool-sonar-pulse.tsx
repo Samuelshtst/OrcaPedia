@@ -264,7 +264,7 @@ export function ToolSonarGuard({
                 {result.totalImpactAmount >= 0 ? "+" : ""}
                 {formatRpId(result.totalImpactAmount)}
               </p>
-              <p className="mt-0.5 text-xs text-[#475569]">
+              <p className="mt-0.5 text-xs tabular-nums text-[#475569]">
                 {formatPctId(result.totalImpactPct)} dari nilai ilustratif
               </p>
             </button>
@@ -484,7 +484,7 @@ export function ToolMarketPulse({
                     <button
                       type="button"
                       onClick={onJumpToPerf}
-                      className="font-semibold text-[#0D9488] underline"
+                      className="inline-flex min-h-12 items-center font-semibold text-[#0D9488] underline"
                     >
                       Buka Kinerja & Risiko
                     </button>
@@ -545,7 +545,7 @@ export function ToolMarketPulse({
                     <button
                       type="button"
                       onClick={() => onJumpToTracking(item.relatedProductId!)}
-                      className="mt-1.5 text-xs font-semibold text-[#0D9488] underline"
+                      className="mt-1 inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] underline"
                     >
                       Lihat di Pelacakan FFS
                     </button>

@@ -61,7 +61,7 @@ export function WarningModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="grid h-10 w-10 place-items-center rounded-xl text-[#475569] hover:bg-[#F1F5F9]"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-[#475569] hover:bg-[#F1F5F9]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -78,7 +78,11 @@ export function WarningModal({
           . Batas pembanding untuk profil{" "}
           <strong>{detail.profileCategoryLabel}</strong> adalah tingkat{" "}
           <strong className="tabular-nums">{detail.profileThresholdRank}</strong>{" "}
-          (ruleset {detail.ruleSetCode} v{detail.ruleSetVersion}).
+          (ruleset{" "}
+          <span className="tabular-nums">
+            {detail.ruleSetCode} v{detail.ruleSetVersion}
+          </span>
+          ).
         </p>
 
         <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">
@@ -149,7 +153,7 @@ export function MethodologyModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="grid h-10 w-10 place-items-center rounded-xl text-[#475569] hover:bg-[#F1F5F9]"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-[#475569] hover:bg-[#F1F5F9]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>

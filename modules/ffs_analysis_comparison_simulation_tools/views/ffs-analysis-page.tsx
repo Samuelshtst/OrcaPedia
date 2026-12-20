@@ -14,7 +14,9 @@ import {
   Radio,
   ShieldAlert,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import type {
   AnalysisToolTabKey,
   DcaSimulationResultDTO,
@@ -412,43 +414,38 @@ export function FfsAnalysisPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] font-sans text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] font-sans text-[#0F172A]">
       {/* Banner DEMO wajib selama environment !== LIVE */}
       {(!ctx || ctx.isDemoMode) && (
-        <div className="bg-[#0F172A] text-white">
-          <div className="mx-auto flex max-w-[1400px] items-start gap-2.5 px-4 py-2 text-xs sm:text-[13px]">
-            <FlaskConical
-              strokeWidth={2}
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]"
-            />
-            <p>
-              <strong className="text-[#F59E0B]">MODE DEMO / SIMULASI</strong> —
+        <DemoBanner
+          maxWidth="1400"
+          description={
+            <>
               Seluruh produk, NAB, FFS, dan konten pada halaman ini adalah data
               simulasi, bukan produk atau kinerja nyata. Environment:{" "}
               <strong>{ctx?.environment ?? "DEMO"}</strong>.
-            </p>
-          </div>
-        </div>
+            </>
+          }
+        />
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link href="/dashboard" aria-label="OrcaPedia — dashboard">
-              <BrandLogo />
-            </Link>
-            <span className="hidden items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 sm:inline-flex">
-              <FlaskConical strokeWidth={2} className="h-3.5 w-3.5" />
-              Analisis & Simulasi FFS
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 text-sm">
+      <SiteHeader
+        maxWidth="1400"
+        mobileBreakpoint="lg"
+        navItems={[
+          { label: "FFS Lab", href: "/ffs-lab" },
+          { label: "FFS Explorer", href: "/ffs-lab/explorer" },
+          { label: "Analisis & Simulasi", href: "/ffs-lab/analysis", active: true },
+          { label: "Katalog", href: "/katalog" },
+          { label: "Belajar", href: "/education" },
+        ]}
+        rightSlot={
+          <div className="flex items-center gap-2.5 text-sm">
             {ctx?.entitlement.session && (
               <Link
                 href="/ffs-lab"
-                className="hidden items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 md:inline-flex"
+                className="hidden min-h-12 items-center gap-2 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3.5 text-xs font-semibold text-[#0F766E] transition hover:bg-[#0D9488]/15 md:inline-flex"
               >
                 <span className="h-2 w-2 rounded-full bg-[#0D9488]" />
                 <span className="tabular-nums">
@@ -456,18 +453,15 @@ export function FfsAnalysisPage() {
                   {ctx.entitlement.session.quotaLimit !== null &&
                   ctx.entitlement.session.quotaRemaining !== null
                     ? ` · sisa ${ctx.entitlement.session.quotaRemaining} dari ${ctx.entitlement.session.quotaLimit}`
-                    : " · Full Access"}
+                    : " · Akses Penuh"}
                 </span>
               </Link>
             )}
-            <Link
-              href="/ffs-lab/explorer"
-              className="inline-flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-50"
-            >
-              FFS Explorer
-            </Link>
             {ctx && (
-              <div className="flex items-center gap-2">
+              <Link
+                href="/akun"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 transition hover:bg-[#F9FAFB]"
+              >
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F172A] text-xs font-semibold text-white">
                   {getInitials(ctx.user.fullName)}
                 </span>
@@ -479,14 +473,31 @@ export function FfsAnalysisPage() {
                     Paket {ctx.entitlement.packageName}
                   </p>
                 </div>
-              </div>
+              </Link>
             )}
           </div>
-        </div>
-      </header>
+        }
+        mobileExtraSlot={
+          ctx?.entitlement.session ? (
+            <Link
+              href="/ffs-lab"
+              className="inline-flex min-h-12 w-full items-center gap-2 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3.5 text-xs font-semibold text-[#0F766E]"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#0D9488]" />
+              <span className="tabular-nums">
+                Sesi {ctx.entitlement.session.sessionNumber}
+                {ctx.entitlement.session.quotaLimit !== null &&
+                ctx.entitlement.session.quotaRemaining !== null
+                  ? ` · sisa ${ctx.entitlement.session.quotaRemaining} dari ${ctx.entitlement.session.quotaLimit}`
+                  : " · Akses Penuh"}
+              </span>
+            </Link>
+          ) : null
+        }
+      />
 
       {/* Main Content */}
-      <div className="mx-auto max-w-[1400px] px-4 py-5">
+      <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6">
         {loadingCtx ? (
           <div className="animate-pulse space-y-4 py-8">
             <div className="h-8 w-64 rounded-xl bg-[#E2E8F0]" />
@@ -581,7 +592,26 @@ export function FfsAnalysisPage() {
             </div>
           </section>
         ) : ctx ? (
-          <div className="items-start lg:grid lg:grid-cols-[224px_minmax(0,1fr)_320px] lg:gap-5">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0F766E]">
+                  <FlaskConical strokeWidth={2} className="h-3.5 w-3.5" />
+                  Orca FFS Lab · Ruang Kerja Analisis
+                </span>
+                <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
+                  Analisis & Simulasi FFS
+                </h1>
+                <p className="mt-1 text-sm text-[#475569]">
+                  Evaluasi kinerja-risiko, perbandingan produk, pelacakan snapshot, simulasi DCA, dan skenario Sonar secara terukur.
+                </p>
+              </div>
+              <p className="text-xs text-[#475569] tabular-nums">
+                Data per <strong className="text-[#0F172A]">{ctx.dataAsOf}</strong>
+              </p>
+            </div>
+
+            <div className="items-start lg:grid lg:grid-cols-[224px_minmax(0,1fr)_320px] lg:gap-5">
             {/* Rail alat kiri (desktop vertikal / mobile scroll horizontal) */}
             <nav
               aria-label="Alat Analisis FFS Lab"
@@ -829,6 +859,7 @@ export function FfsAnalysisPage() {
               mobileOpen={mobileInspectorOpen}
               onClose={() => setMobileInspectorOpen(false)}
             />
+            </div>
           </div>
         ) : null}
       </div>
@@ -844,17 +875,7 @@ export function FfsAnalysisPage() {
       )}
 
       {/* Footer kepatuhan brand */}
-      <footer className="mt-12 bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-[1400px] flex-col justify-between gap-5 px-4 py-8 sm:flex-row sm:items-center">
-          <BrandLogo reverse />
-          <p className="max-w-xl text-xs leading-relaxed text-slate-300">
-            OrcaPedia adalah platform edukasi dan analisis pembelajaran reksa
-            dana, bukan Manajer Investasi maupun APERD. OrcaPedia tidak
-            menghimpun dana, tidak membuka RDN, tidak memproses transaksi
-            investasi, dan tidak memberikan nasihat investasi personal.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter maxWidth="1400" />
     </div>
   );
 }

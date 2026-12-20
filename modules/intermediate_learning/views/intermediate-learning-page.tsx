@@ -19,7 +19,9 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import {
   consumeLevel2Unit,
   currentLevel2Quota,
@@ -380,51 +382,39 @@ export function IntermediateLearningPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <div className="bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2 text-xs">
-          <FlaskConical className="h-4 w-4 text-[#F59E0B]" />
-          <strong className="text-[#80CBC4]">DATA SIMULASI</strong>
-          <span className="text-white/75">
-            Paket, kuota, dan hitung mundur tersimpan di browser; belum terhubung ke layanan produksi.
-          </span>
-        </div>
-      </div>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Paket, kuota, dan hitung mundur tersimpan di browser; belum terhubung ke layanan produksi."
+      />
 
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <BrandLogo />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Navigasi utama">
-            <Link href="/dashboard" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              Dashboard
-            </Link>
-            <Link href="/education" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              Pusat Edukasi
-            </Link>
-            <Link href="/foundation" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              Foundation
-            </Link>
-            <Link href="/belajar/level-2" aria-current="page" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488]/10 px-3 text-sm font-semibold text-[#0D9488]">
-              Level 2
-            </Link>
-          </nav>
-          <Link href="/akun" className="inline-flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569]">
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Pusat Edukasi", href: "/education" },
+          { label: "Level 1", href: "/foundation" },
+          { label: "Level 2", href: "/belajar/level-2", active: true },
+          { label: "Level 3", href: "/belajar/level-3" },
+          { label: "My Library", href: "/my-library" },
+        ]}
+        rightSlot={
+          <Link href="/akun" className="inline-flex min-h-12 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569] hover:text-[#0F172A]">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F172A] text-white">
               {userName.slice(0, 1).toUpperCase()}
             </span>
             <span className="hidden sm:inline">{userName}</span>
-            <UserRound className="h-4 w-4 md:hidden" />
+            <UserRound className="h-4 w-4 md:hidden" strokeWidth={2} />
           </Link>
-        </div>
-      </header>
+        }
+      />
 
-      <main className="mx-auto max-w-6xl px-4 pb-14 pt-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-6">
         <p className="text-sm text-[#475569]">
           Belajar / <span className="font-medium text-[#0F172A]">Level 2</span>
         </p>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-heading text-3xl font-bold md:text-4xl">Level 2: Intermediate</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">Level 2: Intermediate</h1>
             <p className="mt-2 max-w-2xl text-[15px] leading-6 text-[#475569]">
               Belajar membaca dan membandingkan informasi produk reksa dana lebih dalam.
             </p>
@@ -676,14 +666,7 @@ export function IntermediateLearningPage() {
         </div>
       </main>
 
-      <footer className="bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 md:flex-row md:items-center md:justify-between">
-          <div><BrandLogo reverse /><p className="mt-2 text-sm text-white/60">Paham Reksa Dana Sebelum Melangkah.</p></div>
-          <p className="max-w-xl text-xs leading-5 text-white/60">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter />
 
       <dialog
         ref={dialogRef}
@@ -702,15 +685,15 @@ export function IntermediateLearningPage() {
               <h2 id="level2-dialog-title" className="font-heading text-xl font-bold">
                 {dialog.kind === "confirm" ? "Buka unit ini?" : dialog.kind === "exhausted" ? "Kuota Level 2 sedang habis" : "Layanan kuota tidak tersedia"}
               </h2>
-              <button type="button" onClick={() => setDialog(null)} aria-label="Tutup dialog" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#E2E8F0] hover:border-[#0D9488]">
-                <X className="h-5 w-5" />
+              <button type="button" onClick={() => setDialog(null)} aria-label="Tutup dialog" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-[#E2E8F0] hover:border-[#0D9488]">
+                <X className="h-5 w-5" strokeWidth={2} />
               </button>
             </div>
             <div className="mt-3 text-sm leading-6 text-[#475569]">
               {dialog.kind === "confirm" && selectedUnit ? (
                 <>
                   <p className="font-semibold text-[#0F172A]">{selectedUnit.title}</p>
-                  <p className="mt-1">
+                  <p className="mt-1 tabular-nums">
                     Unit ini memakai 1 dari {remaining} slot tersisa.
                     {selectedUnit.video ? " Artikel dan videonya tetap dihitung sebagai satu slot." : ""}
                   </p>
@@ -749,8 +732,8 @@ export function IntermediateLearningPage() {
                 <p className="text-xs font-semibold text-[#0D9488]">{getTopicLabel(selectedUnit.topic)}</p>
                 <h2 id="level2-dialog-title" className="mt-1 font-heading text-xl font-bold leading-snug">{selectedUnit.title}</h2>
               </div>
-              <button type="button" onClick={() => setDialog(null)} aria-label="Tutup materi" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#E2E8F0] hover:border-[#0D9488]">
-                <X className="h-5 w-5" />
+              <button type="button" onClick={() => setDialog(null)} aria-label="Tutup materi" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-[#E2E8F0] hover:border-[#0D9488]">
+                <X className="h-5 w-5" strokeWidth={2} />
               </button>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">

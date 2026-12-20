@@ -13,7 +13,9 @@ import {
   TableProperties,
   UserRound,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 
 type ViewMode = "user" | "operator";
 type OperatorTab = "jobs" | "ruleset" | "detail";
@@ -130,15 +132,24 @@ export function RiskScoringClassificationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-          <BrandLogo />
-          <div className="ml-auto flex items-center gap-2">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="MODE DEMO / SIMULASI"
+        description="Status pemrosesan dan ruleset penilaian pada halaman ini adalah fixture simulasi."
+      />
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Asesmen", href: "/asesmen" },
+          { label: "Penilaian", href: "/penilaian-risiko", active: true },
+          { label: "Hasil Profil", href: "/hasil-profil" },
+        ]}
+        rightSlot={
+          <div className="flex items-center gap-2">
             <div className="flex rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-1" aria-label="Pilih tampilan">
               <button
                 type="button"
-                className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${viewMode === "user" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "user" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
                 onClick={() => setViewMode("user")}
                 aria-pressed={viewMode === "user"}
               >
@@ -146,7 +157,7 @@ export function RiskScoringClassificationPage() {
               </button>
               <button
                 type="button"
-                className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${viewMode === "operator" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "operator" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
                 onClick={() => setViewMode("operator")}
                 aria-pressed={viewMode === "operator"}
               >
@@ -163,10 +174,13 @@ export function RiskScoringClassificationPage() {
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F172A] text-sm text-white">
                   {userName.slice(0, 1).toUpperCase()}
                 </span>
-                <UserRound className="hidden h-4 w-4 sm:block" />
+                <UserRound className="hidden h-4 w-4 sm:block" strokeWidth={2} />
               </button>
               {accountMenuOpen && (
                 <div className="absolute right-0 mt-1 w-44 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
+                  <button type="button" className="min-h-12 w-full rounded-lg px-3 text-left text-sm hover:bg-[#F9FAFB]" onClick={() => router.push("/dashboard")}>
+                    Dashboard
+                  </button>
                   <button type="button" className="min-h-12 w-full rounded-lg px-3 text-left text-sm hover:bg-[#F9FAFB]" onClick={() => router.push("/akun")}>
                     Akun Saya
                   </button>
@@ -174,24 +188,24 @@ export function RiskScoringClassificationPage() {
               )}
             </div>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {viewMode === "user" ? (
-        <main className="mx-auto max-w-3xl px-4 py-10 md:py-16">
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 md:py-16">
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 md:p-10">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
-                <h1 className="mt-4 font-heading text-3xl font-bold md:text-4xl">
-                  {draftOnly ? "Selesaikan asesmen dulu" : processingStatus === "completed" ? "Penilaian selesai" : "Memproses jawabanmu"}
+                <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">
+                  {draftOnly ? "Selesaikan asesmen terlebih dahulu" : processingStatus === "completed" ? "Penilaian selesai" : "Memproses jawaban Anda"}
                 </h1>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-[#475569] md:text-base">
                   {draftOnly
-                    ? "Kirim asesmen terlebih dahulu agar jawaban dapat diproses."
+                    ? "Kirim asesmen terlebih dahulu agar jawaban Anda dapat diproses."
                     : processingStatus === "completed"
-                      ? "Hasil profilmu sudah siap ditampilkan di halaman hasil."
-                      : "Jawabanmu sudah terkunci dan aman. Biasanya selesai dalam hitungan detik."}
+                      ? "Hasil profil Anda sudah siap ditampilkan di halaman hasil."
+                      : "Jawaban Anda sudah terkunci dan aman. Biasanya selesai dalam hitungan detik."}
                 </p>
               </div>
               <ShieldCheck className="hidden h-12 w-12 text-[#80CBC4] sm:block" aria-hidden="true" />
@@ -222,14 +236,14 @@ export function RiskScoringClassificationPage() {
 
                 {processingStatus === "slow" && (
                   <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm text-[#92400E]">
-                    <Clock3 className="mt-0.5 h-5 w-5 shrink-0" />
-                    <span>Prosesnya lebih lama dari biasanya. Jawabanmu tetap aman dan akan dicoba lagi otomatis.</span>
+                    <Clock3 className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
+                    <span>Prosesnya lebih lama dari biasanya. Jawaban Anda tetap aman dan akan dicoba kembali otomatis.</span>
                   </div>
                 )}
                 {processingStatus === "configuration" && (
                   <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm text-[#92400E]">
-                    <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
-                    <span>Penilaian belum tersedia saat ini. Tim kami sedang menyiapkan aturan penilaian. Jawabanmu tetap tersimpan.</span>
+                    <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
+                    <span>Penilaian belum tersedia saat ini. Tim kami sedang menyiapkan aturan penilaian. Jawaban Anda tetap tersimpan.</span>
                   </div>
                 )}
                 {processingStatus === "failed" && (
@@ -263,8 +277,8 @@ export function RiskScoringClassificationPage() {
             ID attempt <span className="font-semibold tabular-nums">RPA-482910</span>
           </p>
 
-          <details className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-[#0F172A]">
+          <details className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-[#0F172A]">
               Panel Demo — simulasi status pemrosesan (WF-06)
             </summary>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -298,11 +312,11 @@ export function RiskScoringClassificationPage() {
           </details>
         </main>
       ) : (
-        <main className="mx-auto max-w-6xl px-4 py-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="text-xs font-semibold text-[#F59E0B]">SIMULASI · DATA FIXTURE</span>
-              <h1 className="mt-2 font-heading text-2xl font-bold md:text-3xl">Konsol Operasional PB-06</h1>
+              <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight md:text-4xl">Konsol Operasional PB-06</h1>
               <p className="mt-2 text-sm text-[#475569]">Data fixture simulasi, bukan metodologi resmi.</p>
             </div>
           </div>
@@ -334,7 +348,7 @@ export function RiskScoringClassificationPage() {
                     key={st}
                     type="button"
                     onClick={() => setJobFilter(st)}
-                    className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
+                    className={`min-h-12 rounded-xl border px-3 text-xs font-semibold ${
                       jobFilter === st
                         ? "border-[#0D9488] bg-[#0D9488] text-white"
                         : "border-[#E2E8F0] bg-white text-[#475569]"
@@ -364,8 +378,8 @@ export function RiskScoringClassificationPage() {
                         <td className="px-5 py-4 tabular-nums">{job.time}</td>
                         <td className="px-5 py-4">
                           {job.retryable ? (
-                            <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold" onClick={() => { setToast("Retry berhasil; hasil tidak dibuat ganda"); setTimeout(() => setToast(""), 2600); }}>
-                              <RotateCcw className="h-3.5 w-3.5" /> Retry
+                            <button type="button" className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold" onClick={() => { setToast("Retry berhasil; hasil tidak dibuat ganda"); setTimeout(() => setToast(""), 2600); }}>
+                              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} /> Retry
                             </button>
                           ) : <span className="text-xs text-[#94A3B8]">—</span>}
                         </td>
@@ -438,9 +452,7 @@ export function RiskScoringClassificationPage() {
           )}
         </main>
       )}
-      <footer className="border-t border-[#E2E8F0] bg-white px-4 py-5 text-center text-xs leading-5 text-[#475569]">
-        OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-      </footer>
+      <ComplianceFooter />
     </div>
   );
 }

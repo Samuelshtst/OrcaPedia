@@ -20,7 +20,9 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import type {
   BenefitLimitUnit,
   BenefitCode,
@@ -354,7 +356,7 @@ export function SubscriptionPackageManagementPage({
   const showError = catalogScenario === "service-error";
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3"
@@ -362,46 +364,38 @@ export function SubscriptionPackageManagementPage({
         Lewati ke konten
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-5 px-4">
-          <BrandLogo />
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden items-center gap-1 text-sm font-medium text-[#475569] md:flex"
-          >
-            <Link href="/" className="inline-flex min-h-12 items-center rounded-lg px-3 hover:bg-[#F9FAFB]">
-              Beranda
-            </Link>
-            <Link href="/education" className="inline-flex min-h-12 items-center rounded-lg px-3 hover:bg-[#F9FAFB]">
-              Belajar
-            </Link>
-            <Link href="/belajar/level-3" className="inline-flex min-h-12 items-center rounded-lg px-3 hover:bg-[#F9FAFB]">
-              Level 3
-            </Link>
-            <span className="inline-flex min-h-12 items-center rounded-lg bg-[#0D9488]/10 px-3 font-semibold text-[#0D9488]" aria-current="page">
-              Paket
-            </span>
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            {userScenario === "visitor" ? (
-              <>
-                <Link href="/masuk" className="hidden min-h-12 items-center rounded-lg px-3 text-sm font-medium sm:inline-flex">
-                  Masuk
-                </Link>
-                <Link href="/daftar" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]">
-                  Daftar Gratis
-                </Link>
-              </>
-            ) : (
-              <span className="rounded-full bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white">
-                {getPlan(userScenario).name} (demo)
-              </span>
-            )}
-          </div>
-        </div>
-      </header>
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Harga, benefit paket, dan handoff checkout berjalan dalam mode simulasi."
+      />
 
-      <main id="main" className="mx-auto max-w-6xl px-4 pb-14 pt-6">
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Belajar", href: "/education" },
+          { label: "Level 3", href: "/belajar/level-3" },
+          { label: "Katalog", href: "/katalog" },
+          { label: "Paket", href: "/paket", active: true },
+        ]}
+        rightSlot={
+          userScenario === "visitor" ? (
+            <div className="flex items-center gap-2">
+              <Link href="/masuk" className="hidden min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB] sm:inline-flex">
+                Masuk
+              </Link>
+              <Link href="/daftar" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]">
+                Daftar Gratis
+              </Link>
+            </div>
+          ) : (
+            <span className="rounded-full bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white">
+              {getPlan(userScenario).name} (demo)
+            </span>
+          )
+        }
+      />
+
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-6">
         <section className="relative overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white px-5 py-7 md:px-8 md:py-9">
           <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full border border-[#0D9488]/10" />
           <div className="pointer-events-none absolute -right-2 -top-14 h-48 w-48 rounded-full border border-[#0D9488]/10" />
@@ -411,7 +405,7 @@ export function SubscriptionPackageManagementPage({
                 <FlaskConical className="h-4 w-4" strokeWidth={2} />
                 DATA SIMULASI
               </span>
-              <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3 text-xs font-medium text-[#475569]">
+              <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3 text-xs font-medium tabular-nums text-[#475569]">
                 <BadgeCheck className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
                 Katalog versi {catalogVersion}, efektif{" "}
                 {formatEffectiveDate(
@@ -421,7 +415,7 @@ export function SubscriptionPackageManagementPage({
                 )}
               </span>
             </div>
-            <h1 className="mt-4 font-heading text-3xl font-bold md:text-4xl">
+            <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               Paket Belajar
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-[#475569] md:text-base">
@@ -602,7 +596,7 @@ export function SubscriptionPackageManagementPage({
                           <ArrowRight className="h-4 w-4" strokeWidth={2} />
                         )}
                       </button>
-                      <p className="mt-2 text-center text-xs text-[#64748B]">
+                      <p className="mt-2 text-center text-xs tabular-nums text-[#64748B]">
                         Penawaran versi {offer.versionNumber}
                       </p>
                     </article>
@@ -644,7 +638,7 @@ export function SubscriptionPackageManagementPage({
                           }`}
                         >
                           {plan.name}
-                          <span className="mt-1 block font-sans text-xs font-normal text-[#475569]">
+                          <span className="mt-1 block font-sans text-xs font-normal tabular-nums text-[#475569]">
                             {formatPrice(offerFor(plan).price)}
                             {plan.code !== "FREE" ? " / bulan" : ""}
                           </span>
@@ -771,7 +765,7 @@ export function SubscriptionPackageManagementPage({
                         <Icon className="h-5 w-5" strokeWidth={2} />
                       </span>
                       <div>
-                        <h3 className="text-sm font-semibold">{term.title}</h3>
+                        <h3 className="font-heading text-sm font-semibold">{term.title}</h3>
                         <p className="mt-1 text-sm leading-5 text-[#475569]">
                           {term.text}
                         </p>
@@ -794,15 +788,7 @@ export function SubscriptionPackageManagementPage({
         </aside>
       </main>
 
-      <footer className="bg-[#0F172A] px-4 py-8 text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <BrandLogo reverse />
-          <p className="max-w-3xl text-xs leading-5 text-[#E2E8F0]">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-            OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter />
 
       <dialog
         ref={dialogRef}

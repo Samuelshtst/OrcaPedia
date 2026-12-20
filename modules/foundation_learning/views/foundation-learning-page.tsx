@@ -20,7 +20,9 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import { FoundationEditorialPanel } from "@/modules/foundation_learning/components/foundation-editorial-panel";
 import { foundationModules, foundationUnits } from "@/modules/foundation_learning/data/foundation-learning";
 import type { FoundationFormat } from "@/modules/foundation_learning/types/foundation-learning";
@@ -82,29 +84,72 @@ export function FoundationLearningPage({
           ? "Riwayat progres sedang tidak tersedia. Materi Level 1 tetap dapat dibuka dan diulang."
           : null;
 
+  const demoBanner = (
+    <DemoBanner
+      label="DATA SIMULASI"
+      description="Seluruh materi Level 1 gratis tanpa kuota. Pilih skenario untuk meninjau state akses."
+    >
+      <label htmlFor="scenario" className="font-semibold text-[#92400E]">Skenario:</label>
+      <select
+        id="scenario"
+        value={scenario}
+        onChange={(event) => setScenario(event.target.value)}
+        className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#0F172A]"
+      >
+        <option value="anonymous">Pengunjung anonim</option>
+        <option value="free">Pengguna Free</option>
+        <option value="expired">Langganan berakhir</option>
+        <option value="no-personalization">Personal tidak tersedia</option>
+        <option value="no-progress">Progres tidak tersedia</option>
+        <option value="content-manager">Content Manager</option>
+        <option value="reviewer">Reviewer</option>
+      </select>
+    </DemoBanner>
+  );
+
   const header = (
-    <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4">
-        <div className="flex items-center gap-5">
-          <BrandLogo />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Navigasi Foundation">
-            <Link href="/foundation" className="rounded-lg bg-[#0D9488]/10 px-3 py-2 text-sm font-semibold text-[#0D9488]">Foundation</Link>
-            {isStaff && <Link href="/foundation/editorial" className="rounded-lg px-3 py-2 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">Kurikulum</Link>}
-          </nav>
+    <SiteHeader
+      ariaLabel="Navigasi Foundation"
+      navItems={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Pusat Edukasi", href: "/education" },
+        { label: "Level 1", href: "/foundation", active: view !== "editorial" },
+        { label: "Level 2", href: "/belajar/level-2" },
+        { label: "Level 3", href: "/belajar/level-3" },
+        ...(isStaff
+          ? [
+              {
+                label: "Kurikulum",
+                href: "/foundation/editorial",
+                active: view === "editorial",
+              },
+            ]
+          : []),
+      ]}
+      rightSlot={
+        <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#475569]">
+          <UserRound className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+          <span>
+            {scenario === "anonymous"
+              ? "Pengunjung"
+              : isStaff
+                ? scenario === "reviewer"
+                  ? "Reviewer"
+                  : "Content Manager"
+                : "Pengguna Free"}
+          </span>
         </div>
-        <div className="flex items-center gap-2 text-sm text-[#475569]">
-          <UserRound className="h-4 w-4" />
-          <span>{isStaff ? (scenario === "reviewer" ? "Reviewer" : "Content Manager") : "Pengguna Free"}</span>
-        </div>
-      </div>
-    </header>
+      }
+    />
   );
 
   if (view === "editorial") {
     return (
-      <div className="min-h-screen bg-[#F9FAFB]">
+      <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+        {demoBanner}
         {header}
         <FoundationEditorialPanel />
+        <ComplianceFooter />
       </div>
     );
   }
@@ -112,11 +157,12 @@ export function FoundationLearningPage({
   if (view === "detail") {
     if (!selectedUnit) {
       return (
-        <div className="min-h-screen bg-[#F9FAFB]">
+        <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+          {demoBanner}
           {header}
-          <main className="mx-auto max-w-2xl px-4 py-16">
+          <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-16">
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
-              <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+              <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
                 Unit tidak tersedia
               </h1>
               <p className="mt-2 text-sm text-[#475569]">
@@ -124,13 +170,14 @@ export function FoundationLearningPage({
               </p>
               <Link
                 href="/foundation"
-                className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0F766E]"
               >
                 <ArrowLeft className="h-4 w-4" strokeWidth={2} />
                 Kembali ke katalog Foundation
               </Link>
             </section>
           </main>
+          <ComplianceFooter />
         </div>
       );
     }
@@ -138,10 +185,11 @@ export function FoundationLearningPage({
     const previous = foundationUnits[index - 1];
     const next = foundationUnits[index + 1];
     return (
-      <div className="min-h-screen bg-[#F9FAFB]">
+      <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+        {demoBanner}
         {header}
-        <main className="mx-auto max-w-[1200px] px-4 py-6">
-          <Link href="/foundation" className="mb-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#475569]"><ArrowLeft className="h-4 w-4" />Foundation (Level 1)</Link>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+          <Link href="/foundation" className="mb-5 inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#475569] hover:text-[#0D9488]"><ArrowLeft className="h-4 w-4" strokeWidth={2} />Foundation (Level 1)</Link>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
             <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5 md:p-8">
               <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -150,7 +198,7 @@ export function FoundationLearningPage({
                 {formatBadge(selectedUnit.format)}
                 {selectedUnit.core && <span className="rounded-full border border-[#80CBC4] px-2.5 py-1 text-xs font-semibold">Materi inti</span>}
               </div>
-              <h1 className="font-heading text-3xl font-bold leading-tight md:text-4xl">{selectedUnit.title}</h1>
+              <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">{selectedUnit.title}</h1>
               <p className="mt-3 max-w-2xl text-[#475569]">{selectedUnit.summary}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {accessChip("Gratis", <Gift className="h-4 w-4 text-[#0D9488]" />)}
@@ -176,10 +224,10 @@ export function FoundationLearningPage({
                       <div key={`${medium.type}-${medium.title}`} className="overflow-hidden rounded-xl border border-[#E2E8F0]">
                         <button onClick={() => setOpenMedia((current) => isOpen ? current.filter((item) => item !== mediumIndex) : [...current, mediumIndex])} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 text-left">
                           <div className="flex items-center gap-3">
-                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0F172A] text-xs font-bold text-white">{mediumIndex + 1}</span>
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0F172A] text-xs font-bold tabular-nums text-white">{mediumIndex + 1}</span>
                             <div>
                               <p className="text-sm font-bold">{medium.type === "ARTICLE" ? "Artikel" : "Video"} · {medium.title}</p>
-                              <p className="text-xs text-[#475569]">±{medium.durationMinutes} menit</p>
+                              <p className="text-xs tabular-nums text-[#475569]">±{medium.durationMinutes} menit</p>
                             </div>
                           </div>
                           {isOpen ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
@@ -231,8 +279,8 @@ export function FoundationLearningPage({
                 Lihat progres & kerjakan kuis <ArrowRight className="h-4 w-4" />
               </Link>
               <div className="mt-6 grid grid-cols-2 gap-3">
-                {previous ? <Link href={`/foundation/${previous.slug}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] px-3 text-sm font-semibold"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Sebelumnya</span></Link> : <span />}
-                {next ? <Link href={`/foundation/${next.slug}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-3 text-sm font-semibold text-white"><span className="hidden sm:inline">Berikutnya</span><ArrowRight className="h-4 w-4" /></Link> : <span />}
+                {previous ? <Link href={`/foundation/${previous.slug}`} aria-label={`Unit sebelumnya: ${previous.title}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] px-3 text-sm font-semibold"><ArrowLeft className="h-4 w-4" strokeWidth={2} /><span className="hidden sm:inline">Sebelumnya</span></Link> : <span />}
+                {next ? <Link href={`/foundation/${next.slug}`} aria-label={`Unit berikutnya: ${next.title}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-3 text-sm font-semibold text-white"><span className="hidden sm:inline">Berikutnya</span><ArrowRight className="h-4 w-4" strokeWidth={2} /></Link> : <span />}
               </div>
             </article>
             <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -252,48 +300,35 @@ export function FoundationLearningPage({
             </aside>
           </div>
         </main>
+        <ComplianceFooter />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB]">
-      <div className="bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-3 px-4 py-2 text-[13px]">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B] px-2.5 py-1 text-xs font-bold text-[#0F172A]"><FlaskConical className="h-3.5 w-3.5" />DATA SIMULASI</span>
-          <label htmlFor="scenario" className="text-white/70">Skenario:</label>
-          <select id="scenario" value={scenario} onChange={(event) => setScenario(event.target.value)} className="min-h-9 rounded-lg border border-white/20 bg-white/10 px-2 text-[13px] text-white">
-            <option className="text-[#0F172A]" value="anonymous">Pengunjung anonim</option>
-            <option className="text-[#0F172A]" value="free">Pengguna Free</option>
-            <option className="text-[#0F172A]" value="expired">Langganan berakhir</option>
-            <option className="text-[#0F172A]" value="no-personalization">Personal tidak tersedia</option>
-            <option className="text-[#0F172A]" value="no-progress">Progres tidak tersedia</option>
-            <option className="text-[#0F172A]" value="content-manager">Content Manager</option>
-            <option className="text-[#0F172A]" value="reviewer">Reviewer</option>
-          </select>
-        </div>
-      </div>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      {demoBanner}
       {header}
-      <main className="mx-auto max-w-[1200px] px-4 py-7">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7">
         <section className="relative overflow-hidden rounded-2xl bg-[#0F172A] p-6 text-white md:p-8">
           <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border border-[#80CBC4]/20" />
           <div className="absolute -right-8 -top-8 h-44 w-44 rounded-full border border-[#80CBC4]/20" />
           <div className="relative max-w-2xl">
             <p className="text-sm font-semibold text-[#80CBC4]">Level 1 · Foundation</p>
-            <h1 className="mt-2 font-heading text-3xl font-bold md:text-4xl">Mulai dari dasar, dengan ritme Anda sendiri</h1>
+            <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight md:text-4xl">Mulai dari dasar, dengan ritme Anda sendiri</h1>
             <p className="mt-3 max-w-xl leading-7 text-white/75">Seluruh materi Level 1 gratis dan terbuka untuk semua orang. Belajar tanpa kuota, tanpa batas waktu, dan boleh diulang.</p>
             <div className="mt-5 flex flex-wrap gap-2">
-              {accessChip("Gratis", <Gift className="h-4 w-4 text-[#0D9488]" />)}
-              {accessChip("Tanpa kuota", <InfinityIcon className="h-4 w-4" />)}
-              {accessChip("Tanpa batas waktu", <Clock3 className="h-4 w-4" />)}
-              {accessChip("Boleh diulang", <RefreshCw className="h-4 w-4" />)}
+              {accessChip("Gratis", <Gift className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />)}
+              {accessChip("Tanpa kuota", <InfinityIcon className="h-4 w-4" strokeWidth={2} />)}
+              {accessChip("Tanpa batas waktu", <Clock3 className="h-4 w-4" strokeWidth={2} />)}
+              {accessChip("Boleh diulang", <RefreshCw className="h-4 w-4" strokeWidth={2} />)}
             </div>
-            <p className="mt-5 text-sm text-white/60">12 unit · ±82 menit total · 6 modul</p>
+            <p className="mt-5 text-sm tabular-nums text-white/60">12 unit · ±82 menit total · 6 modul</p>
           </div>
         </section>
         {banner && (
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-4 text-sm text-[#854D0E]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />{banner}
+            <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />{banner}
           </div>
         )}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -304,11 +339,11 @@ export function FoundationLearningPage({
               ["VIDEO", "Video"],
               ["ARTICLE_VIDEO", "Artikel + Video"],
             ] as [typeof formatFilter, string][]).map(([value, label]) => (
-              <button key={value} onClick={() => setFormatFilter(value)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${formatFilter === value ? "border-[#0D9488] bg-[#0D9488] text-white" : "border-[#E2E8F0] bg-white text-[#475569]"}`}>{label}</button>
+              <button key={value} type="button" onClick={() => setFormatFilter(value)} className={`min-h-12 rounded-xl border px-3.5 text-sm font-semibold ${formatFilter === value ? "border-[#0D9488] bg-[#0D9488] text-white" : "border-[#E2E8F0] bg-white text-[#475569]"}`}>{label}</button>
             ))}
           </div>
           {scenario !== "anonymous" && scenario !== "no-personalization" && (
-            <label className="flex min-h-11 items-center gap-2 text-sm text-[#475569]">
+            <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm text-[#475569]">
               <input type="checkbox" checked={learningPathOnly} onChange={(event) => setLearningPathOnly(event.target.checked)} className="h-4 w-4 accent-[#0D9488]" />
               Hanya dari jalur belajar saya
             </label>
@@ -333,7 +368,7 @@ export function FoundationLearningPage({
                       <div className="flex flex-wrap items-center gap-2">
                         {formatBadge(unit.format)}
                         {unit.core && <span className="rounded-full border border-[#80CBC4] px-2 py-1 text-[11px] font-semibold">Materi inti</span>}
-                        {unit.inLearningPath && scenario !== "anonymous" && <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/25 px-2 py-1 text-[11px] font-semibold"><Route className="h-3 w-3" />Di jalur belajarmu</span>}
+                        {unit.inLearningPath && scenario !== "anonymous" && <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/25 px-2 py-1 text-[11px] font-semibold"><Route className="h-3 w-3" strokeWidth={2} />Di jalur belajar Anda</span>}
                       </div>
                       <h3 className="mt-4 font-heading text-lg font-bold leading-snug">{unit.title}</h3>
                       <p className="mt-2 flex-1 text-sm leading-6 text-[#475569]">{unit.summary}</p>
@@ -356,6 +391,7 @@ export function FoundationLearningPage({
           {!filteredUnits.length && <p className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-[#475569]">Tidak ada unit yang cocok dengan filter.</p>}
         </div>
       </main>
+      <ComplianceFooter />
     </div>
   );
 }

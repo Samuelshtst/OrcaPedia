@@ -37,7 +37,9 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import { createDemoVideos } from "@/modules/education_video_management/data/demo-videos";
 import type {
   EducationVideo,
@@ -950,62 +952,63 @@ export function EducationVideoManagementPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <div className="bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B] px-2.5 py-1 font-bold text-[#0F172A]">
-            <FlaskConical className="h-3.5 w-3.5" /> DATA SIMULASI
-          </span>
-          <label htmlFor="video-scenario" className="text-white/75">Skenario demo:</label>
-          <select
-            id="video-scenario"
-            className="min-h-12 rounded-lg border border-white/20 bg-white/10 px-3 text-white"
-            value={scenario}
-            onChange={(event) => changeScenario(event.target.value as Scenario)}
-          >
-            <option className="text-[#0F172A]" value="anonymous">Pengunjung anonim</option>
-            <option className="text-[#0F172A]" value="free">Pengguna Free</option>
-            <option className="text-[#0F172A]" value="access-unavailable">Akses belum terverifikasi</option>
-            <option className="text-[#0F172A]" value="quota-exhausted">Kuota Level 2 habis</option>
-            <option className="text-[#0F172A]" value="provider-unavailable">Provider streaming terganggu</option>
-            <option className="text-[#0F172A]" value="premium">Subscriber Premium</option>
-            <option className="text-[#0F172A]" value="content-manager">Content Manager</option>
-            <option className="text-[#0F172A]" value="reviewer">Reviewer</option>
-          </select>
-          <span className="text-white/65">Storage, pemutar, peran, dan hak akses belum terhubung ke layanan produksi.</span>
-        </div>
-      </div>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Storage, pemutar, peran, dan hak akses belum terhubung ke layanan produksi."
+      >
+        <label htmlFor="video-scenario" className="font-semibold text-[#92400E]">Skenario demo:</label>
+        <select
+          id="video-scenario"
+          className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#0F172A]"
+          value={scenario}
+          onChange={(event) => changeScenario(event.target.value as Scenario)}
+        >
+          <option value="anonymous">Pengunjung anonim</option>
+          <option value="free">Pengguna Free</option>
+          <option value="access-unavailable">Akses belum terverifikasi</option>
+          <option value="quota-exhausted">Kuota Level 2 habis</option>
+          <option value="provider-unavailable">Provider streaming terganggu</option>
+          <option value="premium">Subscriber Premium</option>
+          <option value="content-manager">Content Manager</option>
+          <option value="reviewer">Reviewer</option>
+        </select>
+      </DemoBanner>
 
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2">
-          <BrandLogo />
-          <nav className="flex flex-wrap items-center gap-1" aria-label="Navigasi Education Center">
-            <button type="button" onClick={() => router.push("/education")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              <BookOpen className="h-4 w-4" /> Artikel
+      <SiteHeader
+        ariaLabel="Navigasi Education Center"
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Artikel", href: "/education", icon: BookOpen },
+          { label: "Video", onClick: navigateToCatalog, active: view !== "editorial", icon: Video },
+          { label: "Level 1", href: "/foundation" },
+          { label: "Level 2", href: "/belajar/level-2" },
+          { label: "Level 3", href: "/belajar/level-3" },
+          ...(isStaff
+            ? [
+                {
+                  label: "Editorial",
+                  href: "/video/editorial",
+                  active: view === "editorial",
+                  icon: Clapperboard,
+                },
+              ]
+            : []),
+        ]}
+        rightSlot={
+          !isLoggedIn ? (
+            <button type="button" onClick={() => router.push("/masuk")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]">
+              Masuk
             </button>
-            <button type="button" onClick={navigateToCatalog} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view !== "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
-              <Video className="h-4 w-4" /> Video Edukasi
-            </button>
-            {isStaff && (
-              <button type="button" onClick={() => router.push("/video/editorial")} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view === "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
-                <Clapperboard className="h-4 w-4" /> Editorial
-              </button>
-            )}
-            {!isLoggedIn && (
-              <button type="button" onClick={() => router.push("/masuk")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]">
-                Masuk
-              </button>
-            )}
-            {isLoggedIn && (
-              <span className="hidden text-sm text-[#475569] sm:inline">
-                {isStaff ? `${isContentManager ? "Content Manager" : "Reviewer"} (simulasi)` : isPremium ? "Premium demo" : "Free demo"}
-              </span>
-            )}
-          </nav>
-        </div>
-      </header>
+          ) : (
+            <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#475569] sm:inline-flex">
+              {isStaff ? `${isContentManager ? "Content Manager" : "Reviewer"} (simulasi)` : isPremium ? "Premium demo" : "Free demo"}
+            </span>
+          )
+        }
+      />
 
-      <main className="mx-auto max-w-6xl px-4 pb-12 pt-5">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-6">
         {storageError && (
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF9ED] p-4 text-sm" role="alert">
             <p className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#92400E]" />{storageError}</p>
@@ -1017,6 +1020,8 @@ export function EducationVideoManagementPage({
         {view === "detail" && renderDetail()}
         {view === "editorial" && renderEditorial()}
       </main>
+
+      <ComplianceFooter />
 
       {dialog && renderDialog()}
       {toast && (
@@ -1047,9 +1052,10 @@ export function EducationVideoManagementPage({
         </section>
 
         {!isLoggedIn ? (
-          <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-            <p>Anda sedang melihat katalog umum. <button type="button" onClick={() => router.push("/masuk")} className="font-semibold text-[#0D9488] underline">Masuk</button> untuk menyimpan posisi tontonan dan memeriksa hak akses. Video Level 1 tersedia gratis.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6">
+            <Info className="h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
+            <p className="flex-1">Anda sedang melihat katalog umum. Masuk untuk menyimpan posisi tontonan dan memeriksa hak akses. Video Level 1 tersedia gratis.</p>
+            <button type="button" onClick={() => router.push("/masuk")} className="inline-flex min-h-12 items-center rounded-xl border border-[#0D9488] px-3.5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488]/10">Masuk</button>
           </div>
         ) : scenario === "provider-unavailable" ? (
           <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF9ED] px-4 py-3 text-sm leading-6" role="status">
@@ -1250,9 +1256,9 @@ export function EducationVideoManagementPage({
                 </div>
               </div>
               {canPlay && (
-                <div className="flex min-h-12 items-center gap-3 bg-[#0F172A] px-3 py-2 text-sm text-white">
-                  <button type="button" aria-label={isPlaying ? "Jeda" : "Putar"} onClick={() => isPlaying ? setIsPlaying(false) : startPlayback()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0D9488]">
-                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
+                <div className="flex min-h-14 items-center gap-3 bg-[#0F172A] px-3 py-2 text-sm text-white">
+                  <button type="button" aria-label={isPlaying ? "Jeda" : "Putar"} onClick={() => isPlaying ? setIsPlaying(false) : startPlayback()} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#0D9488]">
+                    {isPlaying ? <Pause className="h-4 w-4" strokeWidth={2} /> : <Play className="ml-0.5 h-4 w-4 fill-current" strokeWidth={2} />}
                   </button>
                   <span className="w-[92px] shrink-0 text-xs tabular-nums">{formatDuration(playbackPosition)} / {formatDuration(activePreviewLimit)}</span>
                   <input
@@ -1263,17 +1269,17 @@ export function EducationVideoManagementPage({
                     value={Math.min(playbackPosition, activePreviewLimit)}
                     onChange={(event) => setPlaybackPosition(Math.min(Number(event.target.value), activePreviewLimit))}
                     aria-label="Posisi video"
-                    className="min-w-0 flex-1 accent-[#0D9488]"
+                    className="min-h-12 min-w-0 flex-1 accent-[#0D9488]"
                   />
                   {activeTextTrack && (
-                    <button type="button" aria-pressed={captionsEnabled} onClick={() => setCaptionsEnabled((value) => !value)} className={`min-h-10 rounded-md border px-2 text-xs font-semibold ${captionsEnabled ? "bg-white/20" : "border-white/30"}`}>
+                    <button type="button" aria-pressed={captionsEnabled} onClick={() => setCaptionsEnabled((value) => !value)} className={`min-h-12 min-w-12 rounded-xl border px-3 text-xs font-semibold ${captionsEnabled ? "bg-white/20" : "border-white/30"}`}>
                       CC
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setPlaybackSpeed((speed) => speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : 1)}
-                    className="min-h-10 rounded-md border border-white/30 px-2 text-xs font-semibold tabular-nums"
+                    className="min-h-12 min-w-12 rounded-xl border border-white/30 px-3 text-xs font-semibold tabular-nums"
                     aria-label={`Kecepatan pemutaran ${playbackSpeed} kali`}
                   >
                     {playbackSpeed}×
@@ -1289,8 +1295,8 @@ export function EducationVideoManagementPage({
                 {activeVersion.level === 1 ? "Gratis" : activeVersion.level === 2 ? "Hak akses diperiksa PB-12" : "Preview atau hak akses Premium"}
               </Badge>
             </div>
-            <h1 className="mt-3 font-heading text-[26px] font-bold leading-tight md:text-3xl">{activeVersion.title}</h1>
-            <p className="mt-2 text-sm leading-6 text-[#475569]">
+            <h1 className="mt-3 font-heading text-[28px] font-bold leading-tight md:text-4xl">{activeVersion.title}</h1>
+            <p className="mt-2 text-sm leading-6 tabular-nums text-[#475569]">
               Oleh {activeVersion.authorName} · Terbit {formatDate(activeVersion.publishedAt)} · Diperbarui {formatDate(activeVersion.updatedAt)} · Durasi {formatDuration(activeVersion.durationSeconds)} · Versi {activeVersion.versionNumber}
             </p>
 
@@ -1366,7 +1372,7 @@ export function EducationVideoManagementPage({
                   <div key={source.title} className="border-t border-[#E2E8F0] pt-2">
                     <dt>Sumber</dt>
                     <dd className="mt-1 break-words text-[#0F172A]">
-                      {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-[#0D9488] underline">{source.title}<ExternalLink className="h-3.5 w-3.5" /></a> : source.title}
+                      {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-1 text-[#0D9488] underline">{source.title}<ExternalLink className="h-3.5 w-3.5" strokeWidth={2} /></a> : source.title}
                       {source.attributionText && <span className="block text-xs text-[#475569]">{source.attributionText}</span>}
                     </dd>
                   </div>
@@ -1414,7 +1420,7 @@ export function EducationVideoManagementPage({
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-heading text-[28px] font-bold leading-tight md:text-3xl">Editorial Video</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">Editorial Video</h1>
             <p className="mt-1 text-sm leading-6 text-[#475569]">Kelola draft, kesiapan aset, review, publikasi berversi, dan arsip. Perubahan disimpan sementara di sesi browser demo.</p>
           </div>
           {isContentManager && (

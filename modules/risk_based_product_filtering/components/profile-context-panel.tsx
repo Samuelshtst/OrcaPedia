@@ -164,7 +164,7 @@ export function ProfileContextPanel({
               </p>
               <Link
                 href="/foundation"
-                className="mt-2 inline-flex min-h-[40px] items-center text-xs font-semibold text-[#92400E] underline underline-offset-2 hover:text-[#78350F]"
+                className="mt-2 inline-flex min-h-12 items-center text-xs font-semibold text-[#92400E] underline underline-offset-2 hover:text-[#78350F]"
               >
                 Lihat panduan dana darurat
               </Link>
@@ -187,31 +187,39 @@ export function ProfileContextPanel({
 
         {/* Toggle Saring sesuai profil Anda */}
         <div className="mt-4 border-t border-[#E2E8F0] pt-4">
-          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-[#0F172A]">
+          <div className="flex min-h-12 items-center justify-between gap-3">
+            <span
+              id="personal-filter-switch-label"
+              className="text-sm font-semibold text-[#0F172A]"
+            >
               Saring sesuai profil Anda
             </span>
             <button
               type="button"
               role="switch"
+              aria-labelledby="personal-filter-switch-label"
               aria-checked={personalEnabled && !isRulesetBlocked}
               disabled={isRulesetBlocked}
               onClick={() => onTogglePersonal(!personalEnabled)}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                personalEnabled && !isRulesetBlocked
-                  ? "bg-[#0D9488]"
-                  : "bg-[#CBD5E1]"
-              }`}
+              className="inline-flex min-h-12 items-center px-1 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
                   personalEnabled && !isRulesetBlocked
-                    ? "translate-x-6"
-                    : "translate-x-1"
+                    ? "bg-[#0D9488]"
+                    : "bg-[#CBD5E1]"
                 }`}
-              />
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    personalEnabled && !isRulesetBlocked
+                      ? "translate-x-6"
+                      : "translate-x-1"
+                  }`}
+                />
+              </span>
             </button>
-          </label>
+          </div>
           {isRulesetBlocked && (
             <p className="mt-1 flex items-start gap-1.5 text-xs text-[#92400E]">
               <ShieldAlert

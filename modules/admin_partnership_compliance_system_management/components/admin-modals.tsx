@@ -74,7 +74,7 @@ export function RejectionModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -153,7 +153,7 @@ export function GrantRoleModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -257,7 +257,7 @@ export function AuditDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="Tutup drawer"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>

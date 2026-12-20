@@ -95,12 +95,12 @@ export function QuotaAndHistorySidebar({
       {/* Accordion "Apa itu 1 sesi?" — terbuka default sesuai BR-25 */}
       <details
         open
-        className="rounded-2xl border border-[#E2E8F0] bg-white p-5"
+        className="rounded-2xl border border-[#E2E8F0] bg-white px-5 py-2"
       >
-        <summary className="font-heading min-h-[28px] cursor-pointer text-base font-semibold text-[#0F172A]">
+        <summary className="font-heading flex min-h-12 cursor-pointer items-center text-base font-semibold text-[#0F172A]">
           Apa itu 1 sesi?
         </summary>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[#475569]">
+        <ul className="mb-3 mt-1 list-disc space-y-2 pl-5 text-sm text-[#475569]">
           <li>
             1 sesi = 1 workspace untuk 1 produk FFS yang berhasil siap.
           </li>
@@ -149,7 +149,7 @@ export function QuotaAndHistorySidebar({
 
         {showQuotaMeter && (
           <details className="mt-3 text-xs">
-            <summary className="min-h-[28px] cursor-pointer font-semibold text-[#0D9488]">
+            <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-[#0D9488]">
               Ledger kuota (append-only)
             </summary>
             {usageLedger.length > 0 ? (

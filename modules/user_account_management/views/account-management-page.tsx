@@ -13,7 +13,9 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 
 type ContactType = "email" | "phone";
 type ContactChangeStatus =
@@ -571,7 +573,7 @@ export function AccountManagementPage() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center px-4" aria-live="polite">
+      <main className="grid min-h-screen place-items-center bg-[#F9FAFB] px-4" aria-live="polite">
         <p className="text-sm text-[#475569]">Memuat akun Anda...</p>
       </main>
     );
@@ -601,31 +603,26 @@ export function AccountManagementPage() {
             : "Kontak saat ini";
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-5 px-4">
-          <BrandLogo />
-          <nav className="ml-auto flex items-center gap-2 text-sm font-medium text-[#475569]" aria-label="Navigasi akun">
-            <Link href="/dashboard" className="inline-flex min-h-12 items-center rounded-lg px-3 hover:bg-[#F9FAFB]">
-              Dashboard
-            </Link>
-            <Link href="/akun/langganan" className="inline-flex min-h-12 items-center rounded-lg px-3 text-[#0D9488] hover:bg-teal-50">
-              Langganan Saya
-            </Link>
-            <span className="hidden min-h-12 items-center px-3 font-semibold text-[#0F172A] sm:inline-flex" aria-current="page">
-              Akun Saya
-            </span>
-          </nav>
-        </div>
-      </header>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="MODE DEMO"
+        description="Perubahan profil dan kontak hanya tersimpan di sesi browser ini."
+      />
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Belajar", href: "/education" },
+          { label: "Katalog", href: "/katalog" },
+          { label: "Langganan Saya", href: "/akun/langganan" },
+          { label: "Akun Saya", href: "/akun", active: true },
+        ]}
+        ariaLabel="Navigasi akun"
+      />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
         <div className="mb-7">
           <p className="text-sm text-[#475569]">Kelola data akun dan preferensi Anda.</p>
-          <h1 className="mt-1 font-heading text-3xl font-bold">Akun Saya</h1>
-          <p className="mt-2 inline-flex min-h-8 items-center rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 text-xs font-semibold text-[#92400E]">
-            MODE DEMO — perubahan hanya tersimpan di sesi browser ini
-          </p>
+          <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">Akun Saya</h1>
         </div>
 
         {notice && (
@@ -790,7 +787,7 @@ export function AccountManagementPage() {
 
                   {pendingRequest ? (
                     <div className="mt-5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4">
-                      <h3 className="font-semibold">Verifikasi kontak baru</h3>
+                      <h3 className="font-heading font-semibold">Verifikasi kontak baru</h3>
                       <p className="mt-1 text-sm text-[#475569]">
                         Masukkan 6 digit kode yang dikirim ke{" "}
                         <span className="font-medium">
@@ -832,7 +829,7 @@ export function AccountManagementPage() {
                             <Clock3 className="h-4 w-4" strokeWidth={2} />
                             Kedaluwarsa dalam {formatCountdown(remainingSeconds)}
                           </span>
-                          <span>Percobaan: {OTP_MAX_ATTEMPTS - pendingRequest.attemptsUsed}/{OTP_MAX_ATTEMPTS}</span>
+                          <span className="tabular-nums">Percobaan: {OTP_MAX_ATTEMPTS - pendingRequest.attemptsUsed}/{OTP_MAX_ATTEMPTS}</span>
                         </div>
                         <div className="mt-4 flex flex-wrap gap-3">
                           <button
@@ -986,7 +983,7 @@ export function AccountManagementPage() {
                               {record.accepted ? "Diaktifkan" : "Dinonaktifkan"}: info edukasi dan promo
                               <span className="ml-2 text-xs text-[#475569]">({record.version})</span>
                             </span>
-                            <time className="shrink-0 text-[#475569]" dateTime={new Date(record.actedAt).toISOString()}>
+                            <time className="shrink-0 tabular-nums text-[#475569]" dateTime={new Date(record.actedAt).toISOString()}>
                               {formatDateTime(record.actedAt)}
                             </time>
                           </li>
@@ -1004,11 +1001,10 @@ export function AccountManagementPage() {
           <p>
             Profil risiko dikelola di modul Profil Risiko. KYC, SID, dan RDN dilakukan di APERD.
           </p>
-          <p className="mt-2 text-xs">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          </p>
         </aside>
       </main>
+
+      <ComplianceFooter />
 
       {toast && (
         <div

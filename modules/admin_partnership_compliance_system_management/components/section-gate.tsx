@@ -19,7 +19,7 @@ export function SectionGate({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-heading text-2xl font-bold text-[#0F172A]">Compliance Gate</h1>
+        <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">Compliance Gate</h1>
         <p className="mt-1 text-sm text-[#475569]">
           Fitur komersial hanya aktif jika seluruh prasyarat terpenuhi. Mengubah konfigurasi admin
           bukan bukti izin atau persetujuan legal.

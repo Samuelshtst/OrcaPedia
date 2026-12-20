@@ -21,7 +21,7 @@ export function CriteriaSummary({
         <button
           type="button"
           onClick={onOpenMethodology}
-          className="inline-flex min-h-[38px] items-center gap-1 text-xs font-semibold text-[#0F766E] underline underline-offset-2 hover:text-[#0D9488]"
+          className="inline-flex min-h-12 items-center gap-1 px-2 text-xs font-semibold text-[#0F766E] underline underline-offset-2 hover:text-[#0D9488]"
         >
           <Info className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           <span>Pelajari metodologi</span>
@@ -67,7 +67,7 @@ export function FallbackBanner({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#D97706]/40 bg-white px-3.5 text-xs font-semibold text-[#92400E] hover:bg-[#FFFBEB]"
+                className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-[#D97706]/40 bg-white px-3.5 text-xs font-semibold text-[#92400E] hover:bg-[#FFFBEB]"
               >
                 <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                 <span>Coba muat ulang</span>
@@ -76,7 +76,7 @@ export function FallbackBanner({
             <button
               type="button"
               onClick={onOpenMethodology}
-              className="inline-flex min-h-[42px] items-center gap-1.5 px-2 text-xs font-semibold text-[#92400E] underline underline-offset-2"
+              className="inline-flex min-h-12 items-center gap-1.5 px-2 text-xs font-semibold text-[#92400E] underline underline-offset-2"
             >
               <span>Baca metodologi</span>
             </button>
@@ -187,20 +187,5 @@ export function ComplianceNotice() {
         {COMPLIANCE_DISCLAIMER_TEXT}
       </p>
     </div>
-  );
-}
-
-export function ComplianceFooter() {
-  return (
-    <footer className="mt-10 bg-[#0F172A] text-[#CBD5E1]">
-      <div className="mx-auto max-w-6xl px-4 py-8 text-xs leading-relaxed">
-        <p className="font-heading font-semibold text-white">OrcaPedia</p>
-        <p className="mt-2">
-          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-          OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          Kinerja masa lalu tidak menjamin kinerja masa depan.
-        </p>
-      </div>
-    </footer>
   );
 }

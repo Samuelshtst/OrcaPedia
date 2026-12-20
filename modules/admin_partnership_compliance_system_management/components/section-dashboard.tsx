@@ -26,7 +26,7 @@ export function SectionDashboard({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Dasbor Operasional
           </h1>
           <p className="mt-1 text-sm text-[#475569]">
@@ -151,7 +151,7 @@ export function SectionDashboard({
             <button
               type="button"
               onClick={() => onNavigate("audit")}
-              className="text-xs font-semibold text-[#0D9488] hover:underline"
+              className="inline-flex min-h-12 items-center px-3 text-xs font-semibold text-[#0D9488] hover:underline"
             >
               Lihat semua
             </button>

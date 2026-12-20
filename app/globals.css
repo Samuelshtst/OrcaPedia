@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@theme {
+  --color-orca-navy: #0f172a;
+  --color-orca-brand: #0d9488;
+  --color-orca-mint: #80cbc4;
+  --color-orca-amber: #f59e0b;
+  --color-orca-slate: #475569;
+  --color-orca-mist: #e2e8f0;
+  --color-orca-canvas: #f9fafb;
+  --font-heading: var(--font-heading), Arial, sans-serif;
+  --font-sans: var(--font-sans), Arial, sans-serif;
+}
+
 :root {
   --navy: #0f172a;
   --brand: #0d9488;
@@ -32,6 +44,28 @@ body {
 .tabular-nums,
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+.otp {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--mist);
+  background: #ffffff;
+  text-align: center;
+  font-family: var(--font-heading), Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+
+.otp:focus {
+  border-color: var(--brand);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
 }
 
 ::selection {

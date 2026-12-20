@@ -6,14 +6,14 @@ import type { MutualFundCategoryCode } from "@prisma/client";
 import {
   ArrowLeft,
   ChevronDown,
-  FlaskConical,
-  Globe,
   Info,
   Search,
   UserCheck,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import {
   CATEGORY_SHORT_LABELS,
   type FilterExplanationDTO,
@@ -35,7 +35,6 @@ import {
   WarningModal,
 } from "../components/warning-modal";
 import {
-  ComplianceFooter,
   ComplianceNotice,
   CriteriaSummary,
   FallbackBanner,
@@ -254,150 +253,129 @@ export function RiskBasedFilterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="flex items-center">
-            <BrandLogo className="h-9 w-auto" />
-          </Link>
-
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex"
-          >
-            <Link
-              href="/katalog"
-              className="border-b-2 border-[#0D9488] py-5 text-[#0D9488]"
-            >
-              Katalog
-            </Link>
-            <Link href="/education" className="py-5 hover:text-[#0F172A]">
-              Belajar
-            </Link>
-            <Link href="/paket" className="py-5 hover:text-[#0F172A]">
-              Harga
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {authLabel ? (
-              <Link
-                href="/dashboard"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-              >
-                <UserCheck className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
-                <span className="max-w-[120px] truncate">{authLabel}</span>
-              </Link>
-            ) : (
-              <Link
-                href="/masuk"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
-              >
-                Masuk
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
-
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* Bar Mode Data & Kontrol Prototipe (MO-26) */}
-      <div className="border-b border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-          <div className="flex items-center gap-2 font-semibold text-[#92400E]">
-            {usePrototype ? (
-              <FlaskConical className="h-4 w-4 shrink-0" strokeWidth={2} />
-            ) : (
-              <Globe className="h-4 w-4 shrink-0" strokeWidth={2} />
-            )}
-            <span>
-              {usePrototype
-                ? "Kontrol prototipe (DEMO / SIMULASI — terisolasi dari DB):"
-                : "Mode Runtime Database (PB-26):"}
-            </span>
-          </div>
+      <DemoBanner
+        label={
+          usePrototype
+            ? "KONTROL PROTOTIPE (DEMO / SIMULASI)"
+            : "MODE RUNTIME DATABASE (PB-26)"
+        }
+        description={
+          usePrototype
+            ? "Skenario simulasi terisolasi dari database."
+            : "Evaluasi penyaringan berbasis profil risiko."
+        }
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setUsePrototype((prev) => !prev);
+            setPersonalEnabled(true);
+          }}
+          className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+        >
+          {usePrototype
+            ? "Kembali ke Data Database"
+            : "Coba Simulasi Prototipe (MO-26)"}
+        </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setUsePrototype((prev) => !prev);
-              setPersonalEnabled(true);
-            }}
-            className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D97706]/40 bg-white px-3 font-semibold text-[#92400E] hover:bg-[#FFFBEB]"
-          >
-            {usePrototype
-              ? "Kembali ke Data Database"
-              : "Coba Simulasi Prototipe (MO-26)"}
-          </button>
-
-          {usePrototype && (
-            <>
-              <label className="flex items-center gap-1.5 text-[#78350F]">
-                <span>Akses/profil</span>
-                <select
-                  value={protoAccess}
-                  onChange={(e) => {
-                    setProtoAccess(e.target.value as PrototypeAccessMode);
-                    setPersonalEnabled(true);
-                  }}
-                  className="min-h-[36px] rounded-lg border border-[#CBD5E1] bg-white px-2 text-[#0F172A]"
-                >
-                  <option value="visitor">Visitor</option>
-                  <option value="no_profile">Registered — tanpa profil</option>
-                  <option value="CONSERVATIVE">Registered — Konservatif</option>
-                  <option value="MODERATE">Registered — Moderat</option>
-                  <option value="AGGRESSIVE">Registered — Agresif</option>
-                </select>
-              </label>
-
-              <label className="flex items-center gap-1.5 text-[#78350F]">
-                <span>Horizon</span>
-                <select
-                  value={protoHorizon}
-                  onChange={(e) =>
-                    setProtoHorizon(e.target.value as PrototypeHorizonKey)
-                  }
-                  className="min-h-[36px] rounded-lg border border-[#CBD5E1] bg-white px-2 text-[#0F172A]"
-                >
-                  <option value="LT_1Y">&lt; 1 tahun</option>
-                  <option value="Y1_3">1–3 tahun</option>
-                  <option value="Y3_5">3–5 tahun</option>
-                  <option value="GT_5Y">&gt; 5 tahun</option>
-                </select>
-              </label>
-
-              <label className="flex items-center gap-1.5 text-[#78350F]">
-                <span>Kesiapan</span>
-                <select
-                  value={protoReadiness}
-                  onChange={(e) =>
-                    setProtoReadiness(e.target.value as PrototypeReadinessMode)
-                  }
-                  className="min-h-[36px] rounded-lg border border-[#CBD5E1] bg-white px-2 text-[#0F172A]"
-                >
-                  <option value="READY">Siap</option>
-                  <option value="NOT_READY">Belum Siap Berinvestasi</option>
-                </select>
-              </label>
-
-              <button
-                type="button"
-                onClick={() => setProtoRulesetUnavailable((prev) => !prev)}
-                className="min-h-[36px] font-semibold text-[#92400E] underline underline-offset-2"
+        {usePrototype && (
+          <>
+            <label className="flex items-center gap-1.5 text-[#78350F]">
+              <span>Akses/profil</span>
+              <select
+                value={protoAccess}
+                onChange={(e) => {
+                  setProtoAccess(e.target.value as PrototypeAccessMode);
+                  setPersonalEnabled(true);
+                }}
+                className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs text-[#0F172A]"
               >
-                {protoRulesetUnavailable
-                  ? "Aktifkan ruleset simulasi"
-                  : "Simulasikan ruleset belum siap"}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+                <option value="visitor">Pengunjung</option>
+                <option value="no_profile">Terdaftar — tanpa profil</option>
+                <option value="CONSERVATIVE">Terdaftar — Konservatif</option>
+                <option value="MODERATE">Terdaftar — Moderat</option>
+                <option value="AGGRESSIVE">Terdaftar — Agresif</option>
+              </select>
+            </label>
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+            <label className="flex items-center gap-1.5 text-[#78350F]">
+              <span>Horizon</span>
+              <select
+                value={protoHorizon}
+                onChange={(e) =>
+                  setProtoHorizon(e.target.value as PrototypeHorizonKey)
+                }
+                className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs text-[#0F172A]"
+              >
+                <option value="LT_1Y">&lt; 1 tahun</option>
+                <option value="Y1_3">1–3 tahun</option>
+                <option value="Y3_5">3–5 tahun</option>
+                <option value="GT_5Y">&gt; 5 tahun</option>
+              </select>
+            </label>
+
+            <label className="flex items-center gap-1.5 text-[#78350F]">
+              <span>Kesiapan</span>
+              <select
+                value={protoReadiness}
+                onChange={(e) =>
+                  setProtoReadiness(e.target.value as PrototypeReadinessMode)
+                }
+                className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs text-[#0F172A]"
+              >
+                <option value="READY">Siap</option>
+                <option value="NOT_READY">Belum Siap Berinvestasi</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setProtoRulesetUnavailable((prev) => !prev)}
+              className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+            >
+              {protoRulesetUnavailable
+                ? "Aktifkan ruleset simulasi"
+                : "Simulasikan ruleset belum siap"}
+            </button>
+          </>
+        )}
+      </DemoBanner>
+
+      {/* Header */}
+      <SiteHeader
+        navItems={[
+          { label: "Katalog", href: "/katalog" },
+          { label: "Filter Risiko", href: "/katalog/filter-risiko", active: true },
+          { label: "Belajar", href: "/education" },
+          { label: "FFS Lab", href: "/ffs-lab" },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          authLabel ? (
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
+            >
+              <UserCheck className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+              <span className="max-w-[120px] truncate">{authLabel}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/masuk"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0F766E]"
+            >
+              Masuk
+            </Link>
+          )
+        }
+      />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Link
           href="/katalog"
-          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A]"
+          className="inline-flex min-h-12 items-center gap-1.5 text-sm font-semibold text-[#475569] hover:text-[#0F172A]"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={2} />
           <span>Kembali ke Katalog Umum</span>
@@ -474,7 +452,7 @@ export function RiskBasedFilterPage() {
                     value={keywordInput}
                     onChange={(e) => setKeywordInput(e.target.value)}
                     placeholder="Cari produk atau MI"
-                    className="min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-white pl-10 pr-10 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0D9488] focus:outline-none"
+                    className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white pl-10 pr-12 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0D9488] focus:outline-none"
                   />
                   {keywordInput && (
                     <button
@@ -484,7 +462,7 @@ export function RiskBasedFilterPage() {
                         setDebouncedKeyword("");
                       }}
                       aria-label="Hapus pencarian"
-                      className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-[#475569] hover:bg-[#F1F5F9]"
+                      className="absolute right-0 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-xl text-[#475569] hover:bg-[#F1F5F9]"
                     >
                       <X className="h-4 w-4" strokeWidth={2} />
                     </button>
@@ -595,7 +573,7 @@ export function RiskBasedFilterPage() {
             {/* Accordion transparan: Produk di luar kriteria saat ini */}
             {data && data.excludedItems.length > 0 && (
               <details className="group mt-5 rounded-2xl border border-[#E2E8F0] bg-white p-4">
-                <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[#0F172A]">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[#0F172A]">
                   <span className="tabular-nums">
                     Di luar kriteria saat ini ({data.excludedItems.length}) —
                     ditampilkan agar Anda tahu apa yang tersaring

@@ -11,7 +11,9 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import { advancedLearningUnits } from "../data/advanced-learning";
 
 type ComplianceStatus = "APPROVED" | "PENDING_REVIEW" | "WITHHELD";
@@ -162,32 +164,40 @@ export function Level3PreviewConfigPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <BrandLogo />
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="MODE DEMO / TATA KELOLA"
+        description="Simulasi konfigurasi batas preview Level 3 dan persetujuan Reviewer."
+      />
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Katalog Level 3", href: "/belajar/level-3" },
+          { label: "Konfigurasi Preview", href: "/belajar/level-3/preview-config", active: true },
+        ]}
+        rightSlot={
           <Link
             href="/belajar/level-3"
             className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#475569] hover:text-[#0D9488]"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-            Kembali ke Katalog Level 3
+            <span className="hidden sm:inline">Kembali ke Katalog Level 3</span>
           </Link>
-        </div>
-      </header>
+        }
+      />
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#0D9488]">
               PB-13 · Tata Kelola Batas Preview Level 3
             </p>
-            <h1 className="mt-1 font-heading text-3xl font-bold">
+            <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               Konfigurasi Preview & Kepatuhan
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#475569]">
+            <p className="mt-1 max-w-2xl text-sm tabular-nums text-[#475569]">
               Atur status dan batas preview artikel (baseline ≤ 20%) serta video (baseline ≤ 60 detik) pada tabel{" "}
-              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">learning_unit_version_contents</code>.
+              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-xs">learning_unit_version_contents</code>.
               Batas di atas baseline memerlukan persetujuan Reviewer.
             </p>
           </div>
@@ -195,7 +205,7 @@ export function Level3PreviewConfigPage() {
             <button
               type="button"
               onClick={() => setRole("CONTENT_MANAGER")}
-              className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${
+              className={`min-h-12 rounded-lg px-3.5 text-xs font-semibold ${
                 role === "CONTENT_MANAGER"
                   ? "bg-[#0F172A] text-white"
                   : "text-[#475569]"
@@ -206,7 +216,7 @@ export function Level3PreviewConfigPage() {
             <button
               type="button"
               onClick={() => setRole("REVIEWER")}
-              className={`min-h-10 rounded-lg px-3 text-xs font-semibold ${
+              className={`min-h-12 rounded-lg px-3.5 text-xs font-semibold ${
                 role === "REVIEWER" ? "bg-[#0F172A] text-white" : "text-[#475569]"
               }`}
             >
@@ -230,10 +240,10 @@ export function Level3PreviewConfigPage() {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         row.complianceStatus === "APPROVED"
-                          ? "bg-emerald-100 text-emerald-800"
+                          ? "bg-[#0D9488]/15 text-[#0D9488]"
                           : row.complianceStatus === "PENDING_REVIEW"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-rose-100 text-rose-800"
+                            ? "bg-[#F59E0B]/15 text-[#92400E]"
+                            : "border border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]"
                       }`}
                     >
                       {row.complianceStatus === "APPROVED"
@@ -283,7 +293,7 @@ export function Level3PreviewConfigPage() {
                           <button
                             type="button"
                             onClick={() => handleReviewerAction(row, "REJECT")}
-                            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 text-sm font-semibold text-rose-800"
+                            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-3.5 text-sm font-semibold text-[#92400E]"
                           >
                             Tolak
                           </button>
@@ -328,6 +338,8 @@ export function Level3PreviewConfigPage() {
         </section>
       </main>
 
+      <ComplianceFooter />
+
       {/* Modal Ubah Batas Preview */}
       {editing && (
         <div
@@ -336,7 +348,7 @@ export function Level3PreviewConfigPage() {
           aria-modal="true"
           aria-label="Ubah konfigurasi preview"
         >
-          <div className="w-full max-w-lg rounded-t-2xl bg-white p-5 md:rounded-2xl">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 md:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-heading text-lg font-bold">
                 Konfigurasi Preview · {editing.code}

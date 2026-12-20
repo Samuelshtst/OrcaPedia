@@ -348,7 +348,7 @@ export function ToolDcaSimulator({
                   <p className="font-heading tabular-nums mt-1 text-xl font-bold text-[#0F172A]">
                     {card.val}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#475569]">{card.sub}</p>
+                  <p className="mt-0.5 text-xs tabular-nums text-[#475569]">{card.sub}</p>
                 </button>
               ))}
             </div>
@@ -384,8 +384,8 @@ export function ToolDcaSimulator({
               </div>
             )}
 
-            <details className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3.5">
-              <summary className="cursor-pointer text-sm font-semibold text-[#0F172A]">
+            <details className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] px-3.5 py-1">
+              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold tabular-nums text-[#0F172A]">
                 Jadwal & tanggal valuasi ({result.points.length} titik)
               </summary>
               <div className="mt-2 overflow-x-auto">

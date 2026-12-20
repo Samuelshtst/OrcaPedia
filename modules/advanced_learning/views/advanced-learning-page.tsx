@@ -16,7 +16,9 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import {
   advancedLearningTopics,
   advancedLearningUnits,
@@ -166,88 +168,64 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
   };
 
   const header = (
-    <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-      <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4">
-        <BrandLogo />
-        <nav
-          className="hidden items-center gap-1 md:flex"
-          aria-label="Navigasi belajar"
+    <>
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Preview terbatas, kepemilikan satuan PB-16, dan status paket berjalan di lingkungan simulasi."
+      >
+        <Link
+          href="/belajar/level-3/preview-config"
+          className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] hover:bg-[#FFFBEB]"
         >
-          <Link
-            href="/dashboard"
-            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-          >
-            Dashboard
-          </Link>
-          <Link
-            href="/foundation"
-            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-          >
-            Level 1
-          </Link>
-          <Link
-            href="/belajar/level-2"
-            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-          >
-            Level 2
-          </Link>
-          <Link
-            href="/belajar/level-3"
-            aria-current={unitSlug ? undefined : "page"}
-            className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488]/10 px-3 text-sm font-semibold text-[#0D9488]"
-          >
-            Advanced
-          </Link>
-          <Link
-            href="/my-library"
-            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-          >
-            <Library className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
-            <span>My Library</span>
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#0D9488]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#0D9488]">
-              {activeLibraryCount}
+          Konfigurasi Preview (Staf)
+        </Link>
+      </DemoBanner>
+      <SiteHeader
+        ariaLabel="Navigasi belajar"
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Pusat Edukasi", href: "/education" },
+          { label: "Level 1", href: "/foundation" },
+          { label: "Level 2", href: "/belajar/level-2" },
+          { label: "Level 3", href: "/belajar/level-3", active: true },
+          {
+            label: "My Library",
+            href: "/my-library",
+            icon: Library,
+            badge: (
+              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#0D9488]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#0D9488]">
+                {activeLibraryCount}
+              </span>
+            ),
+          },
+        ]}
+        rightSlot={
+          <div className="flex items-center gap-2">
+            <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#0F172A] sm:inline-flex">
+              {getPackageLabel(scenario)}
             </span>
-          </Link>
-          <Link
-            href="/belajar/level-3/preview-config"
-            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-          >
-            Konfigurasi Preview
-          </Link>
-        </nav>
-        <div className="flex items-center gap-2">
-          <span className="hidden min-h-10 items-center rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 text-xs font-semibold text-[#0F172A] sm:inline-flex">
-            {getPackageLabel(scenario)}
-          </span>
-          {scenario === "visitor" ? (
-            <Link
-              href="/masuk"
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]"
-            >
-              Masuk
-            </Link>
-          ) : (
-            <Link
-              href="/my-library"
-              className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#0D9488] px-3 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488] hover:text-white md:hidden"
-            >
-              <Library className="h-4 w-4" strokeWidth={2} />
-              <span className="tabular-nums">{activeLibraryCount}</span>
-            </Link>
-          )}
-        </div>
-      </div>
-    </header>
+            {scenario === "visitor" ? (
+              <Link
+                href="/masuk"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
+              >
+                Masuk
+              </Link>
+            ) : null}
+          </div>
+        }
+      />
+    </>
   );
 
   if (unitSlug) {
     if (!selectedUnit) {
       return (
-        <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
+        <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
           {header}
-          <main className="mx-auto max-w-3xl px-4 py-16">
+          <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-16">
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
-              <h1 className="font-heading text-2xl font-bold">
+              <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">
                 Materi tidak ditemukan
               </h1>
               <p className="mt-2 text-sm text-[#475569]">
@@ -257,10 +235,11 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                 href="/belajar/level-3"
                 className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white"
               >
-                Kembali ke katalog <ArrowRight className="h-4 w-4" />
+                Kembali ke katalog <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </Link>
             </section>
           </main>
+          <ComplianceFooter />
         </div>
       );
     }
@@ -493,11 +472,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
     };
 
     return (
-      <div
-        className={`flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A] ${
-          showMobileStickyBuyBar ? "pb-24 md:pb-0" : ""
-        }`}
-      >
+      <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
         {header}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -906,14 +881,9 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
           </div>
         </main>
 
-        <footer className="border-t border-[#E2E8F0] bg-white">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs leading-5 text-[#475569] sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-semibold text-[#0F172A]">OrcaPedia</p>
-            <p>
-              OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-            </p>
-          </div>
-        </footer>
+        <ComplianceFooter
+          bottomClearanceClass={showMobileStickyBuyBar ? "pb-24 md:pb-8" : ""}
+        />
 
         {/* Mobile Sticky Price Bar (WF-16 §4) */}
         {showMobileStickyBuyBar && (
@@ -971,7 +941,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
             <p className="text-sm font-semibold text-[#854D0E]">
               Level 3 · Advanced · Berbayar
             </p>
-            <h1 className="mt-1 font-heading text-3xl font-bold md:text-4xl">
+            <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               Analisis reksa dana tingkat lanjut
             </h1>
             <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#475569]">
@@ -984,7 +954,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/my-library"
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#0D9488] bg-white px-4 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488] hover:text-white"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#0D9488] bg-white px-4 text-sm font-semibold tabular-nums text-[#0D9488] hover:bg-[#0D9488] hover:text-white"
             >
               <Library className="h-4 w-4" strokeWidth={2} />
               My Library ({activeLibraryCount})
@@ -1187,14 +1157,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
           Materi ini bersifat edukatif, bukan rekomendasi beli/jual atau nasihat investasi personal. Kinerja masa lalu tidak menjamin kinerja masa depan. Angka dan contoh pada demo diberi label simulasi.
         </p>
       </main>
-      <footer className="border-t border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs leading-5 text-[#475569] sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-semibold text-[#0F172A]">OrcaPedia</p>
-          <p>
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter />
     </div>
   );
 }

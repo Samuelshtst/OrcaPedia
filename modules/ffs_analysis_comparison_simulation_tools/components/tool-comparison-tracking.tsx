@@ -305,8 +305,8 @@ export function ToolComparison({
             </table>
           </div>
 
-          <details className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3.5 text-sm">
-            <summary className="cursor-pointer font-semibold text-[#0F172A]">
+          <details className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] px-3.5 py-1 text-sm">
+            <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-[#0F172A]">
               Metodologi perbandingan
             </summary>
             <p className="mt-2 text-xs leading-relaxed text-[#475569]">

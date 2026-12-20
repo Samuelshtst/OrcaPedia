@@ -524,7 +524,7 @@ export function AdminConsolePanel({
 
             {/* Checklist 6 prasyarat aktivasi live */}
             <div className="mt-4">
-              <h3 className="text-sm font-semibold text-[#0F172A]">
+              <h3 className="font-heading text-sm font-semibold text-[#0F172A]">
                 Prasyarat aktivasi live (6 item)
               </h3>
               <ul className="mt-2 space-y-1.5 text-sm">

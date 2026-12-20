@@ -36,27 +36,27 @@ export function HandoffReviewPanel({
 
   return (
     <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
-      <h1 className="font-heading text-xl font-bold text-[#0F172A] sm:text-2xl">
+      <h2 className="font-heading text-xl font-bold text-[#0F172A] sm:text-2xl">
         Tinjau sebelum pindah ke {aperd.shortName}
-      </h1>
+      </h2>
       <p className="mt-1.5 text-sm text-[#475569]">
         Anda akan meninggalkan OrcaPedia. Tidak ada pengalihan otomatis.
       </p>
 
       {/* 3 poin yang terjadi setelah ini */}
       <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-        <h2 className="text-sm font-semibold text-[#0F172A]">
+        <h3 className="font-heading text-sm font-semibold text-[#0F172A]">
           Yang terjadi setelah ini
-        </h2>
+        </h3>
         <ol className="mt-3 space-y-2.5 text-sm text-[#334155]">
           <li className="flex gap-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white tabular-nums">
               1
             </span>
             <span>Situs atau aplikasi APERD terbuka di tab baru.</span>
           </li>
           <li className="flex gap-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white tabular-nums">
               2
             </span>
             <span>
@@ -65,7 +65,7 @@ export function HandoffReviewPanel({
             </span>
           </li>
           <li className="flex gap-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white tabular-nums">
               3
             </span>
             <span>
@@ -86,9 +86,9 @@ export function HandoffReviewPanel({
           ) : (
             <ExternalLink className="h-4 w-4 text-[#475569]" strokeWidth={2} aria-hidden="true" />
           )}
-          <h2 className="text-sm font-semibold text-[#0F172A]">
+          <h3 className="font-heading text-sm font-semibold text-[#0F172A]">
             {referralMechanism.mechanismLabel}
-          </h2>
+          </h3>
         </div>
 
         {!referralMechanism.hasReferral ? (
@@ -183,9 +183,9 @@ export function HandoffReviewPanel({
           <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#0D9488]" strokeWidth={2} aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#0F172A]">
+              <h3 className="font-heading text-sm font-semibold text-[#0F172A]">
                 Informasi pemrosesan data
-              </h2>
+              </h3>
             </div>
             <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               <div>
@@ -208,7 +208,7 @@ export function HandoffReviewPanel({
               </div>
               <div>
                 <dt className="text-[#64748B]">Data / Versi</dt>
-                <dd className="font-semibold text-[#0F172A]">
+                <dd className="font-semibold text-[#0F172A] tabular-nums">
                   {disclosure.dataCategoryLabels.join(", ") || "Hanya referensi"} ·{" "}
                   {disclosure.noticeVersion}
                 </dd>
@@ -227,10 +227,10 @@ export function HandoffReviewPanel({
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <h2 className="text-sm font-bold text-[#0F172A]">
+              <h3 className="font-heading text-sm font-bold text-[#0F172A]">
                 Bagikan data ke {aperd.shortName}? (Pilihan Anda)
-              </h2>
-              <span className="shrink-0 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#475569]">
+              </h3>
+              <span className="shrink-0 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#475569] tabular-nums">
                 {disclosure.noticeVersion}
               </span>
             </div>

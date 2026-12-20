@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FlaskConical, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import type {
   AdminDashboardDTO,
   AdminMenuKey,
@@ -405,20 +407,18 @@ export function AdminConsolePage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* Banner LINGKUNGAN DEMO permanen */}
-      <div className="bg-amber-100 border-b border-amber-200 px-4 py-2 text-center text-xs font-semibold text-amber-900 flex items-center justify-center gap-2">
-        <FlaskConical className="h-4 w-4 shrink-0" strokeWidth={2} />
-        <span>
-          LINGKUNGAN DEMO — konsol admin simulasi. Semua nama, data, dan peristiwa fiktif;
-          tidak ada perubahan nyata pada layanan produksi.
-        </span>
-      </div>
+      <DemoBanner
+        maxWidth="7xl"
+        label="LINGKUNGAN DEMO"
+        description="Konsol admin simulasi. Semua nama, data, dan peristiwa fiktif; tidak ada perubahan nyata pada layanan produksi."
+      />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
+      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 py-1.5">
           <div className="flex items-center gap-3 min-w-0">
             <BrandLogo />
-            <span className="hidden sm:inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-semibold text-[#0F172A]">
+            <span className="hidden sm:inline-flex items-center rounded-full bg-[#0F172A]/5 border border-[#E2E8F0] px-2.5 py-0.5 font-heading text-xs font-semibold text-[#0F172A]">
               Konsol Admin
             </span>
           </div>
@@ -449,7 +449,8 @@ export function AdminConsolePage() {
 
             <button
               type="button"
-              aria-label="Buka menu navigasi"
+              aria-label={mobileMenuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+              aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((v) => !v)}
               className="lg:hidden flex h-12 w-12 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white text-[#0F172A]"
             >
@@ -460,7 +461,7 @@ export function AdminConsolePage() {
 
         {/* Menu mobile */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-3">
+          <div className="lg:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-3">
             <label className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-slate-50 px-3 text-xs font-semibold text-[#0F172A]">
               <input
                 type="checkbox"
@@ -575,16 +576,12 @@ export function AdminConsolePage() {
       </main>
 
       {/* Footer Kepatuhan */}
-      <footer className="mt-12 bg-[#0F172A] text-slate-300">
-        <div className="mx-auto max-w-7xl px-4 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <BrandLogo reverse />
-          <p className="text-xs leading-relaxed max-w-xl">
-            Konsol ini hanya untuk petugas berwenang; seluruh aksi tercatat. OrcaPedia bukan
-            Manajer Investasi maupun APERD, tidak menghimpun dana masyarakat, dan bukan penjual
-            efek reksa dana.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter
+        maxWidth="7xl"
+        extraNote={
+          <p>Konsol ini hanya untuk petugas berwenang; seluruh aksi tercatat.</p>
+        }
+      />
 
       {/* Toast */}
       {toast && (

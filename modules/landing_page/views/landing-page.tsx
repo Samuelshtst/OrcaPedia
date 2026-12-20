@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "../components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
 
 const navLinks = [
   ["Belajar", "#belajar"],
@@ -139,7 +140,7 @@ export function LandingPage() {
         tidak menghimpun dana masyarakat dan bukan penjual efek.
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-[#F9FAFB]/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
           <BrandLogo />
           <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-sm font-medium text-[#475569] lg:flex">
@@ -152,7 +153,7 @@ export function LandingPage() {
           <div className="ml-auto flex items-center gap-2">
             {loggedIn ? (
               <>
-                <a href="#belajar" className="hidden min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white sm:inline-flex">
+                <a href="/foundation" className="hidden min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white sm:inline-flex">
                   Lanjutkan Level 1
                 </a>
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-[#0F172A] text-sm font-semibold text-white" title="Akun simulasi">
@@ -187,6 +188,15 @@ export function LandingPage() {
                 {label}
               </a>
             ))}
+            {loggedIn ? (
+              <a href="/dashboard" onClick={() => setMenuOpen(false)} className="min-h-12 content-center rounded-lg px-3 font-semibold text-[#0D9488] hover:bg-[#F9FAFB] sm:hidden">
+                Ke Dashboard
+              </a>
+            ) : (
+              <a href="/masuk" onClick={() => setMenuOpen(false)} className="min-h-12 content-center rounded-lg px-3 font-semibold text-[#0F172A] hover:bg-[#F9FAFB] sm:hidden">
+                Masuk
+              </a>
+            )}
           </nav>
         )}
       </header>
@@ -296,7 +306,7 @@ export function LandingPage() {
                     ) : (
                       <div className="rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/10 p-3 text-sm">
                         <b>Kuota gratis habis (0/3).</b> Reset dalam <b className="num">{formatCountdown(seconds)}</b>. Level 1 tetap terbuka.
-                        <a href="#langganan" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-4 font-semibold text-white">
+                        <a href="/paket" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-4 font-semibold text-white">
                           Upgrade Basic, Rp5.000/bln
                         </a>
                         <button type="button" onClick={() => { setQuota(2); setSeconds(17892); }} className="mt-2 min-h-12 text-xs underline">
@@ -487,23 +497,22 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="bg-[#0F172A] px-4 py-10 text-white">
-        <div className="mx-auto max-w-6xl">
-          <BrandLogo reverse />
-          <p className="mt-5 max-w-4xl text-xs leading-relaxed text-[#E2E8F0]">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-            Transaksi dan KYC dilakukan sepenuhnya di sistem APERD berizin OJK. Reksa dana bukan produk bank dan tidak dijamin LPS.
-            Kinerja masa lalu tidak menjamin kinerja masa depan. Seluruh data produk pada halaman ini adalah simulasi.
+      <ComplianceFooter
+        className="mt-0"
+        extraNote={
+          <p>
+            Reksa dana bukan produk bank dan tidak dijamin LPS. Seluruh data
+            produk pada halaman ini adalah simulasi.
           </p>
-        </div>
-      </footer>
+        }
+      />
 
       <div className="fixed bottom-4 left-4 z-40 flex rounded-2xl border border-[#E2E8F0] bg-white p-1 text-xs shadow-sm" role="group" aria-label="Demo state">
-        <button type="button" onClick={() => setLoggedIn(false)} className={`min-h-10 rounded-xl px-4 ${!loggedIn ? "bg-[#0F172A] text-white" : ""}`}>Tamu</button>
-        <button type="button" onClick={() => setLoggedIn(true)} className={`min-h-10 rounded-xl px-4 ${loggedIn ? "bg-[#0F172A] text-white" : ""}`}>Login</button>
+        <button type="button" onClick={() => setLoggedIn(false)} className={`min-h-12 rounded-xl px-4 font-semibold ${!loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Tamu</button>
+        <button type="button" onClick={() => setLoggedIn(true)} className={`min-h-12 rounded-xl px-4 font-semibold ${loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Login</button>
       </div>
 
-      <dialog ref={dialogRef} className="w-[92vw] max-w-md rounded-2xl p-0">
+      <dialog ref={dialogRef} className="m-auto w-[92vw] max-w-md rounded-2xl p-0">
         {!b2bSuccess ? (
           <form
             className="grid gap-3 p-6"

@@ -326,7 +326,7 @@ export function RegistrationPage() {
                 return (
                   <li key={number} className="flex items-center">
                     <div className="flex min-w-0 flex-col items-center gap-1.5">
-                      <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-bold ${
+                      <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-bold tabular-nums ${
                         complete ? "bg-[#0D9488] text-white" : active ? "bg-[#0F172A] text-white" : "border border-[#E2E8F0] bg-white text-[#475569]"
                       }`}>
                         {complete ? <Check className="h-4 w-4" /> : number}
@@ -357,7 +357,7 @@ export function RegistrationPage() {
             </div>
           ) : step === 1 && (
             <div>
-              <h1 className="font-heading text-[28px] font-bold leading-tight md:text-3xl">Buat akun OrcaPedia</h1>
+              <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">Buat akun OrcaPedia</h1>
               <p className="mt-2 text-sm text-[#475569]">Cukup 1 menit. Tidak perlu KTP atau data rekening.</p>
 
               <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#80CBC4]/50 bg-[#80CBC4]/10 p-3.5 text-sm text-[#334155]">
@@ -431,8 +431,8 @@ export function RegistrationPage() {
                   <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Kata sandi</label>
                   <div className="relative">
                     <input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} aria-invalid={Boolean(errors.password)} aria-describedby="password-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-12 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
-                    <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-lg" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
-                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-0 top-0 grid h-12 w-12 place-items-center rounded-xl text-[#475569] hover:text-[#0F172A]" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
+                      {showPassword ? <EyeOff className="h-5 w-5" strokeWidth={2} /> : <Eye className="h-5 w-5" strokeWidth={2} />}
                     </button>
                   </div>
                   <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-3">
@@ -458,27 +458,27 @@ export function RegistrationPage() {
                 <div className="space-y-3 pt-1">
                   <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg">
                     <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} aria-invalid={Boolean(errors.terms)} className="mt-1 h-5 w-5 accent-[#0D9488]" />
-                    <span className="text-sm">Setuju <a href="#" className="font-semibold underline">Syarat Penggunaan v1.0</a></span>
+                    <span className="text-sm">Setuju <a href="#syarat-penggunaan" onClick={(e) => e.preventDefault()} className="font-semibold underline">Syarat Penggunaan v1.0</a></span>
                   </label>
                   {errors.terms && <p className="text-[13px] text-[#92400E]">{errors.terms}</p>}
                   <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg">
                     <input type="checkbox" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} aria-invalid={Boolean(errors.privacy)} className="mt-1 h-5 w-5 accent-[#0D9488]" />
-                    <span className="text-sm">Telah membaca <a href="#" className="font-semibold underline">Pemberitahuan Privasi v1.0</a></span>
+                    <span className="text-sm">Telah membaca <a href="#pemberitahuan-privasi" onClick={(e) => e.preventDefault()} className="font-semibold underline">Pemberitahuan Privasi v1.0</a></span>
                   </label>
                   {errors.privacy && <p className="text-[13px] text-[#92400E]">{errors.privacy}</p>}
                 </div>
 
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
-                  <button type="submit" disabled={submitting} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white hover:bg-[#0B7A70] disabled:opacity-60">
+                  <button type="submit" disabled={submitting} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white hover:bg-[#0F766E] disabled:opacity-60">
                     {submitting ? "Memproses..." : "Daftar Gratis"}
                   </button>
-                  <p className="text-center text-sm text-[#475569]">Sudah punya akun? <a href="/masuk" className="font-semibold text-[#0D9488]">Masuk</a></p>
+                  <p className="text-center text-sm text-[#475569]">Sudah punya akun? <Link href="/masuk" className="inline-flex min-h-12 items-center px-1 font-semibold text-[#0D9488]">Masuk</Link></p>
                 </div>
               </form>
 
-              <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-4">
-                <summary className="cursor-pointer text-sm font-semibold">Panel Demo — skenario uji</summary>
-                <p className="mt-3 text-xs text-[#475569]">Gunakan kontak yang mengandung kata <b>aktif</b> atau <b>pending</b>, lalu lanjutkan validasi.</p>
+              <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2">
+                <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Panel Demo — skenario uji</summary>
+                <p className="pb-2 pt-1 text-xs text-[#475569]">Gunakan kontak yang mengandung kata <b>aktif</b> atau <b>pending</b>, lalu lanjutkan validasi.</p>
               </details>
             </div>
           )}
@@ -488,7 +488,7 @@ export function RegistrationPage() {
               <button type="button" onClick={() => setStep(1)} className="mb-5 inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#475569]">
                 <ArrowLeft className="h-4 w-4" /> Ubah data
               </button>
-              <h1 className="font-heading text-[28px] font-bold leading-tight">Verifikasi kontak</h1>
+              <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">Verifikasi kontak</h1>
               <p className="mt-2 text-sm text-[#475569]">
                 Masukkan 6 digit kode yang dikirim ke{" "}
                 <span className="font-semibold text-[#0F172A]">
@@ -502,7 +502,7 @@ export function RegistrationPage() {
                   <CircleAlert className="h-5 w-5 shrink-0 text-[#0D9488]" />
                   <div>
                     <p className="font-semibold">Mode demo: OTP simulasi <span className="num">123456</span></p>
-                    <button type="button" onClick={() => setDemoNotice(false)} className="mt-1 text-xs font-semibold text-[#0D9488]">Tutup</button>
+                    <button type="button" onClick={() => setDemoNotice(false)} className="mt-1 inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488]">Tutup</button>
                   </div>
                 </div>
               )}
@@ -533,9 +533,15 @@ export function RegistrationPage() {
               <button type="button" onClick={verifyOtp} disabled={otp.some((digit) => !digit)} className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
                 Verifikasi
               </button>
-              <button type="button" onClick={resendOtp} disabled={cooldown > 0} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-                {cooldown > 0 ? `Kirim ulang (${cooldown} dtk)` : "Kirim ulang"}
-              </button>
+              {cooldown > 0 ? (
+                <button type="button" onClick={resendOtp} disabled className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 font-semibold tabular-nums disabled:cursor-not-allowed disabled:opacity-60">
+                  {`Kirim ulang (${cooldown} dtk)`}
+                </button>
+              ) : (
+                <button type="button" onClick={resendOtp} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 font-semibold">
+                  Kirim ulang
+                </button>
+              )}
             </div>
           )}
 
@@ -544,12 +550,15 @@ export function RegistrationPage() {
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#0D9488]/10">
                 <Check className="h-8 w-8 text-[#0D9488]" />
               </div>
-              <h1 className="font-heading mt-5 text-[28px] font-bold">Akun aktif</h1>
+              <h1 className="font-heading mt-5 text-[28px] font-bold leading-tight md:text-4xl">Akun aktif</h1>
               <p className="mt-2 text-[#475569]">Akun aktif. Silakan masuk untuk mulai belajar.</p>
               <a href="/masuk" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Masuk</a>
               <p className="mt-4 text-xs text-[#475569]">Registrasi selesai. Belum ada sesi login yang dibuat.</p>
             </div>
           )}
+          <footer className="mt-10 border-t border-[#E2E8F0] pt-5 text-xs leading-relaxed text-[#475569] lg:hidden">
+            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+          </footer>
         </div>
       </section>
     </main>

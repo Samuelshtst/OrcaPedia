@@ -27,7 +27,9 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import { createDemoArticles, educationTopics } from "@/modules/education_article_management/data/demo-articles";
 import type {
   ArticleSource,
@@ -614,64 +616,63 @@ export function EducationArticleManagementPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      <div className="bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B] px-2.5 py-1 font-bold text-[#0F172A]">
-            <FlaskConical className="h-3.5 w-3.5" /> DATA SIMULASI
-          </span>
-          <label htmlFor="education-scenario" className="text-white/75">Skenario demo:</label>
-          <select
-            id="education-scenario"
-            className="min-h-12 rounded-lg border border-white/20 bg-white/10 px-3 text-white"
-            value={scenario}
-            onChange={(event) => changeScenario(event.target.value as Scenario)}
-          >
-            <option className="text-[#0F172A]" value="anonymous">Pengunjung anonim</option>
-            <option className="text-[#0F172A]" value="free">Pengguna Free</option>
-            <option className="text-[#0F172A]" value="no-personalization">PB-08 tidak tersedia</option>
-            <option className="text-[#0F172A]" value="access-unavailable">Akses belum terverifikasi</option>
-            <option className="text-[#0F172A]" value="quota-exhausted">Kuota Level 2 habis</option>
-            <option className="text-[#0F172A]" value="premium">Subscriber Premium</option>
-            <option className="text-[#0F172A]" value="content-manager">Content Manager</option>
-            <option className="text-[#0F172A]" value="reviewer">Reviewer</option>
-          </select>
-          <span className="text-white/65">Peran, entitlement, data, dan alur editorial belum terhubung ke layanan produksi.</span>
-        </div>
-      </div>
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="DATA SIMULASI"
+        description="Peran, entitlement, data, dan alur editorial belum terhubung ke layanan produksi."
+      >
+        <label htmlFor="education-scenario" className="font-semibold text-[#92400E]">Skenario demo:</label>
+        <select
+          id="education-scenario"
+          className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#0F172A]"
+          value={scenario}
+          onChange={(event) => changeScenario(event.target.value as Scenario)}
+        >
+          <option value="anonymous">Pengunjung anonim</option>
+          <option value="free">Pengguna Free</option>
+          <option value="no-personalization">PB-08 tidak tersedia</option>
+          <option value="access-unavailable">Akses belum terverifikasi</option>
+          <option value="quota-exhausted">Kuota Level 2 habis</option>
+          <option value="premium">Subscriber Premium</option>
+          <option value="content-manager">Content Manager</option>
+          <option value="reviewer">Reviewer</option>
+        </select>
+      </DemoBanner>
 
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-2">
-          <BrandLogo />
-          <nav className="flex items-center gap-1" aria-label="Navigasi Education Center">
-            <button type="button" onClick={() => router.push("/education")} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view !== "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
-              <BookOpen className="h-4 w-4" /> Education Center
+      <SiteHeader
+        ariaLabel="Navigasi Education Center"
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Artikel", href: "/education", active: view !== "editorial", icon: BookOpen },
+          { label: "Video", href: "/video", icon: CirclePlay },
+          { label: "Level 1", href: "/foundation" },
+          { label: "Level 2", href: "/belajar/level-2" },
+          { label: "Level 3", href: "/belajar/level-3" },
+          ...(isStaff
+            ? [
+                {
+                  label: "Editorial",
+                  href: "/education/editorial",
+                  active: view === "editorial",
+                  icon: FileText,
+                },
+              ]
+            : []),
+        ]}
+        rightSlot={
+          !isLoggedIn ? (
+            <button type="button" onClick={() => router.push("/masuk")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]">
+              Masuk
             </button>
-            <button type="button" onClick={() => router.push("/video")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              <CirclePlay className="h-4 w-4" /> Video Edukasi
-            </button>
-            <button type="button" onClick={() => router.push("/belajar/level-2")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              <BookOpen className="h-4 w-4" /> Level 2
-            </button>
-            <button type="button" onClick={() => router.push("/belajar/level-3")} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]">
-              <BookOpen className="h-4 w-4" /> Level 3
-            </button>
-            {isStaff && (
-              <button type="button" onClick={() => router.push("/education/editorial")} className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${view === "editorial" ? "bg-[#0D9488]/10 text-[#0D9488]" : "text-[#475569] hover:bg-[#F9FAFB]"}`}>
-                <FileText className="h-4 w-4" /> Editorial
-              </button>
-            )}
-            {!isLoggedIn && (
-              <button type="button" onClick={() => router.push("/masuk")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]">
-                Masuk
-              </button>
-            )}
-            {isLoggedIn && <span className="hidden text-sm text-[#475569] sm:inline">{isStaff ? (isContentManager ? "Content Manager (simulasi)" : "Reviewer (simulasi)") : isPremium ? "Premium demo" : "Free demo"}</span>}
-          </nav>
-        </div>
-      </header>
+          ) : (
+            <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#475569] sm:inline-flex">
+              {isStaff ? (isContentManager ? "Content Manager (simulasi)" : "Reviewer (simulasi)") : isPremium ? "Premium demo" : "Free demo"}
+            </span>
+          )
+        }
+      />
 
-      <main className="mx-auto max-w-6xl px-4 pb-12 pt-5">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-6">
         {storageError && (
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF9ED] p-4 text-sm" role="alert">
             <p className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#92400E]" />{storageError}</p>
@@ -692,9 +693,10 @@ export function EducationArticleManagementPage({
             </section>
 
             {!isLoggedIn ? (
-              <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6">
-                <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-                <p>Anda sedang melihat katalog umum. <button type="button" onClick={() => router.push("/masuk")} className="font-semibold text-[#0D9488] underline">Masuk</button> untuk melihat relevansi jalur belajar dan status kuota Level 2. Materi Level 1 tersedia gratis.</p>
+              <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6">
+                <Info className="h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
+                <p className="flex-1">Anda sedang melihat katalog umum. Masuk untuk melihat relevansi jalur belajar dan status kuota Level 2. Materi Level 1 tersedia gratis.</p>
+                <button type="button" onClick={() => router.push("/masuk")} className="inline-flex min-h-12 items-center rounded-xl border border-[#0D9488] px-3.5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488]/10">Masuk</button>
               </div>
             ) : scenario === "no-personalization" ? (
               <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#FFF9ED] px-4 py-3 text-sm leading-6">
@@ -931,7 +933,7 @@ export function EducationArticleManagementPage({
             <section>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h1 className="font-heading text-[28px] font-bold leading-tight md:text-3xl">Editorial Artikel</h1>
+                  <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">Editorial Artikel</h1>
                   <p className="mt-1 text-sm leading-6 text-[#475569]">Kelola draft, review, publikasi, dan arsip. Perubahan tersimpan sementara di sesi browser demo.</p>
                 </div>
                 {isContentManager && (
@@ -1035,11 +1037,15 @@ export function EducationArticleManagementPage({
           )
         )}
 
-        <footer className="mt-8 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs leading-5 text-[#475569]">
-          <span className="mr-2 inline-flex align-middle"><ShieldCheck className="h-4 w-4 text-[#0D9488]" /></span>
-          Materi ini untuk edukasi, bukan nasihat investasi atau instruksi transaksi. Data artikel dan akses pada halaman ini adalah simulasi.
-        </footer>
       </main>
+
+      <ComplianceFooter
+        extraNote={
+          <p>
+            Materi ini untuk edukasi, bukan nasihat investasi atau instruksi transaksi. Data artikel dan akses pada halaman ini adalah simulasi.
+          </p>
+        }
+      />
 
       {dialog && (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#0F172A]/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setDialog(null); setFormError(""); } }}>
@@ -1105,8 +1111,8 @@ export function EducationArticleManagementPage({
                       <label className="block text-sm font-semibold">Referensi disclosure
                         <input value={dialog.value.sponsorDisclosureReference} onChange={(event) => setDialog({ ...dialog, value: { ...dialog.value, sponsorDisclosureReference: event.target.value } })} className="mt-1 min-h-12 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 font-normal" placeholder="Contoh: DSC-DEMO-004" />
                       </label>
-                      <label className="flex items-start gap-2 text-xs leading-5 text-[#475569]">
-                        <input type="checkbox" checked={dialog.value.sponsorDisclosureApproved} onChange={(event) => setDialog({ ...dialog, value: { ...dialog.value, sponsorDisclosureApproved: event.target.checked } })} className="mt-0.5 h-5 w-5 accent-[#0D9488]" />
+                      <label className="flex min-h-12 items-center gap-2 text-xs leading-5 text-[#475569]">
+                        <input type="checkbox" checked={dialog.value.sponsorDisclosureApproved} onChange={(event) => setDialog({ ...dialog, value: { ...dialog.value, sponsorDisclosureApproved: event.target.checked } })} className="h-5 w-5 shrink-0 accent-[#0D9488]" />
                         Disclosure ditandai disetujui dalam simulasi ini. Verifikasi aktual harus melalui PB-30.
                       </label>
                     </>

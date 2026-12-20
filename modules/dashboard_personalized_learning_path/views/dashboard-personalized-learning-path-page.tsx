@@ -191,12 +191,12 @@ export function DashboardPersonalizedLearningPathPage() {
   };
 
   const openLearning = (title: string) => {
-    if (title === "Mengenal Fund Fact Sheet") {
+    if (title === "Mengenal Fund Fact Sheet" || title === "Kinerja dan Benchmark" || title === "Expense Ratio dan Biaya" || title === "Volatilitas dan Jangka Waktu") {
       router.push("/belajar/level-2");
     } else if (title === "Mengenal Risiko Reksa Dana" || title === "Memahami Risiko Reksa Dana") {
       router.push("/belajar/progres/risiko-likuiditas-dan-horizon");
     } else {
-      setToast(`Materi “${title}” siap dibuka.`);
+      router.push("/foundation");
     }
   };
 
@@ -243,14 +243,14 @@ export function DashboardPersonalizedLearningPathPage() {
         </div>
       </aside>
 
-      <main className="mx-auto min-w-0 flex-1 px-4 pb-24 pt-5 md:px-6 lg:px-8 lg:pb-10">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 lg:hidden">
+      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pb-24 pt-5 md:px-6 lg:px-8 lg:pb-10">
+        <div className="relative mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 lg:hidden">
           <BrandLogo />
           <button type="button" className="grid h-12 w-12 place-items-center rounded-xl" onClick={() => setAccountMenuOpen((value) => !value)} aria-label="Menu akun">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F172A] text-sm font-semibold text-white">{userName.slice(0, 1).toUpperCase()}</span>
           </button>
           {accountMenuOpen && (
-            <div className="absolute right-4 top-16 z-50 w-48 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
+            <div className="absolute right-2 top-full z-50 mt-1 w-48 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
               <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={() => router.push("/akun")}><UserRound className="h-4 w-4" /> Akun Saya</button>
               <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={logout}><LogOut className="h-4 w-4" /> Keluar Akun</button>
             </div>
@@ -259,10 +259,10 @@ export function DashboardPersonalizedLearningPathPage() {
 
         <section className="mb-5 flex flex-col gap-3 border-b border-[#E2E8F0] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm text-[#475569]">Diperbarui {formatFreshness(Date.now())}</p>
-            <h1 className="mt-1 font-heading text-2xl font-bold md:text-[32px]">Halo, {userName}</h1>
+            <p className="text-sm tabular-nums text-[#475569]">Diperbarui {formatFreshness(Date.now())}</p>
+            <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">Halo, {userName}</h1>
             <p className="mt-1 text-sm text-[#475569]">
-              {scenario === "notready" ? "Belajar pelan-pelan itu langkah yang baik. Mulai dari fondasinya." : scenario === "noassess" ? "Selesaikan asesmen kapan pun siap. Jalur umum sudah menunggumu." : "Lanjutkan perjalanan belajarmu hari ini."}
+              {scenario === "notready" ? "Belajar pelan-pelan adalah langkah yang baik. Mulai dari fondasinya." : scenario === "noassess" ? "Selesaikan asesmen kapan pun Anda siap. Jalur umum sudah menunggu Anda." : "Lanjutkan perjalanan belajar Anda hari ini."}
             </p>
           </div>
           <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold">
@@ -270,7 +270,7 @@ export function DashboardPersonalizedLearningPathPage() {
             <select
               value={scenario}
               onChange={(event) => selectScenario(event.target.value as Scenario)}
-              className="min-h-10 border-0 bg-transparent text-sm text-[#0F172A] outline-none"
+              className="min-h-12 border-0 bg-transparent text-sm text-[#0F172A] outline-none"
               aria-label="Skenario pengguna"
             >
               <option value="free">Free, profil lengkap</option>
@@ -298,7 +298,7 @@ export function DashboardPersonalizedLearningPathPage() {
 
         <section className="grid gap-4 md:grid-cols-3" aria-label="Ringkasan belajar">
           <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">Profil kamu</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">Profil Anda</p>
             {profile ? (
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div>
@@ -370,7 +370,7 @@ export function DashboardPersonalizedLearningPathPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488]">{isReadinessPath ? "LP-READINESS v1" : "LP-GENERAL v2"}</p>
-                <h2 className="mt-1 font-heading text-xl font-bold">Jalur belajarmu</h2>
+                <h2 className="mt-1 font-heading text-xl font-bold">Jalur belajar Anda</h2>
               </div>
               <GraduationCap className="h-6 w-6 text-[#80CBC4]" />
             </div>
@@ -458,9 +458,9 @@ export function DashboardPersonalizedLearningPathPage() {
           </div>
         </section>
 
-        <footer className="mt-5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs leading-5 text-[#475569]">
-          <span className="mr-2 inline-flex"><ShieldCheck className="h-4 w-4 text-[#0D9488]" /></span>
-          Seluruh konten di dashboard bersifat edukatif dan bukan nasihat investasi, rekomendasi beli atau jual, maupun penilaian resmi APERD. Kinerja masa lalu tidak menjamin kinerja masa depan.
+        <footer className="mt-6 rounded-2xl bg-[#0F172A] px-5 py-4 text-xs leading-relaxed text-[#CBD5E1]">
+          <span className="mr-2 inline-flex align-middle"><ShieldCheck className="h-4 w-4 text-[#80CBC4]" strokeWidth={2} /></span>
+          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek. Seluruh konten di dashboard bersifat edukatif dan bukan nasihat investasi maupun penilaian resmi APERD. Kinerja masa lalu tidak menjamin kinerja masa depan.
         </footer>
       </main>
 

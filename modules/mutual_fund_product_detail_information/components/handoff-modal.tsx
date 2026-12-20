@@ -209,9 +209,9 @@ export function DocumentPreviewModal({
                 <p className="mt-0.5 text-xs text-[#475569]">
                   Sumber: {resolved.sourceName} · Berlaku s.d.{" "}
                   <span className="tabular-nums">
-                    {formatDetailDate(resolved.expiresAt)}
-                  </span>{" "}
-                  ({Math.round(resolved.ttlSeconds / 60)} menit)
+                    {formatDetailDate(resolved.expiresAt)} (
+                    {Math.round(resolved.ttlSeconds / 60)} menit)
+                  </span>
                 </p>
               </div>
             </div>

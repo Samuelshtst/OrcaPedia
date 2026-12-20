@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, SearchX, UserCheck } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import type {
   DetailAperdItemDTO,
   DetailDocumentItemDTO,
@@ -342,108 +344,91 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] pb-24 text-[#0F172A] lg:pb-0">
-      {/* Header Navigasi */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <BrandLogo />
-
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden items-center gap-6 text-sm font-medium text-[#475569] md:flex"
-          >
-            <Link
-              href="/katalog"
-              className="border-b-2 border-[#0D9488] py-5 font-semibold text-[#0D9488]"
-            >
-              Katalog
-            </Link>
-            <Link href="/education" className="hover:text-[#0F172A]">
-              Belajar
-            </Link>
-            <Link href="/paket" className="hover:text-[#0F172A]">
-              Harga
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {authUser ? (
-              <Link
-                href="/dashboard"
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-              >
-                <UserCheck
-                  className="h-4 w-4 text-[#0D9488]"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <span className="max-w-[120px] truncate">{authUser.fullName}</span>
-              </Link>
-            ) : (
-              <Link
-                href="/masuk"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
-              >
-                Masuk
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
-
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* Bar Kontrol Prototipe (Simulasi MO-25 / WF-25) */}
-      <div className="border-b border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
-          <span className="font-semibold text-[#B45309]">
-            Kontrol prototipe (DEMO / SIMULASI):
-          </span>
-          <label className="flex items-center gap-1.5 text-[#0F172A]">
-            <span>Sumber</span>
-            <select
-              value={sourceMode}
-              onChange={(e) => {
-                const v = e.target.value as "db" | PrototypeScenarioId;
-                setSourceMode(v);
-                setSimFailPerf(false);
-                setSimFailAperd(false);
-                setSimNotFound(false);
-              }}
-              className="min-h-[36px] rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs text-[#0F172A]"
+      <DemoBanner
+        label="MODE DEMO / KONTROL PROTOTIPE"
+        description="Uji skenario sumber data, gangguan parsial, dan status produk."
+      >
+        <label className="flex items-center gap-1.5 text-[#0F172A]">
+          <span className="font-semibold text-[#92400E]">Sumber</span>
+          <select
+            value={sourceMode}
+            onChange={(e) => {
+              const v = e.target.value as "db" | PrototypeScenarioId;
+              setSourceMode(v);
+              setSimFailPerf(false);
+              setSimFailAperd(false);
+              setSimNotFound(false);
+            }}
+            className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-medium text-[#0F172A]"
+          >
+            <option value="db">Data Produk Asli (DB)</option>
+            {PROTOTYPE_SCENARIO_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                Simulasi: {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => setSimFailPerf((prev) => !prev)}
+          className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+        >
+          {simFailPerf ? "Pulihkan Kinerja (PB-23)" : "Gagalkan muat Kinerja (PB-23)"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSimFailAperd((prev) => !prev)}
+          className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+        >
+          {simFailAperd ? "Pulihkan APERD (PB-27)" : "Gagalkan muat APERD (PB-27)"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSimNotFound((prev) => !prev)}
+          className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E] transition hover:bg-[#FFFBEB]"
+        >
+          {simNotFound ? "Batalkan not-found" : "Produk tidak ditemukan"}
+        </button>
+      </DemoBanner>
+
+      {/* Header Navigasi */}
+      <SiteHeader
+        navItems={[
+          { label: "Katalog", href: "/katalog", active: true },
+          { label: "Filter Risiko", href: "/katalog/filter-risiko" },
+          { label: "Belajar", href: "/education" },
+          { label: "FFS Lab", href: "/ffs-lab" },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          authUser ? (
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
             >
-              <option value="db">Data Produk Asli (DB)</option>
-              {PROTOTYPE_SCENARIO_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  Simulasi: {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => setSimFailPerf((prev) => !prev)}
-            className="min-h-[36px] underline underline-offset-2 hover:text-[#0F172A]"
-          >
-            {simFailPerf ? "Pulihkan Kinerja (PB-23)" : "Gagalkan muat Kinerja (PB-23)"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSimFailAperd((prev) => !prev)}
-            className="min-h-[36px] underline underline-offset-2 hover:text-[#0F172A]"
-          >
-            {simFailAperd ? "Pulihkan APERD (PB-27)" : "Gagalkan muat APERD (PB-27)"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSimNotFound((prev) => !prev)}
-            className="min-h-[36px] underline underline-offset-2 hover:text-[#0F172A]"
-          >
-            {simNotFound ? "Batalkan not-found" : "Produk tidak ditemukan"}
-          </button>
-        </div>
-      </div>
+              <UserCheck
+                className="h-4 w-4 text-[#0D9488]"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span className="max-w-[120px] truncate">{authUser.fullName}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/masuk"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
+            >
+              Masuk
+            </Link>
+          )
+        }
+      />
 
       {/* Konten Utama */}
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
         {/* Breadcrumb & BackLink */}
         <nav
           aria-label="Breadcrumb"
@@ -514,12 +499,12 @@ export function ProductDetailPage({ productId }: { productId: string }) {
                     Preview Prototipe MO-25
                   </span>
                 ) : null}
-                <span className="ml-auto font-mono text-xs text-[#64748B]">
+                <span className="ml-auto font-mono text-xs text-[#64748B] tabular-nums">
                   ID {detail.productIdentity.id}
                 </span>
               </div>
 
-              <h1 className="font-heading mt-3 text-2xl font-bold leading-tight text-[#0F172A] sm:text-3xl">
+              <h1 className="font-heading mt-3 text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
                 {detail.productIdentity.productName}
               </h1>
               <p className="mt-1 text-sm text-[#475569]">
@@ -772,23 +757,19 @@ export function ProductDetailPage({ productId }: { productId: string }) {
       </main>
 
       {/* Footer Kepatuhan */}
-      <footer className="mt-12 border-t border-[#E2E8F0] bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-8 text-xs leading-relaxed text-[#475569] sm:px-6">
-          <p>
-            <strong>Kinerja masa lalu tidak menjamin kinerja masa depan.</strong>{" "}
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa
-            dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual
-            efek (APERD). Informasi di halaman ini bersifat edukatif dan bukan
-            nasihat investasi.
-          </p>
-          {detail?.productIdentity.dataMode === "DEMO" ? (
-            <p className="mt-1.5 text-[#92400E]">
+      <ComplianceFooter
+        bottomClearanceClass={
+          !simNotFound && detail && firstVerifiedAperd ? "pb-24 lg:pb-8" : ""
+        }
+        extraNote={
+          detail?.productIdentity.dataMode === "DEMO" ? (
+            <p className="text-[#FDE68A]">
               <strong>Pemberitahuan DEMO:</strong> Data bertanda DEMO /
               SIMULASI hanya digunakan untuk pengujian dan demonstrasi produk.
             </p>
-          ) : null}
-        </div>
-      </footer>
+          ) : undefined
+        }
+      />
 
       {/* Sticky Bottom Bar Mobile */}
       {!simNotFound && detail ? (

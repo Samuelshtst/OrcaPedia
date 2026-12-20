@@ -43,7 +43,7 @@ export function SectionRbac({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Akses & Role (RBAC)
           </h1>
           <p className="mt-1 text-sm text-[#475569]">
@@ -176,7 +176,7 @@ export function SectionRbac({
 function PermMark({ allowed }: { allowed: boolean }) {
   return allowed ? (
     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 text-teal-800">
-      <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+      <Check className="h-3.5 w-3.5" strokeWidth={2} />
     </span>
   ) : (
     <span className="inline-flex h-6 w-6 items-center justify-center text-slate-300">

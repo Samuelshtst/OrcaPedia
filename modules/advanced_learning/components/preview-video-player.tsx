@@ -154,7 +154,7 @@ export function PreviewVideoPlayer({
           value={currentSec}
           onChange={(e) => handleSeek(Number(e.target.value))}
           aria-label="Posisi pemutaran video"
-          className="w-full accent-[#0D9488]"
+          className="min-h-12 w-full accent-[#0D9488]"
         />
         <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums text-white/60">
           <span>00:00</span>

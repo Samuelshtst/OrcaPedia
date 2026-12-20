@@ -55,7 +55,7 @@ export function BenefitMatrix({
         </div>
         <Link
           href="/ffs-lab"
-          className="text-xs font-semibold text-[#0D9488] underline-offset-2 hover:underline"
+          className="inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] underline-offset-2 hover:underline"
         >
           Kelola sesi di Orca FFS Lab →
         </Link>
@@ -85,7 +85,7 @@ export function BenefitMatrix({
                           className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0D9488] text-white"
                           title="Paket aktif Anda"
                         >
-                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          <Check className="h-3.5 w-3.5" strokeWidth={2} />
                         </span>
                       )}
                     </div>

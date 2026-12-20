@@ -50,7 +50,7 @@ export function ActivationStepper({
               ? "Aktivasi Paket Ditahan untuk Tinjauan"
               : "Memproses Aktivasi Langganan"}
           </h2>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm tabular-nums text-[#475569]">
             {isReview
               ? `Pesanan ${order.orderNumber} (${order.packageName}) memerlukan peninjauan tim operasional sebelum paket diaktifkan.`
               : `Pembayaran untuk ${order.packageName} (${formatRupiah(order.totalAmount)}) telah terverifikasi. Menunggu penyelesaian aktivasi dari server.`}

@@ -470,3 +470,42 @@
   - Tidak ada perubahan kode aplikasi; menyusun daftar penyesuaian konfigurasi Vercel (Environment Variables wajib `JWT_SECRET` minimal 32 karakter non-placeholder + `DATABASE_URL` Neon, variabel opsional/mode `LIVE`, Build Command `npx prisma generate && npx prisma db push && npm run build`, serta langkah redeploy & verifikasi pasca-deploy).
 - **Status verifikasi:**
   - Diverifikasi terhadap `shared/lib/env.ts`, `package.json`, `db/schema.prisma`, dan `AGENTS.md`.
+
+
+## 2026-12-20 — Audit Inkonsistensi Layout & Design System Website
+
+- **Prompt pengguna:** `Cek inkonsistensi layout website`
+- **Perubahan yang dilakukan:**
+  - Tidak ada perubahan kode UI atau struktur rute (*read-only audit*); meninjau seluruh 32 file view pada `modules/*/views/*.tsx` (31 rute aktif di `app/` + 1 view yatim `modules/user_login_logout_session_management/views/dashboard-page.tsx`), komponen layout terkait di `modules/*/components/`, `app/layout.tsx`, `app/globals.css`, `shared/`, `AGENTS.md`, dan `product/general/brand_guideline_orcapedia.md`.
+  - Mengidentifikasi temuan utama: absennya komponen layout bersama di `shared/components/` dan `tailwind.config.ts`; bug nested `<a>` pada `<BrandLogo />` di `ffs-analysis-page.tsx` dan `risk-based-filter-page.tsx`; class `.otp` tanpa definisi CSS pada `registration-page.tsx`; nav header salah arah pada `hasil-profil`; overlap footer vs sticky bottom CTA pada `hasil-profil`, `pembayaran`, dan `my-library`; modal bottom-sheet menempel atas pada `learning-progress-assessment-page.tsx`; tabel tanpa `overflow-x-auto` di `snapshot-tabs.tsx`; inkonsistensi lebar kontainer (`max-w-5xl`/`max-w-6xl`/`max-w-[1200px]`/`max-w-7xl`/`max-w-[1400px]`/tanpa batas), header sticky vs non-sticky, absennya menu mobile di 12+ halaman, 5 variasi footer + halaman tanpa footer, warna `rose-*`/`emerald-*` yang bertentangan dengan palet brand, variasi ukuran `<h1>`/`<h2>` & `.tabular-nums`, kontrol interaktif `< 48px`, `strokeWidth={2.5}` pada 5 titik, serta sapaan informal `"kamu"`/`"-mu"`.
+- **Status verifikasi:**
+  - Diverifikasi langsung melalui pembacaan source file di `app/`, `modules/`, `shared/`, dan pemindaian skrip Node terhadap seluruh `.tsx` di `modules/` serta `.next/static/chunks/*.css` (exit code 0).
+  - Rincian temuan dan rencana standardisasi layout disiapkan untuk ditinjau pengguna sebelum perubahan multi-file.
+
+
+## 2026-12-20 — Standardisasi Layout, Komponen Bersama, dan Design System Website (Tahap 1–3)
+
+- **Prompt pengguna:** `Seluruh tahap, mulai dari bug kritis` (dilanjutkan: `Lanjutkan`, `Lanjut`)
+- **Perubahan yang dilakukan:**
+  - **Tahap 1 — Bug Layout & Navigasi Kritis:**
+    - Menambahkan token brand `@theme` (Tailwind v4) serta definisi class `.otp` (`min-height: 48px`, `height: 52px`, `tabular-nums`, focus ring) di `app/globals.css`.
+    - Menghapus nested `<Link>` / `<a>` di sekitar `<BrandLogo />` pada `modules/ffs_analysis_comparison_simulation_tools/views/ffs-analysis-page.tsx` dan `modules/risk_based_product_filtering/views/risk-based-filter-page.tsx`.
+    - Membungkus 3 tabel pada `modules/ffs_explorer_interactive_breakdown/components/snapshot-tabs.tsx` dengan `<div className="overflow-x-auto">` dan memindahkan `flex` dari `<td>` ke `<span>` dalam sel.
+    - Memperbaiki posisi bottom-sheet mobile `<dialog>` dengan `mt-auto` pada `modules/learning_progress_assessment/views/learning-progress-assessment-page.tsx`.
+    - Menghapus view yatim legacy `modules/user_login_logout_session_management/views/dashboard-page.tsx`.
+  - **Tahap 2 — Komponen Layout Bersama (`shared/components/`):**
+    - Membuat `shared/components/site-header.tsx` (`SiteHeader` sticky `z-40`, drawer menu seluler `h-12 w-12`, dukungan `maxWidth` `6xl`/`7xl`/`1400`, `badge`, `centerSlot`, `rightSlot`, `mobileExtraSlot`).
+    - Membuat `shared/components/compliance-footer.tsx` (`ComplianceFooter` full-bleed `#0F172A`, `<BrandLogo reverse />`, disclaimer kepatuhan OJK, `bottomClearanceClass` agar bar CTA mobile tidak menutupi footer atau menyisakan celah terang).
+    - Membuat `shared/components/demo-banner.tsx` (`DemoBanner` bernuansa `#FEF3C7` / `#92400E` dengan `FlaskConical` `strokeWidth={2}`).
+  - **Tahap 3 — Standarisasi Modul PB-01 s.d. PB-30 (62 file termodifikasi, 1 file yatim dihapus, 3 komponen bersama baru):**
+    - Menyelaraskan header/navigasi, banner demo, footer kepatuhan, skala `<h1>` (`font-heading text-[28px] font-bold leading-tight md:text-4xl`), `font-heading` pada heading/badge, `.tabular-nums` pada angka/tanggal/kode referensi, target sentuh minimal `48px` (`min-h-12` / `h-12 w-12`), `lucide-react` `strokeWidth={2}`, palet warna brand (menghapus `rose-*`/`red-*`/`emerald-*`/`green-*`), serta microcopy Bahasa Indonesia baku (`"Anda"`, `"Masuk"`, `"Daftar Gratis"`, `"Keluar Akun"`, `"Menunggu Verifikasi"`, `"Lanjutkan"`).
+    - Memperbaiki struktur `<button role="switch">` yang sebelumnya berada di dalam `<label>` pada `modules/risk_based_product_filtering/components/profile-context-panel.tsx`.
+    - Memperbaiki hierarki heading (`h1 -> h2 -> h3`) pada katalog (`mutual-fund-catalogue-page.tsx`) dan panel handoff APERD (`aperd-handoff-page.tsx`, `handoff-review-panel.tsx`, `handoff-result-panel.tsx`), serta menambahkan `max-h-[calc(100dvh-4rem)] overflow-y-auto` pada drawer mobile Konsol Admin (`admin-console-page.tsx`).
+    - Memperbaiki tautan navigasi `/ffs-lab/analisis` menjadi `/ffs-lab/analysis` di `modules/ffs_analysis_comparison_simulation_tools/views/ffs-analysis-page.tsx`.
+    - Seluruh kontrol spesifik fitur, mode tab (`Pengguna`/`Admin Console`/`Editorial`/`Operator`), stepper, dan simulator demo dipertahankan.
+- **Status verifikasi:**
+  - Audit otomatis Node pada seluruh `modules/**/*.tsx` dan `shared/**/*.tsx`: `nestedLogo: 0`, `badColor: 0`, `stroke != 2: 0`, `kamu/informal: 0`, `min-h-[30..47px]: 0`.
+  - Validasi `href` statis terhadap 38 rute `app/`: seluruh tautan valid (0 tautan mati). Catatan: `dashboard-personalized-learning-path-page.tsx` sengaja memakai app-shell sidebar sticky + top bar mobile sesuai wireframe.
+  - `npx tsc --noEmit`: lulus tanpa galat (`EXIT:0`).
+  - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT:0`, seluruh rute statis & dinamis termasuk `/ffs-lab/analysis` terkompilasi).
+  - `db/schema.prisma` tidak diubah (`git status --short db` bersih; `datasource db.provider = "postgresql"` tetap terjaga).

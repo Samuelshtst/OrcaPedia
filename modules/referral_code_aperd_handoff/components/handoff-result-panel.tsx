@@ -36,9 +36,9 @@ export function HandoffResultPanel({
             <CheckCircle2 className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
           </span>
           <div>
-            <h1 className="font-heading text-xl font-bold text-[#0F172A]">
+            <h2 className="font-heading text-xl font-bold text-[#0F172A]">
               Tautan ke {session.aperd.shortName} telah diterbitkan
-            </h1>
+            </h2>
             <p className="mt-1 text-sm text-[#475569]">
               (Simulasi — tidak ada perpindahan nyata ke situs eksternal.)
             </p>
@@ -54,7 +54,7 @@ export function HandoffResultPanel({
             />
             <div>
               <p className="font-semibold text-[#0F172A]">Tautan diterbitkan</p>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#64748B] tabular-nums">
                 Token sekali pakai sudah digunakan. Ref. {session.publicReference}
               </p>
             </div>
@@ -120,9 +120,9 @@ export function HandoffResultPanel({
         <div className="flex items-start gap-3">
           <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#92400E]" strokeWidth={2} aria-hidden="true" />
           <div>
-            <h1 className="font-heading text-xl font-bold text-[#92400E]">
+            <h2 className="font-heading text-xl font-bold text-[#92400E]">
               Sesi telah kedaluwarsa
-            </h1>
+            </h2>
             <p className="mt-1.5 text-sm text-[#92400E]">
               Demi keamanan, tautan hanya berlaku singkat. Tidak ada data yang
               dikirim.
@@ -154,9 +154,9 @@ export function HandoffResultPanel({
       <div className="flex items-start gap-3">
         <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-[#475569]" strokeWidth={2} aria-hidden="true" />
         <div>
-          <h1 className="font-heading text-xl font-bold text-[#0F172A]">
+          <h2 className="font-heading text-xl font-bold text-[#0F172A]">
             Perpindahan dibatalkan
-          </h1>
+          </h2>
           <p className="mt-1.5 text-sm text-[#475569]">
             Tidak ada data yang dikirim dan Anda tetap berada di OrcaPedia.
           </p>

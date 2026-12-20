@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Lock, RotateCcw } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { SiteHeader } from "@/shared/components/site-header";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
 import type {
   AdminRole,
   OrderEligibilityContext,
@@ -198,32 +200,24 @@ export function PaymentMethodManagementPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] pb-24 text-[#0F172A] md:pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-4">
-            <BrandLogo />
-            <nav
-              aria-label="Navigasi utama"
-              className="hidden items-center gap-4 text-sm font-medium text-[#475569] md:flex"
-            >
-              <Link href="/education" className="hover:text-[#0F172A]">
-                Belajar
-              </Link>
-              <Link href="/paket" className="hover:text-[#0F172A]">
-                Paket
-              </Link>
-              <Link href="/checkout" className="hover:text-[#0F172A]">
-                Checkout
-              </Link>
-            </nav>
-          </div>
-
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+      <DemoBanner
+        label="MODE DEMO / SIMULASI"
+        description="Katalog kanal pembayaran dan aturan kelayakan fail-closed untuk pengujian PB-18."
+      />
+      <SiteHeader
+        navItems={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Belajar", href: "/education" },
+          { label: "Paket", href: "/paket" },
+          { label: "Checkout", href: "/checkout" },
+          { label: "Metode Bayar", href: "/metode-pembayaran", active: true },
+        ]}
+        rightSlot={
           <div
             role="tablist"
             aria-label="Mode tampilan PB-18"
-            className="flex items-center gap-1 text-sm font-medium"
+            className="flex items-center gap-1 text-xs sm:text-sm font-medium"
           >
             <button
               type="button"
@@ -233,36 +227,36 @@ export function PaymentMethodManagementPage() {
                 setActiveTab("user");
                 triggerSkeletonLoad();
               }}
-              className={`min-h-12 rounded-xl px-3.5 transition ${
+              className={`min-h-12 rounded-xl px-3 transition ${
                 activeTab === "user"
                   ? "bg-[#0F172A] text-white"
                   : "text-[#475569] hover:bg-[#F1F5F9]"
               }`}
             >
-              Checkout Pengguna
+              Pengguna
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "admin"}
               onClick={() => setActiveTab("admin")}
-              className={`min-h-12 rounded-xl px-3.5 transition ${
+              className={`min-h-12 rounded-xl px-3 transition ${
                 activeTab === "admin"
                   ? "bg-[#0F172A] text-white"
                   : "text-[#475569] hover:bg-[#F1F5F9]"
               }`}
             >
-              Admin Console
+              Admin
             </button>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Prototype Control Bar */}
       <div className="border-b border-[#F59E0B]/40 bg-[#FFFBEB] text-xs text-[#0F172A]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
           <strong className="font-semibold text-[#B45309]">
-            Kontrol prototipe (data simulasi):
+            Kontrol prototipe:
           </strong>
 
           <label className="flex items-center gap-1.5">
@@ -272,7 +266,7 @@ export function PaymentMethodManagementPage() {
               onChange={(event) =>
                 handleScenarioChange(event.target.value as PrototypeScenario)
               }
-              className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A]"
+              className="min-h-12 rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-xs font-medium text-[#0F172A]"
             >
               <option value="demo">Phase 1 — Demo / Simulated</option>
               <option value="live">
@@ -293,7 +287,7 @@ export function PaymentMethodManagementPage() {
                     setUserAlert(null);
                     triggerSkeletonLoad();
                   }}
-                  className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A]"
+                  className="min-h-12 rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-xs font-medium text-[#0F172A]"
                 >
                   {DEMO_ORDER_CONTEXTS.map((ord, idx) => (
                     <option key={ord.id} value={idx}>
@@ -303,11 +297,11 @@ export function PaymentMethodManagementPage() {
                 </select>
               </label>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleSimulateDeactivateForToctou}
-                  className="font-medium text-[#92400E] underline hover:text-[#0F172A]"
+                  className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 font-semibold text-[#92400E] hover:text-[#0F172A]"
                 >
                   Nonaktifkan metode terpilih
                 </button>
@@ -317,7 +311,7 @@ export function PaymentMethodManagementPage() {
                     setServiceError(true);
                     triggerSkeletonLoad();
                   }}
-                  className="font-medium text-[#92400E] underline hover:text-[#0F172A]"
+                  className="inline-flex min-h-12 items-center rounded-xl border border-[#F59E0B]/50 bg-white px-3 font-semibold text-[#92400E] hover:text-[#0F172A]"
                 >
                   Simulasikan gangguan layanan
                 </button>
@@ -331,7 +325,7 @@ export function PaymentMethodManagementPage() {
                 onChange={(event) =>
                   setAdminRole(event.target.value as AdminRole)
                 }
-                className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A]"
+                className="min-h-12 rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-xs font-medium text-[#0F172A]"
               >
                 <option value="ops">Payment Ops Admin</option>
                 <option value="reviewer">Compliance Reviewer</option>
@@ -343,7 +337,7 @@ export function PaymentMethodManagementPage() {
           <button
             type="button"
             onClick={() => handleScenarioChange(store.scenario)}
-            className="ml-auto inline-flex items-center gap-1 font-medium text-[#475569] hover:text-[#0F172A]"
+            className="ml-auto inline-flex min-h-12 items-center gap-1 rounded-xl px-3 font-medium text-[#475569] hover:bg-white hover:text-[#0F172A]"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
             Reset simulasi
@@ -352,7 +346,7 @@ export function PaymentMethodManagementPage() {
       </div>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         {activeTab === "user" ? (
           <>
             {/* Stepper PB-17 → PB-18 → PB-19 */}
@@ -516,13 +510,15 @@ export function PaymentMethodManagementPage() {
       </main>
 
       {/* Footer Disclaimer */}
-      <footer className="mx-auto mt-10 max-w-6xl border-t border-[#E2E8F0] px-4 py-6 text-xs leading-relaxed text-[#475569]">
-        OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana.
-        OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-        Seluruh data dan status aktivasi pada halaman ini adalah{" "}
-        <strong className="font-semibold text-[#0F172A]">simulasi</strong>.
-        Kinerja masa lalu tidak menjamin kinerja masa depan.
-      </footer>
+      <ComplianceFooter
+        bottomClearanceClass={activeTab === "user" ? "pb-24 md:pb-8" : ""}
+        extraNote={
+          <p>
+            Seluruh data dan status aktivasi metode pembayaran pada halaman ini
+            adalah simulasi.
+          </p>
+        }
+      />
 
       {/* Revalidation Dialog (PB-19 TOCTOU) */}
       <RevalidationDialog

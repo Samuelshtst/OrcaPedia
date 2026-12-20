@@ -8,13 +8,14 @@ import {
   CheckCircle2,
   ChevronRight,
   ExternalLink,
-  FlaskConical,
   Loader2,
   RefreshCw,
   SlidersHorizontal,
   UserRoundCheck,
 } from "lucide-react";
-import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { DemoBanner } from "@/shared/components/demo-banner";
+import { SiteHeader } from "@/shared/components/site-header";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 import type {
   HandoffCheckResult,
@@ -477,166 +478,158 @@ export function AperdHandoffPage({
   const isUserLoggedIn = prototypeMode ? protoIsRegistered : isAuthenticated;
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] font-sans text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F9FAFB] font-sans text-[#0F172A]">
       {/* Banner MODE DEMO permanen */}
-      <div className="flex items-center justify-center gap-2 bg-[#FEF3C7] px-3 py-1.5 text-center text-xs font-semibold text-[#92400E]">
-        <FlaskConical className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>
-          MODE DEMO / SANDBOX — tidak ada data nyata dikirim dan tidak ada
-          perpindahan ke APERD yang sebenarnya.
-        </span>
-      </div>
+      <DemoBanner
+        label="MODE DEMO / SANDBOX"
+        description="Tidak ada data nyata dikirim dan tidak ada perpindahan ke APERD yang sebenarnya."
+      />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-4">
-            <BrandLogo />
-            <nav
-              aria-label="Navigasi utama"
-              className="hidden items-center gap-1 text-sm font-semibold text-[#475569] md:flex"
+      <SiteHeader
+        navItems={[
+          { label: "Katalog", href: "/katalog", active: true },
+          { label: "Filter Risiko", href: "/katalog/filter-risiko" },
+          { label: "Belajar", href: "/education" },
+          { label: "FFS Lab", href: "/ffs-lab" },
+          { label: "Paket", href: "/paket" },
+        ]}
+        rightSlot={
+          isUserLoggedIn ? (
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3.5 text-xs font-semibold text-[#0F766E] transition hover:bg-[#0D9488]/15"
             >
-              <Link
-                href="/foundation"
-                className="inline-flex min-h-[48px] items-center rounded-xl px-3.5 hover:bg-[#F1F5F9]"
-              >
-                Belajar
-              </Link>
-              <Link
-                href="/katalog"
-                className="inline-flex min-h-[48px] items-center rounded-xl bg-[#0F172A] px-3.5 text-white"
-              >
-                Katalog Produk
-              </Link>
-              <Link
-                href="/ffs-lab"
-                className="inline-flex min-h-[48px] items-center rounded-xl px-3.5 hover:bg-[#F1F5F9]"
-              >
-                Sonar
-              </Link>
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {isUserLoggedIn ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0FDFA] px-3 py-1.5 text-xs font-semibold text-[#0F766E]">
-                <UserRoundCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                <span>Terdaftar</span>
+              <UserRoundCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Terdaftar</span>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="hidden rounded-full bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#475569] sm:inline-flex">
+                Pengunjung
               </span>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex rounded-full bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#475569]">
-                  Visitor
-                </span>
-                <Link
-                  href="/masuk"
-                  className="inline-flex min-h-[40px] items-center rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-                >
-                  Masuk
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
+              <Link
+                href="/masuk"
+                className="inline-flex min-h-12 items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
+              >
+                Masuk
+              </Link>
+            </div>
+          )
+        }
+      />
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[#64748B]">
-          <Link href={`/katalog/${encodeURIComponent(productId)}`} className="hover:text-[#0F172A]">
+          <Link
+            href={`/katalog/${encodeURIComponent(productId)}`}
+            className="inline-flex min-h-12 items-center hover:text-[#0F172A]"
+          >
             Detail Produk
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-          <Link href={resolvedBackHref} className="hover:text-[#0F172A]">
+          <Link
+            href={resolvedBackHref}
+            className="inline-flex min-h-12 items-center hover:text-[#0F172A]"
+          >
             Bandingkan APERD
           </Link>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           <span className="font-semibold text-[#0F172A]">Lanjut ke APERD</span>
         </nav>
 
-        {/* Panel Simulasi collapsible (khusus demo/mockup WF-29) */}
-        <div className="mt-3">
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
+              Perpindahan ke APERD
+            </h1>
+            <p className="mt-1 text-sm text-[#475569]">
+              Pemeriksaan kelayakan, transparansi data pribadi, dan penerbitan tautan sekali pakai menuju mitra APERD resmi.
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setShowSimPanel((v) => !v)}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9]"
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>Panel Simulasi ({prototypeMode ? "Aktif" : "Data DB"})</span>
           </button>
+        </div>
 
-          {showSimPanel && (
-            <div className="mt-2 rounded-2xl border border-[#CBD5E1] bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[#0F172A]">
-                  Pilih mode sumber data & skenario demo PB-29
-                </p>
-                <div className="flex items-center gap-2">
+        {/* Panel Simulasi collapsible (khusus demo/mockup WF-29) */}
+        {showSimPanel && (
+          <div className="mt-3 rounded-2xl border border-[#CBD5E1] bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#0F172A]">
+                Pilih mode sumber data & skenario demo PB-29
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={!prototypeMode}
+                  onClick={() => setPrototypeMode(false)}
+                  className={`min-h-12 rounded-full border px-4 text-xs font-semibold ${
+                    !prototypeMode
+                      ? "border-[#0F172A] bg-[#0F172A] text-white"
+                      : "border-[#CBD5E1] bg-white text-[#334155]"
+                  }`}
+                >
+                  Data Database (API)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={prototypeMode}
+                  onClick={() => setPrototypeMode(true)}
+                  className={`min-h-12 rounded-full border px-4 text-xs font-semibold ${
+                    prototypeMode
+                      ? "border-[#0F172A] bg-[#0F172A] text-white"
+                      : "border-[#CBD5E1] bg-white text-[#334155]"
+                  }`}
+                >
+                  Simulasi Skenario WF-29
+                </button>
+              </div>
+            </div>
+
+            {prototypeMode && (
+              <div className="mt-3 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    Object.keys(
+                      HANDOFF_SCENARIO_LABELS
+                    ) as HandoffPrototypeScenarioKey[]
+                  ).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={protoScenario === key}
+                      onClick={() => setProtoScenario(key)}
+                      className={`min-h-12 rounded-full border px-3.5 text-xs font-semibold ${
+                        protoScenario === key
+                          ? "border-[#0F172A] bg-[#0F172A] text-white"
+                          : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
+                      }`}
+                    >
+                      {HANDOFF_SCENARIO_LABELS[key]}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                  <span className="text-[#64748B]">Status akun simulasi:</span>
                   <button
                     type="button"
-                    aria-pressed={!prototypeMode}
-                    onClick={() => setPrototypeMode(false)}
-                    className={`min-h-[36px] rounded-full border px-3 text-xs font-semibold ${
-                      !prototypeMode
-                        ? "border-[#0F172A] bg-[#0F172A] text-white"
-                        : "border-[#CBD5E1] bg-white text-[#334155]"
-                    }`}
+                    onClick={() => setProtoIsRegistered((v) => !v)}
+                    className="min-h-12 rounded-xl border border-[#CBD5E1] px-3.5 font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
                   >
-                    Data Database (API)
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={prototypeMode}
-                    onClick={() => setPrototypeMode(true)}
-                    className={`min-h-[36px] rounded-full border px-3 text-xs font-semibold ${
-                      prototypeMode
-                        ? "border-[#0F172A] bg-[#0F172A] text-white"
-                        : "border-[#CBD5E1] bg-white text-[#334155]"
-                    }`}
-                  >
-                    Simulasi Skenario WF-29
+                    {protoIsRegistered ? "Terdaftar (masuk)" : "Pengunjung (anonim)"}
                   </button>
                 </div>
               </div>
-
-              {prototypeMode && (
-                <div className="mt-3 space-y-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      Object.keys(
-                        HANDOFF_SCENARIO_LABELS
-                      ) as HandoffPrototypeScenarioKey[]
-                    ).map((key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={protoScenario === key}
-                        onClick={() => setProtoScenario(key)}
-                        className={`min-h-[36px] rounded-full border px-3 text-xs font-semibold ${
-                          protoScenario === key
-                            ? "border-[#0F172A] bg-[#0F172A] text-white"
-                            : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
-                        }`}
-                      >
-                        {HANDOFF_SCENARIO_LABELS[key]}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2 pt-1 text-xs">
-                    <span className="text-[#64748B]">Status akun simulasi:</span>
-                    <button
-                      type="button"
-                      onClick={() => setProtoIsRegistered((v) => !v)}
-                      className="rounded-lg border border-[#CBD5E1] px-2.5 py-1 font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-                    >
-                      {protoIsRegistered ? "Terdaftar (login)" : "Visitor (anonim)"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Stepper 3 langkah */}
         <HandoffStepper activeStep={activeStep} />
@@ -646,9 +639,9 @@ export function AperdHandoffPage({
           <div className="lg:col-span-8">
             {phase === "CHECKING" && (
               <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm">
-                <h1 className="font-heading text-xl font-bold text-[#0F172A]">
+                <h2 className="font-heading text-xl font-bold text-[#0F172A]">
                   Memeriksa apakah Anda bisa lanjut
-                </h1>
+                </h2>
                 <p className="mt-1 text-sm text-[#475569]">
                   Kami memeriksa ulang data terbaru sebelum mengalihkan Anda.
                 </p>
@@ -734,16 +727,16 @@ export function AperdHandoffPage({
                     aria-hidden="true"
                   />
                   <div>
-                    <h1 className="font-heading text-xl font-bold text-[#92400E]">
+                    <h2 className="font-heading text-xl font-bold text-[#92400E]">
                       {phase === "BLOCKED"
                         ? "Perpindahan belum bisa dilanjutkan"
                         : "Tautan belum dapat disiapkan"}
-                    </h1>
+                    </h2>
                     <p className="mt-1.5 text-sm text-[#92400E]">
                       {errorMessage}
                     </p>
                     {errorCode && (
-                      <p className="mt-2 font-mono text-xs text-[#92400E]/80">
+                      <p className="mt-2 font-mono text-xs text-[#92400E]/80 tabular-nums">
                         Kode alasan: {errorCode}
                       </p>
                     )}
@@ -816,9 +809,9 @@ export function AperdHandoffPage({
                     <CheckCircle2 className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
                   </span>
                   <div>
-                    <h1 className="font-heading text-xl font-bold text-[#0F172A]">
+                    <h2 className="font-heading text-xl font-bold text-[#0F172A]">
                       Semua pemeriksaan lolos
-                    </h1>
+                    </h2>
                     <p className="mt-1 text-sm text-[#475569]">
                       Tekan tombol di bawah untuk membuka{" "}
                       <strong className="font-semibold text-[#0F172A]">
@@ -897,16 +890,7 @@ export function AperdHandoffPage({
       </main>
 
       {/* Footer Kepatuhan */}
-      <footer className="mt-12 border-t border-[#E2E8F0] bg-[#0F172A] text-white">
-        <div className="mx-auto max-w-6xl px-4 py-8 text-xs text-[#CBD5E1]">
-          <p className="font-heading text-sm font-bold text-white">OrcaPedia</p>
-          <p className="mt-2 max-w-3xl leading-relaxed">
-            OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
-            Registrasi, KYC, pembukaan rekening, pembayaran investasi, dan
-            transaksi dilakukan di APERD.
-          </p>
-        </div>
-      </footer>
+      <ComplianceFooter />
 
       {/* Toast */}
       {toast && (
