@@ -429,3 +429,44 @@
   - `npx tsc --noEmit` lulus tanpa galat (exit code 0) setelah perbaikan nama field query `Order`, `PaymentAttempt`, dan `UserSubscription` serta tipe parameter `seedAdminComplianceData`.
   - `git diff --check` lulus tanpa error whitespace/conflict.
   - Migrasi database lokal tidak dijalankan karena `db/schema.prisma` berada pada `provider = "postgresql"` sesuai aturan produksi Vercel/Neon (`AGENTS.md`); gunakan `npx prisma db push` saat terhubung ke PostgreSQL atau sesuaikan sementara untuk SQLite lokal.
+
+
+## 2026-12-20 — Audit Pengelolaan Environment Variable & Sterilitas Rahasia Satu Proyek
+
+- **Prompt pengguna:** `Cek pengelolaan environment variable tanpa rahasia yang terekspos satu proyek`
+- **Perubahan yang dilakukan:**
+  - Audit menyeluruh (*read-only*, tanpa perubahan kode aplikasi) terhadap pengelolaan environment variable, file `.env*`, `.gitignore`, 548 file terlacak Git, seluruh 69 commit riwayat Git, 112 komponen `"use client"`, 121 route API, konfigurasi Prisma, serta folder arsip/dokumentasi proyek.
+  - Menginventarisasi seluruh **14 environment variable** yang digunakan kode (`DATABASE_URL`, `JWT_SECRET`, `ORCAPEDIA_CHECKOUT_MODE`, `PAYMENT_INSTRUCTION_KEY`, `PAYMENT_WEBHOOK_SECRET_PROD`, `PAYMENT_WEBHOOK_SECRET_DEMO`, `REFERRAL_CODE_ENC_KEY`, `APERD_CONVERSION_CALLBACK_ENABLED`, `APERD_CONVERSION_WEBHOOK_SECRET`, `ORCA_HANDOFF_ENV`, `ORCAPEDIA_CATALOGUE_MODE`, `COOKIE_SECURE`, `NODE_ENV`, `VERCEL`) dan membandingkannya dengan `.env.example` (baru mendokumentasikan 3 variabel).
+  - Mengidentifikasi temuan risiko utama (tanpa kebocoran kredensial nyata di Git/client): hardcoded fallback secret pada `shared/lib/auth.ts`, `modules/payment_processing_verification/lib/crypto.ts`, `modules/referral_code_aperd_handoff/lib/security.ts`, dan `db/seed.ts`; `.env.example` belum lengkap; aturan `.env*` di `.gitignore` belum memiliki pengecualian `!.env.example`; konflik `.env` (SQLite) vs `.env.development.local` (PostgreSQL remote); serta mekanisme demo (`DEMO_OTP_CODE`, `x-orcapedia-demo-role`, kredensial seed di UI login) yang belum di-gate environment produksi.
+- **Status verifikasi:**
+  - Audit `.gitignore` & `git check-ignore -v`: `.env`, `.env.local`, `.env.development.local`, `.vercel`, dan `db/dev.db` seluruhnya terabaikan (`untracked`/`ignored`).
+  - Pemindaian pola kredensial pada 548 file terlacak & 69 commit Git: **0 rahasia produksi terekspos** (kecocokan hanya pola regex detektor rahasia di PB-30 & placeholder `.env.example`).
+  - Audit 112 komponen `"use client"`: **0 referensi** ke `process.env` atau secret server.
+  - Audit `git remote -v` & `console.*`: bersih tanpa token atau kebocoran env.
+
+
+## 2026-12-20 — Perbaikan Pengelolaan Environment Variable & Penghapusan Fallback Secret Produksi
+
+- **Prompt pengguna:** `Lakukan rencanakan perbaikan`
+- **Perubahan yang dilakukan:**
+  - **Validator Env Terpusat (`shared/lib/env.ts`):** Membuat modul konfigurasi server terpusat berbasis Zod (`getServerEnv`, `EnvConfigurationError`) dengan proteksi runtime server-only, normalisasi enum mode (`ORCAPEDIA_CHECKOUT_MODE`, `ORCAPEDIA_CATALOGUE_MODE`, `ORCA_HANDOFF_ENV`), deteksi nilai placeholder, serta kebijakan *fail-closed* minimal 32 karakter di produksi.
+  - **Penghapusan *Hardcoded Fallback Secret* Produksi & Penyatuan Pembacaan Env:**
+    - `shared/lib/auth.ts`: Menggunakan `getJwtSecretValue()` dan `shouldUseSecureCookie()`; `createUserSession()` memvalidasi `JWT_SECRET` sebelum transaksi DB.
+    - `modules/payment_processing_verification/lib/crypto.ts` & `api/payments.ts`: Menghapus literal fallback `"orcapedia-unconfigured-prod-secret"` dan kunci instruksi hardcoded; `PAYMENT_WEBHOOK_SECRET_PROD` kini *fail-closed* (HTTP 503 `WEBHOOK_SECRET_NOT_CONFIGURED` & `verifyWebhookSignature` -> `false`), `PAYMENT_INSTRUCTION_KEY` wajib terpisah pada mode `LIVE`, serta mode produksi `SIMULATED` menggunakan derivasi HMAC berdomain terpisah dari `JWT_SECRET` tervalidasi.
+    - `modules/referral_code_aperd_handoff/lib/security.ts`, `lib/handoff-service.ts`, & `db/seed.ts`: Menggunakan `getReferralEncKeyMaterial()`, `getHandoffEnv()`, `isAperdConversionCallbackEnabled()`, dan `getAperdConversionWebhookSecret()` (*fail-closed* pada mode `LIVE` tanpa fallback literal).
+    - `modules/mutual_fund_product_catalogue/lib/catalogue-engine.ts`, `modules/subscription_activation_lifecycle_management/lib/lifecycle-engine.ts`, & `modules/subscription_checkout_order_management/api/orders.ts`: Menyatukan pembacaan mode runtime melalui `shared/lib/env.ts`.
+  - **Dokumentasi & Hygiene Git (`.env.example` & `.gitignore`):** Melengkapi `.env.example` untuk seluruh 12 variabel aplikasi kustom dengan placeholder aman; merapikan `.gitignore` menjadi `.env*` + `!.env.example` serta menambahkan `*.key`, `*.p12`, `*.pfx`.
+- **Status verifikasi:**
+  - `npx tsc --noEmit`: lulus tanpa galat (exit code 0).
+  - Uji otomatis *fail-closed* (`verify-env-guard.ts`): lulus (`ALL_ENV_SECURITY_TESTS_PASSED` — menolak `JWT_SECRET` kosong/pendek/placeholder di produksi, menolak signature webhook palsu `"orcapedia-unconfigured-prod-secret"`, mewajibkan `PAYMENT_INSTRUCTION_KEY` & `REFERRAL_CODE_ENC_KEY` pada mode `LIVE`, dan menjaga kompatibilitas mode `development`).
+  - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`102/102` halaman statis & seluruh route API terkompilasi, exit code 0).
+  - Audit pasca-perubahan: 0 referensi env kustom di luar `shared/lib/env.ts`, 0 komponen `"use client"` mengimpor `shared/lib/env.ts`, `git check-ignore -v` memverifikasi `.env*` & `*.key/*.pem/*.p12/*.pfx` diabaikan sementara `.env.example` tetap terlacak, dan `git diff --check` bersih.
+
+
+## 2026-12-20 — Panduan Penyesuaian Deployment Vercel Pasca Perbaikan Env
+
+- **Prompt pengguna:** `Apakah ada yang perlu disesuaikan di vercel ketika di deploy?`
+- **Perubahan yang dilakukan:**
+  - Tidak ada perubahan kode aplikasi; menyusun daftar penyesuaian konfigurasi Vercel (Environment Variables wajib `JWT_SECRET` minimal 32 karakter non-placeholder + `DATABASE_URL` Neon, variabel opsional/mode `LIVE`, Build Command `npx prisma generate && npx prisma db push && npm run build`, serta langkah redeploy & verifikasi pasca-deploy).
+- **Status verifikasi:**
+  - Diverifikasi terhadap `shared/lib/env.ts`, `package.json`, `db/schema.prisma`, dan `AGENTS.md`.

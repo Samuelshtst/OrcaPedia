@@ -1,27 +1,35 @@
 import crypto from "crypto";
+import {
+  EnvConfigurationError,
+  getPaymentInstructionKeyMaterial,
+  getPaymentWebhookSecret,
+} from "@/shared/lib/env";
 
 const SENSITIVE_KEY_PATTERN =
   /(pin|otp|cvv|pan|password|secret|token|bearer|authorization|private_?key|raw_?body)/i;
 
 function getEncryptionKey(): Buffer {
-  const seed =
-    process.env.PAYMENT_INSTRUCTION_KEY ||
-    process.env.JWT_SECRET ||
-    "orcapedia-demo-instruction-key-do-not-use-in-prod-2026";
-  return crypto.createHash("sha256").update(seed).digest();
+  return getPaymentInstructionKeyMaterial();
 }
 
-function getWebhookSigningSecret(environment: string): string {
-  if (environment === "PRODUCTION") {
-    return (
-      process.env.PAYMENT_WEBHOOK_SECRET_PROD ||
-      "orcapedia-unconfigured-prod-secret"
-    );
-  }
-  return (
-    process.env.PAYMENT_WEBHOOK_SECRET_DEMO ||
-    "orcapedia-demo-webhook-signing-secret-2026"
-  );
+function buildWebhookCanonical(params: {
+  environment: string;
+  providerCode: string;
+  merchantReference: string;
+  providerPaymentReference: string;
+  amount: number;
+  currencyCode: string;
+  providerRawStatus: string;
+}): string {
+  return [
+    params.providerCode,
+    params.environment,
+    params.merchantReference,
+    params.providerPaymentReference,
+    String(params.amount),
+    params.currencyCode.toUpperCase(),
+    params.providerRawStatus.toUpperCase(),
+  ].join("|");
 }
 
 /**
@@ -41,13 +49,14 @@ export function encryptInstructionValue(plaintext: string): string {
 
 export function decryptInstructionValue(ciphertext: string | null): string | null {
   if (!ciphertext) return null;
+  const encryptionKey = getEncryptionKey();
   try {
     const parts = ciphertext.split(":");
     if (parts.length !== 4 || parts[0] !== "v1") return null;
     const iv = Buffer.from(parts[1], "hex");
     const authTag = Buffer.from(parts[2], "hex");
     const data = Buffer.from(parts[3], "hex");
-    const decipher = crypto.createDecipheriv("aes-256-gcm", getEncryptionKey(), iv);
+    const decipher = crypto.createDecipheriv("aes-256-gcm", encryptionKey, iv);
     decipher.setAuthTag(authTag);
     const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
     return decrypted.toString("utf8");
@@ -86,16 +95,18 @@ export function computeWebhookSignature(params: {
   currencyCode: string;
   providerRawStatus: string;
 }): string {
-  const secret = getWebhookSigningSecret(params.environment);
-  const canonical = [
-    params.providerCode,
-    params.environment,
-    params.merchantReference,
-    params.providerPaymentReference,
-    String(params.amount),
-    params.currencyCode.toUpperCase(),
-    params.providerRawStatus.toUpperCase(),
-  ].join("|");
+  const secret = getPaymentWebhookSecret(params.environment);
+  if (!secret) {
+    const varName =
+      params.environment === "PRODUCTION"
+        ? "PAYMENT_WEBHOOK_SECRET_PROD"
+        : "PAYMENT_WEBHOOK_SECRET_DEMO";
+    throw new EnvConfigurationError(
+      varName,
+      `Secret webhook pembayaran '${varName}' belum dikonfigurasi dengan valid untuk lingkungan ${params.environment}.`
+    );
+  }
+  const canonical = buildWebhookCanonical(params);
   return crypto.createHmac("sha256", secret).update(canonical).digest("hex");
 }
 
@@ -111,11 +122,21 @@ export function verifyWebhookSignature(
   },
   providedSignature: string
 ): boolean {
-  const expected = computeWebhookSignature(params);
+  let secret: string | null;
+  try {
+    secret = getPaymentWebhookSecret(params.environment);
+  } catch {
+    return false;
+  }
+  if (!secret) return false;
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(buildWebhookCanonical(params))
+    .digest("hex");
   try {
     const a = Buffer.from(expected, "hex");
     const b = Buffer.from(providedSignature, "hex");
-    if (a.length !== b.length) return false;
+    if (a.length === 0 || a.length !== b.length) return false;
     return crypto.timingSafeEqual(a, b);
   } catch {
     return false;

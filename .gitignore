@@ -18,15 +18,18 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
 
 # debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
-.env*.local
-.env
+# local env files (abaikan semua file .env kecuali template .env.example)
+.env*
+!.env.example
 
 # local database (SQLite)
 /db/*.db
@@ -41,4 +44,3 @@ next-env.d.ts
 
 # Dokumentasi laporan kuliah (tidak di-push ke GitHub)
 laporan/
-.env*

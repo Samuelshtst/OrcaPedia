@@ -8,6 +8,7 @@ import {
   type SubscriptionBenefitCode,
   type BenefitAccessMode,
 } from "@prisma/client";
+import { getReferralEncKeyMaterial } from "../shared/lib/env";
 
 const prisma = new PrismaClient();
 
@@ -3420,10 +3421,7 @@ async function seedReferralConfigurations(adminId: string, reviewerId: string) {
   const APERD_E = "27000000-0000-4000-8000-000000000005";
 
   const encryptDemoCode = (plain: string) => {
-    const key = crypto
-      .createHash("sha256")
-      .update(process.env.REFERRAL_CODE_ENC_KEY ?? "orcapedia-demo-referral-key-v1")
-      .digest();
+    const key = getReferralEncKeyMaterial();
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
     const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);

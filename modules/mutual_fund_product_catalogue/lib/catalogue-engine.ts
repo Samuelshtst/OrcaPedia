@@ -7,6 +7,7 @@ import type {
 } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { getCatalogueMode } from "@/shared/lib/env";
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
@@ -58,7 +59,7 @@ export function resolveCatalogueRuntimeContext(): {
   environment: CatalogueEnvironment;
   dataMode: CatalogueDataMode;
 } {
-  const modeEnv = (process.env.ORCAPEDIA_CATALOGUE_MODE || "DEMO").toUpperCase();
+  const modeEnv = getCatalogueMode();
   if (modeEnv === "LIVE") {
     return { environment: "LIVE", dataMode: "LIVE" };
   }

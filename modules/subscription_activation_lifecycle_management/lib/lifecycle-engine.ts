@@ -9,6 +9,7 @@ import type {
 } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { getCheckoutMode } from "@/shared/lib/env";
 import {
   addCalendarMonthsUtc,
   isWithinPeriodWindow,
@@ -18,7 +19,7 @@ import type { EntitlementEvaluationDTO } from "../types/subscription-lifecycle";
 const PLUS_MONTHLY_CREDIT_GRANT = 3;
 
 export function getActiveSubscriptionEnvironment(): SubscriptionEnvironment {
-  return process.env.ORCAPEDIA_CHECKOUT_MODE === "LIVE" ? "LIVE" : "DEMO";
+  return getCheckoutMode() === "LIVE" ? "LIVE" : "DEMO";
 }
 
 function generateSubscriptionNumber(

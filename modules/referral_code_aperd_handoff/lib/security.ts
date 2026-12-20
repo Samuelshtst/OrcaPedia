@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getReferralEncKeyMaterial } from "@/shared/lib/env";
 
 const ALLOWED_DEST_HOSTS = new Set([
   "simulasi.orcapedia.id",
@@ -10,9 +11,7 @@ const ALLOWED_APP_SCHEMES = new Set(["aperd-demo"]);
 const ALLOWED_PLACEHOLDERS = new Set(["click_ref", "product_ref"]);
 
 function getReferralEncKey(): Buffer {
-  const secret =
-    process.env.REFERRAL_CODE_ENC_KEY ?? "orcapedia-demo-referral-key-v1";
-  return crypto.createHash("sha256").update(secret).digest();
+  return getReferralEncKeyMaterial();
 }
 
 export function sha256Hex(input: string): string {
@@ -51,17 +50,14 @@ export function buildIdempotencyScopeKey(parts: {
 
 export function decryptReferralCode(ciphertext: string | null): string | null {
   if (!ciphertext) return null;
+  const encKey = getReferralEncKey();
   try {
     const parts = ciphertext.split(":");
     if (parts.length !== 4 || parts[0] !== "v1") return null;
     const iv = Buffer.from(parts[1], "base64url");
     const tag = Buffer.from(parts[2], "base64url");
     const encrypted = Buffer.from(parts[3], "base64url");
-    const decipher = crypto.createDecipheriv(
-      "aes-256-gcm",
-      getReferralEncKey(),
-      iv
-    );
+    const decipher = crypto.createDecipheriv("aes-256-gcm", encKey, iv);
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([
       decipher.update(encrypted),

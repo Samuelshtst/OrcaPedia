@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import { prisma } from "@/shared/lib/prisma";
 import { recordAuditLog } from "@/shared/lib/audit";
+import {
+  getAperdConversionWebhookSecret,
+  getHandoffEnv,
+  isAperdConversionCallbackEnabled,
+} from "@/shared/lib/env";
 import { getAperdMasterById } from "@/modules/product_aperd_availability_mapping/lib/aperd-master-ref";
 import {
   CATEGORY_LABELS,
@@ -36,12 +41,7 @@ import {
 } from "./policy-ref";
 
 const HANDOFF_SESSION_TTL_MINUTES = 15;
-const CURRENT_ENV: "DEMO" | "SANDBOX" | "LIVE" =
-  process.env.ORCA_HANDOFF_ENV === "LIVE"
-    ? "LIVE"
-    : process.env.ORCA_HANDOFF_ENV === "SANDBOX"
-      ? "SANDBOX"
-      : "DEMO";
+const CURRENT_ENV: "DEMO" | "SANDBOX" | "LIVE" = getHandoffEnv();
 const CURRENT_DATA_MODE: "DEMO" | "LIVE" =
   CURRENT_ENV === "LIVE" ? "LIVE" : "DEMO";
 
@@ -1321,7 +1321,7 @@ export async function receiveAperdConversionEvent(params: {
   };
 }): Promise<ConversionCallbackResultDTO> {
   // Feature-gated (DT-29 §9.6 & §13.8)
-  if (process.env.APERD_CONVERSION_CALLBACK_ENABLED !== "true") {
+  if (!isAperdConversionCallbackEnabled()) {
     throw new AperdHandoffError(
       "CONVERSION_CALLBACK_DISABLED",
       "Endpoint callback konversi belum diaktifkan.",
@@ -1329,7 +1329,7 @@ export async function receiveAperdConversionEvent(params: {
     );
   }
 
-  const secret = process.env.APERD_CONVERSION_WEBHOOK_SECRET;
+  const secret = getAperdConversionWebhookSecret();
   if (!secret) {
     throw new AperdHandoffError(
       "WEBHOOK_SECRET_NOT_CONFIGURED",

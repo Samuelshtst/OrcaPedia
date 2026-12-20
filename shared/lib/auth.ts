@@ -4,19 +4,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import type { SessionRevocationReason, User, UserRole } from "@prisma/client";
 import { prisma } from "./prisma";
+import { getJwtSecretValue, shouldUseSecureCookie } from "./env";
 
 export const SESSION_COOKIE_NAME = "orcapedia_session";
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 jam absolut
 
-function shouldUseSecureCookie(): boolean {
-  return process.env.VERCEL === "1" || process.env.COOKIE_SECURE === "true";
-}
-
 function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET ||
-    "orcapedia-local-dev-jwt-secret-key-change-in-production-2026";
-  return new TextEncoder().encode(secret);
+  return new TextEncoder().encode(getJwtSecretValue());
 }
 
 export async function hashPassword(plaintext: string): Promise<string> {
@@ -67,6 +61,7 @@ export function toSessionUserDTO(user: User): SessionUserDTO {
 }
 
 export async function createUserSession(user: User) {
+  const jwtSecret = getJwtSecret();
   const rawToken = generateOpaqueToken();
   const tokenHash = hashOpaqueToken(rawToken);
   const now = new Date();
@@ -99,7 +94,7 @@ export async function createUserSession(user: User) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
-    .sign(getJwtSecret());
+    .sign(jwtSecret);
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, jwt, {

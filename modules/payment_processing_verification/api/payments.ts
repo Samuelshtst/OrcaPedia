@@ -12,6 +12,10 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import {
+  getCheckoutMode,
+  isPaymentWebhookSecretConfigured,
+} from "@/shared/lib/env";
+import {
   initiatePaymentSchema,
   inquiryPaymentSchema,
   providerWebhookSchema,
@@ -41,10 +45,6 @@ import type {
 
 const INQUIRY_COOLDOWN_MS = 8_000;
 const DEFAULT_ATTEMPT_TTL_MS = 30 * 60 * 1000; // 30 menit
-
-function getCheckoutMode(): "SIMULATED" | "LIVE" {
-  return process.env.ORCAPEDIA_CHECKOUT_MODE === "LIVE" ? "LIVE" : "SIMULATED";
-}
 
 function getTargetEnvironment(mode: "SIMULATED" | "LIVE"): ProviderEnvironment {
   return mode === "LIVE" ? "PRODUCTION" : "DEMO";
@@ -768,6 +768,21 @@ async function processProviderEventCore(params: {
         event: toEventLogDTO(existingEvent),
         message:
           "Event penyedia duplikat terdeteksi dan diabaikan secara idempoten.",
+      },
+    };
+  }
+
+  // 2. Cek 0: Pastikan secret webhook PRODUCTION telah terkonfigurasi (fail-closed)
+  if (
+    data.environment === "PRODUCTION" &&
+    !isPaymentWebhookSecretConfigured("PRODUCTION")
+  ) {
+    return {
+      statusCode: 503,
+      body: {
+        ok: false,
+        code: "WEBHOOK_SECRET_NOT_CONFIGURED",
+        message: "Konfigurasi keamanan webhook pembayaran produksi belum siap.",
       },
     };
   }

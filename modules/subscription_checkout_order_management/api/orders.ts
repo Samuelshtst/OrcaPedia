@@ -5,6 +5,7 @@ import type { OrderStatus } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { getCheckoutMode } from "@/shared/lib/env";
 
 const createOrderSchema = z.object({
   orderType: z.enum(["SUBSCRIPTION", "CONTENT_PURCHASE"]),
@@ -150,8 +151,7 @@ export async function handleCreateOrder(req: Request) {
   const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
   const orderNumber = `ORD-${stamp}-${suffix}`;
   const invoiceNumber = `INV-${stamp}-${suffix}`;
-  const checkoutMode =
-    process.env.ORCAPEDIA_CHECKOUT_MODE === "LIVE" ? "LIVE" : "SIMULATED";
+  const checkoutMode = getCheckoutMode();
 
   if (parsed.data.orderType === "SUBSCRIPTION") {
     if (!parsed.data.packageVersionId || !parsed.data.subscriptionAction) {
