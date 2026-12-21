@@ -895,3 +895,15 @@
   - `npx tsc --noEmit`: **lulus** (`exit 0`).
   - `npm run lint`: **lulus** (`exit 0`, `0 errors, 118 warnings` dari rule migrasi React 19 Compiler yang diatur ke `warn`).
   - `npm run build` (Next.js 16.5.3 Turbopack; percobaan sandbox gagal junction point Windows `os error 5`, rerun di luar sandbox lulus penuh): **lulus** (`exit 0`, `69/69` halaman statis; `/admin`, `/belajar/level-3/preview-config`, `/belajar/progres/[slug]` & seluruh route API dinamis `ƒ`; `/api/legal/terms|privacy|faq` `●`).
+
+
+## 2026-12-22 — Pembuatan Panduan QA dan Pengujian Manual
+
+- **Prompt pengguna:** `Buat dokumen panduan untuk QA dan tester manual (seperti akun dan langkah-langkahnya)`
+- **Perubahan yang dilakukan:**
+  - Membuat dokumen [`project/panduan-qa-manual.md`](../project/panduan-qa-manual.md) dalam Bahasa Indonesia baku yang mencakup informasi lingkungan (`https://orca-pedia.vercel.app` & `http://localhost:3000`, status sinkronisasi commit `7029b36`, mode `NEXT_PUBLIC_APP_MODE`, OTP demo `123456` TTL 5 menit), tabel lengkap akun bawaan (`db/seed.ts`) dan panduan registrasi mandiri, peta akurat 38 rute halaman & 5 rute RBAC staf, langkah uji end-to-end Modul 1–9 beserta kriteria lulus, checklist smoke test 15 menit, dan template laporan bug.
+  - Tidak mengubah kode aplikasi, `README.md`, maupun `db/schema.prisma`.
+- **Status verifikasi:**
+  - Daftar rute halaman dicocokkan langsung dengan `app/**/page.tsx` (38 rute).
+  - `git diff --stat db/schema.prisma`: kosong (`provider = "postgresql"` utuh).
+  - `git diff --check`: lulus (bersih).
