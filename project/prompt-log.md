@@ -593,3 +593,21 @@
   - `db/schema.prisma` terverifikasi kembali ke `provider = "postgresql"`, `.env` dan `db/dev.db` terhapus, `npx prisma generate --schema db/schema.prisma` lulus.
   - `npx tsc --noEmit`: lulus (`EXIT: 0`).
   - `npx next build --webpack`: lulus (`EXIT: 0`, `102/102` halaman statis & seluruh route API terkompilasi). Catatan: di sandbox, build pertama gagal mengunduh Google Fonts (`ENOTFOUND`); rerun di luar sandbox berhasil penuh.
+
+
+## 2026-12-21 — Perbaikan Katalog Reksa Dana (`/katalog`) Kosong (0 Produk)
+
+- **Prompt pengguna:** `Ke mana perginya katalog reksa dana?` (dilanjutkan memilih opsi `2` — daftar produk kosong `0 produk` di `/katalog`).
+- **Akar masalah:**
+  - Build produksi Vercel (`npx prisma generate && npx prisma db push && npm run build`) tidak menjalankan `npm run db:seed`, sehingga tabel `mutual_fund_products`, `investment_managers`, `product_data_sources`, dan `product_aperd_availability` bisa kosong pada database baru atau database yang terakhir di-seed sebelum PB-24 ditambahkan.
+  - `/katalog` membaca 100% dari DB melalui `/api/catalogue` dan `/api/catalogue/filters` tanpa auto-bootstrap mode `DEMO`, serta ketiga route katalog belum menetapkan `export const dynamic = "force-dynamic"` dan fetch klien belum memakai `cache: "no-store"`.
+- **Perubahan yang dilakukan:**
+  - **Helper auto-bootstrap idempoten:** Membuat [demo-bootstrap.ts](file:///C:/Users/user/.gemini/antigravity/worktrees/OrcaPedia/katalog_reksa_dana_hilang/modules/mutual_fund_product_catalogue/lib/demo-bootstrap.ts) (`ensureDemoCatalogueDataSeeded`) yang hanya aktif ketika `environment === "DEMO" && dataMode === "DEMO"` (isolasi DT-24 `DB-24-12` terjaga ketat terhadap `LIVE`/`SANDBOX`), menggunakan single-flight + cache per proses, toleran terhadap race condition serverless (`upsert`, cek source eksisting, tangkap `P2002`), dan tidak mengembalikan produk yang sengaja diarsipkan admin. Mengisi 4 MI aktif (`MI-SIM-001` s.d. `MI-SIM-004`), 12 produk `PUBLISHED` (`PRD-0001-SIM` s.d. `PRD-0012-SIM`, 3 per kategori), `product_data_sources` terverifikasi, serta mapping APERD PB-27 awal untuk `PRD-0004-SIM` (5 APERD) dan `PRD-0011-SIM` (2 APERD: `APERD_A` dan `APERD_C`).
+  - **Integrasi engine:** Menghubungkan `await ensureDemoCatalogueDataSeeded(ctx)` pada `listMutualFundProducts`, `getMutualFundProductCatalogueFilters`, dan `getMutualFundProductReference` di [catalogue-engine.ts](file:///C:/Users/user/.gemini/antigravity/worktrees/OrcaPedia/katalog_reksa_dana_hilang/modules/mutual_fund_product_catalogue/lib/catalogue-engine.ts).
+  - **Pencegahan cache API & sinkronisasi UI:** Menambahkan `export const dynamic = "force-dynamic";` pada `app/api/catalogue/route.ts`, `app/api/catalogue/filters/route.ts`, dan `app/api/catalogue/[id]/route.ts`; menambahkan `cache: "no-store"` pada fetch klien dan penyegaran ulang `fetchFilters()` sekali saat cold-start bootstrap di [mutual-fund-catalogue-page.tsx](file:///C:/Users/user/.gemini/antigravity/worktrees/OrcaPedia/katalog_reksa_dana_hilang/modules/mutual_fund_product_catalogue/views/mutual-fund-catalogue-page.tsx).
+  - **Skema database:** Tidak ada perubahan pada `db/schema.prisma` (`provider = "postgresql"` tetap terjaga).
+- **Status verifikasi:**
+  - `npm ci`: lulus (`EXIT: 0`, 403 paket).
+  - Uji integrasi pada database SQLite kosong sementara (`db/dev-katalog-test.db`, `0` baris awal di semua tabel): seluruh **7/7** check lulus (DB kosong, mode `LIVE` tidak memicu seed `DEMO`, parallel cold-start menghasilkan 12 produk / 4 MI / 3 per kategori, referensi `PRD-0004-SIM` + 5 mapping APERD, isolasi `LIVE` pasca-bootstrap tetap 0, idempotensi bootstrap tanpa duplikasi, serta `npx tsx db/seed.ts` pasca-bootstrap tanpa duplikasi: 12 produk `PUBLISHED`, 4 MI aktif, 16 source, 7 mapping APERD). Seluruh file uji sementara telah dihapus bersih.
+  - `db/schema.prisma` terverifikasi `provider = "postgresql"`, `npx prisma generate --schema db/schema.prisma` lulus, dan `npx tsc --noEmit` lulus (`EXIT: 0`).
+  - `npm run build`: percobaan pertama di sandbox gagal karena pembatasan NTFS junction Windows pada Turbopack (`os error 5`); rerun di luar sandbox lulus penuh (`EXIT: 0`, `100/100` halaman statis & seluruh route API katalog ter-render dinamis `ƒ`).
