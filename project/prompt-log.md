@@ -632,3 +632,39 @@
   - `npx prisma generate --schema db/schema.prisma`: lulus (`EXIT: 0`).
   - `npx tsc --noEmit`: lulus (`EXIT: 0`).
   - `npm run build` (Next.js 16.5.3 Turbopack, dijalankan di luar sandbox karena pembatasan NTFS junction Windows pada sandbox): lulus (`EXIT: 0`, `98/98` halaman statis & seluruh route API dinamis termasuk `/api/education/articles` dan `/api/education/videos`).
+
+
+## 2026-12-21 — Penyusunan Rencana Perbaikan 5 Temuan Bug & Kendala Uji E2E
+
+- **Prompt pengguna:** `Berdasarkan temuan bug dan kendala, buat rencana perbaikannya`
+- **Perubahan yang dilakukan:**
+  - Tidak ada perubahan kode aplikasi maupun skema database (`db/schema.prisma` tetap `provider = "postgresql"`).
+  - Melakukan audit kode sumber lintas modul (`PB-01`, `PB-05`, `PB-06`, `PB-07`, `PB-08`, `PB-11`, `PB-13`, `PB-14`, `PB-16`) terhadap 5 temuan bug/kendala hasil pengujian E2E live deployment (`https://orca-pedia.vercel.app/`).
+  - Menyusun rencana perbaikan terstruktur (4 fase implementasi + strategi verifikasi E2E & aksesibilitas) pada artefak `implementation_plan.md` mencakup:
+    1. Penyambungan penuh pipeline `/asesmen` → `/penilaian-risiko` → `/hasil-profil` → `/dashboard` ke API DB (`PB-05`..`PB-08`) dan penghapusan bug pencocokan ID vs kode opsi pada `/hasil-profil`.
+    2. Penyambungan `/belajar/progres/[slug]` ke API DB (`PB-14`), perbaikan agregasi komponen wajib (Artikel + Video + Kuis) & pencegahan auto-complete artikel sebelum `Tandai Selesai`, lookup DB-first untuk slug unit jalur belajar, serta pembatasan pembulatan progres UI maksimal `99%` selama unit belum selesai.
+    3. Penghapusan status `opened: true` *hardcoded* di `/foundation` dan fixture `initialSimulatedPurchases` / badge `Basic` *hardcoded* di `/my-library` (serta `/belajar/level-3`) dengan sinkronisasi penuh ke API DB.
+    4. Perbaikan aksesibilitas 4 kontrol form tanpa `id`/`name` di `/` dan penghapusan elemen `radio` bersarang (`<label role="radio">` membungkus `<input type="radio">`) di `/asesmen`.
+- **Status verifikasi:** Rencana selesai disusun dan menunggu persetujuan pengguna sebelum eksekusi perubahan kode.
+
+
+## 2026-12-21 — Pembaruan Rencana Perbaikan dengan Laporan QA Manual (4 Halaman)
+
+- **Prompt pengguna:** `cocokkan juga dengan laporan QA manual` (disertai 4 halaman tangkapan layar & catatan QA manual akun Premium `Kurniawan Aji`).
+- **Perubahan yang dilakukan:**
+  - Tidak ada perubahan kode aplikasi maupun skema database (`db/schema.prisma` tetap `provider = "postgresql"`).
+  - Mencocokkan seluruh catatan QA manual dengan kode sumber dan memperbarui artefak `implementation_plan.md` dari 4 fase menjadi **6 fase** untuk mencakup 4 temuan tambahan dari QA manual:
+    1. **[Tinggi / Blocker] `/ffs-lab` macet di `"Menyiapkan workspace..."`**: `ffs-lab-access-page.tsx` menyembunyikan tombol simulator `Workspace READY` pada mode `live_like_demo` tanpa *auto-ready* ke `POST /api/ffs-lab/sessions/[id]/ready` (plus perbaikan typo kalimat terpotong di `workspace-panel.tsx`).
+    2. **[Tinggi/Sedang] Cek ketersediaan APERD buntu & kosong**: `AperdAvailabilityModal` di `catalogue-modals.tsx` hanya menampilkan modal disclaimer tanpa tautan ke `/katalog/[id]/aperd`, dan hanya 2 dari 12 produk (`PRD-0004-SIM`, `PRD-0011-SIM`) yang memiliki mapping APERD di `demo-bootstrap.ts` & `db/seed.ts` (produk pertama `PRD-0001-SIM` kosong).
+    3. **[Sedang] Kuis Level 3 non-interaktif & panel `LU-37` "Akses ditahan" bagi akun Premium**: `advanced-learning-page.tsx` hanya menampilkan teks mati berisi `PB-14` tanpa CTA ke `/belajar/progres/[slug]`, serta tidak menimpa `initialSimulatedPurchases` ketika `/api/my-library` mengembalikan 0 item.
+    4. **[Sedang] Video Level 2 tidak bisa diputar & sisa copy demo `/video`**: `intermediate-learning-page.tsx` memakai placeholder statis *"Pemutar video belum terhubung ke layanan media."* & teks *"pada skenario simulasi ini"*; `education-video-management-page.tsx` masih memiliki badge *hardcoded* `Jalur belajar demo`, teks `PB-10`/`PB-14`, dan panel debug event pada mode `live_like_demo`.
+- **Status verifikasi:** Rencana perbaikan terpadu selesai diperbarui dan menunggu konfirmasi pengguna sebelum eksekusi.
+
+
+## 2026-12-21 — Audit Cakupan & Validasi Penyatuan Rencana Perbaikan
+
+- **Prompt pengguna:** `Apakah kedua implementation plan sudah disatukan dan dicek cakupannya?`
+- **Perubahan yang dilakukan:**
+  - Memverifikasi bahwa hanya ada satu dokumen rencana perbaikan terpadu (`implementation_plan.md`) tanpa duplikasi file di direktori artefak maupun repositori.
+  - Melakukan audit ulang item per item terhadap seluruh 5 temuan uji E2E dan 4 halaman laporan QA manual, dan melengkapi 3 celah tambahan ke `implementation_plan.md`: (1) navigasi `handleConfirmHandoff()` di `aperd-availability-page.tsx` menuju `/katalog/[id]/lanjut` (PB-29) agar alur APERD tidak berhenti di toast; (2) pemetaan `slug` unit Level 2 (`LU-21`, `LU-22`) dan sinkronisasi `POST /api/level-2/quota` pada `intermediate-learning-page.tsx` agar pengguna dapat menyelesaikan hingga 5/5 materi (100%) di Dashboard; (3) gating kalimat simulasi di `education-article-management-page.tsx` baris 1275 pada mode `live_like_demo`.
+- **Status verifikasi:** Seluruh 9 temuan (5 E2E + 4 QA manual) + 3 celah lanjutan terkonfirmasi tercakup penuh dalam 1 rencana terpadu 6 fase.
