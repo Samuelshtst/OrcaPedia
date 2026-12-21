@@ -107,7 +107,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
       try {
         const [sessionRes, l3Res, libRes] = await Promise.all([
           fetch("/api/auth/session", { cache: "no-store" }),
-          fetch("/api/level-3", { cache: "no-store" }),
+          fetch("/api/level-3/units", { cache: "no-store" }),
           fetch("/api/my-library", { cache: "no-store" }),
         ]);
 
@@ -136,7 +136,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
             const sub = l3Data.subscription;
             let mapped: UserPackageScenario = "FREE";
             if (sub.effectiveStatus === "EXPIRED") {
-              mapped = "EXPIRED";
+              mapped = "BASIC_EXPIRED";
             } else if (sub.isPaidActive && sub.packageCode === "PREMIUM") {
               mapped = "PREMIUM_ACTIVE";
             } else if (sub.isPaidActive && sub.packageCode === "PLUS") {
@@ -174,18 +174,26 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
               id: item.id,
               userId: DEMO_USER_ID,
               learningUnitId: item.slug || item.learningUnitId,
-              unitTitle: item.title,
-              unitSlug: item.slug,
               purchaseOfferVersionId: item.id,
               sourceOrderId: item.orderNumber,
               sourceOrderItemId: `${item.orderNumber}-ITEM-1`,
               verifiedPaymentEventId: item.id,
               paymentReference: item.paymentReference,
-              pricePaid: item.priceAmount,
               entitlementStatus: item.entitlementStatus,
-              contentAvailability: "AVAILABLE",
               purchasedAt: item.purchasedAt,
-              latestPublishedVersionLabel: "Versi terbaru",
+              suspendedAt: null,
+              revokedAt: null,
+              statusReasonCode: null,
+              statusReasonNote: null,
+              createdAt: item.purchasedAt,
+              updatedAt: item.purchasedAt,
+              unitSlug: item.slug,
+              unitTitle: item.title,
+              unitCode: item.unitCode,
+              unitVersionNumber: 1,
+              priceAmountSnapshot: item.priceAmount,
+              offerVersionNumber: 1,
+              contentAvailability: "AVAILABLE",
             }));
             setPurchases(mappedPurchases);
           }
