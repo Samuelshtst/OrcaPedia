@@ -7,6 +7,8 @@ import {
   isAperdConversionCallbackEnabled,
 } from "@/shared/lib/env";
 import { getAperdMasterById } from "@/modules/product_aperd_availability_mapping/lib/aperd-master-ref";
+import { ensureDemoCatalogueDataSeeded } from "@/modules/mutual_fund_product_catalogue/lib/demo-bootstrap";
+import { ensureDemoReferralConfigsSeeded } from "./demo-referral-bootstrap";
 import {
   CATEGORY_LABELS,
   MECHANISM_LABELS,
@@ -132,6 +134,13 @@ async function resolveReferralConfiguration(params: {
   now: Date;
 }) {
   const { aperdId, productId, sourceEntryPoint, now } = params;
+
+  if (CURRENT_ENV === "DEMO" && CURRENT_DATA_MODE === "DEMO") {
+    await ensureDemoReferralConfigsSeeded({
+      environment: CURRENT_ENV,
+      dataMode: CURRENT_DATA_MODE,
+    });
+  }
 
   const candidates = await prisma.aperdReferralConfiguration.findMany({
     where: {
@@ -274,6 +283,19 @@ export async function checkAperdHandoffEligibility(params: {
   const sourceEntryPoint = params.sourceEntryPoint ?? "MULTI_APERD_COMPARISON";
   const reasonCodes: string[] = [];
   const checks: HandoffCheckResult[] = [];
+
+  if (CURRENT_ENV === "DEMO" && CURRENT_DATA_MODE === "DEMO") {
+    await Promise.all([
+      ensureDemoCatalogueDataSeeded({
+        environment: CURRENT_ENV,
+        dataMode: CURRENT_DATA_MODE,
+      }),
+      ensureDemoReferralConfigsSeeded({
+        environment: CURRENT_ENV,
+        dataMode: CURRENT_DATA_MODE,
+      }),
+    ]);
+  }
 
   // 1. Produk terbit di katalog (PB-24)
   const product = await prisma.mutualFundProduct.findFirst({

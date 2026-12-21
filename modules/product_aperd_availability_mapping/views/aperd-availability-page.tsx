@@ -180,8 +180,10 @@ export function AperdAvailabilityPage({
             : "Mode pratinjau pengunjung publik."
         }
       >
-        <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E]">
+        <label htmlFor="aperd-proto-toggle" className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-[#F59E0B]/50 bg-white px-3 text-xs font-semibold text-[#92400E]">
           <input
+            id="aperd-proto-toggle"
+            name="prototypeMode"
             type="checkbox"
             checked={prototypeMode}
             onChange={(e) => {
@@ -196,9 +198,11 @@ export function AperdAvailabilityPage({
 
         {prototypeMode && activeTab === "user" ? (
           <>
-            <label className="flex items-center gap-1.5 text-[#0F172A]">
+            <label htmlFor="aperd-proto-product" className="flex items-center gap-1.5 text-[#0F172A]">
               <span>Produk</span>
               <select
+                id="aperd-proto-product"
+                name="protoProductIdx"
                 value={protoProductIdx}
                 onChange={(e) => {
                   setProtoProductIdx(Number(e.target.value));
@@ -214,9 +218,11 @@ export function AperdAvailabilityPage({
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-1.5 text-[#0F172A]">
+            <label htmlFor="aperd-proto-access" className="flex items-center gap-1.5 text-[#0F172A]">
               <span>Akses</span>
               <select
+                id="aperd-proto-access"
+                name="protoAccess"
                 value={protoAccess}
                 onChange={(e) => setProtoAccess(e.target.value as "v" | "r")}
                 className="min-h-12 rounded-xl border border-[#F59E0B]/50 bg-white px-2.5 text-xs"
@@ -236,9 +242,11 @@ export function AperdAvailabilityPage({
         ) : null}
 
         {prototypeMode && activeTab === "admin" ? (
-          <label className="flex items-center gap-1.5 text-[#0F172A]">
+          <label htmlFor="aperd-proto-role" className="flex items-center gap-1.5 text-[#0F172A]">
             <span>Peran</span>
             <select
+              id="aperd-proto-role"
+              name="protoRole"
               value={protoRole}
               onChange={(e) =>
                 setProtoRole(e.target.value as "op" | "rev" | "none")
@@ -425,6 +433,8 @@ export function AperdAvailabilityPage({
               <label className="ml-auto flex items-center gap-2 text-sm text-[#475569]">
                 <span>Urutan</span>
                 <select
+                  id="aperd-availability-sort"
+                  name="sortOrder"
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as "az" | "za")}
                   className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"

@@ -145,7 +145,17 @@ export function DashboardPersonalizedLearningPathPage() {
   const [dashboardData, setDashboardData] = useState<DashboardApiResponse | null>(null);
   const [showFullPath, setShowFullPath] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    if (!logoutConfirmOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLogoutConfirmOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [logoutConfirmOpen]);
   const [secondsLeft, setSecondsLeft] = useState(30 * 60);
   const [partialReloading, setPartialReloading] = useState(false);
 
@@ -484,7 +494,7 @@ export function DashboardPersonalizedLearningPathPage() {
           {accountMenuOpen && (
             <div className="mb-2 rounded-xl bg-white p-2 text-[#0F172A]">
               <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={() => router.push("/akun")}><UserRound className="h-4 w-4" /> Akun Saya</button>
-              <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={logout}><LogOut className="h-4 w-4" /> Keluar Akun</button>
+              <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={() => { setAccountMenuOpen(false); setLogoutConfirmOpen(true); }}><LogOut className="h-4 w-4" /> Keluar Akun</button>
             </div>
           )}
         </div>
@@ -499,7 +509,7 @@ export function DashboardPersonalizedLearningPathPage() {
           {accountMenuOpen && (
             <div className="absolute right-2 top-full z-50 mt-1 w-48 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
               <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={() => router.push("/akun")}><UserRound className="h-4 w-4" /> Akun Saya</button>
-              <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={logout}><LogOut className="h-4 w-4" /> Keluar Akun</button>
+              <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg px-3 text-sm" onClick={() => { setAccountMenuOpen(false); setLogoutConfirmOpen(true); }}><LogOut className="h-4 w-4" /> Keluar Akun</button>
             </div>
           )}
         </div>
@@ -746,6 +756,47 @@ export function DashboardPersonalizedLearningPathPage() {
           </button>
         ))}
       </nav>
+
+      {logoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-confirm-title"
+          onClick={() => setLogoutConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="logout-confirm-title" className="font-heading text-xl font-bold text-[#0F172A]">
+              Keluar Akun
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+              Apakah Anda yakin ingin keluar dari sesi OrcaPedia saat ini? Progres belajar Anda tetap tersimpan.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoutConfirmOpen(false);
+                  void logout();
+                }}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0F172A] px-5 text-sm font-semibold text-white hover:bg-[#1E293B]"
+              >
+                Ya, Keluar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="fixed bottom-20 right-4 z-50 max-w-sm rounded-xl bg-[#0F172A] px-4 py-3 text-sm text-white shadow-lg lg:bottom-5" role="status">

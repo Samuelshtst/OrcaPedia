@@ -392,8 +392,10 @@ export function MultiAperdComparisonPage({
             <span>Kontrol prototipe (DEMO / SIMULASI — default Runtime Database)</span>
           </summary>
           <div className="mt-3 flex flex-wrap items-end gap-4 border-t border-[#E2E8F0] pt-3 text-sm">
-            <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 font-medium text-[#0F172A]">
+            <label htmlFor="cmp-proto-toggle" className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 font-medium text-[#0F172A]">
               <input
+                id="cmp-proto-toggle"
+                name="prototypeMode"
                 type="checkbox"
                 checked={prototypeMode}
                 onChange={(e) => {
@@ -408,9 +410,11 @@ export function MultiAperdComparisonPage({
 
             {prototypeMode ? (
               <>
-                <label className="flex flex-col gap-1 text-xs text-[#475569]">
+                <label htmlFor="cmp-proto-scenario" className="flex flex-col gap-1 text-xs text-[#475569]">
                   <span>Skenario</span>
                   <select
+                    id="cmp-proto-scenario"
+                    name="protoScenario"
                     value={protoScenario}
                     onChange={(e) => {
                       setProtoScenario(e.target.value as PrototypeScenarioKey);
@@ -429,9 +433,11 @@ export function MultiAperdComparisonPage({
                     ))}
                   </select>
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-[#475569]">
+                <label htmlFor="cmp-proto-registered" className="flex flex-col gap-1 text-xs text-[#475569]">
                   <span>Status pengguna</span>
                   <select
+                    id="cmp-proto-registered"
+                    name="protoIsRegistered"
                     value={protoIsRegistered ? "1" : "0"}
                     onChange={(e) =>
                       setProtoIsRegistered(e.target.value === "1")
@@ -502,6 +508,8 @@ export function MultiAperdComparisonPage({
                   <label className="flex flex-1 flex-wrap items-center gap-2 text-xs text-[#475569] sm:flex-none">
                     <span className="font-semibold text-[#0F172A]">Urutkan</span>
                     <select
+                      id="aperd-comparison-sort"
+                      name="sortCode"
                       value={sortCode}
                       onChange={(e) =>
                         setSortCode(e.target.value as ComparisonSortCode)
@@ -523,6 +531,8 @@ export function MultiAperdComparisonPage({
 
                   <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm font-medium text-[#0F172A]">
                     <input
+                      id="aperd-comparison-source-detail"
+                      name="showSourceDetail"
                       type="checkbox"
                       checked={showSourceDetail}
                       onChange={(e) => setShowSourceDetail(e.target.checked)}

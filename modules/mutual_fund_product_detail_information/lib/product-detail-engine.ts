@@ -16,6 +16,7 @@ import {
   resolveCatalogueRuntimeContext,
 } from "@/modules/mutual_fund_product_catalogue/lib/catalogue-engine";
 import { isSafeAllowlistedSourceUrl } from "@/modules/ffs_explorer_interactive_breakdown/lib/explorer-engine";
+import { ensureDemoFfsDataSeeded } from "@/modules/ffs_explorer_interactive_breakdown/lib/demo-ffs-bootstrap";
 import { queryHistoricalNavSeries } from "@/modules/ffs_analysis_comparison_simulation_tools/lib/analysis-engine";
 import { listProductAperdAvailability } from "@/modules/product_aperd_availability_mapping/lib/availability-engine";
 import {
@@ -402,7 +403,7 @@ function resolveOverlappingField(params: {
       scheme: null,
       sourceOwner: null,
       conflictMessage:
-        "Terdapat perbedaan nilai antara snapshot FFS (PB-22) dan metadata detail (PB-25). Field ditahan sementara hingga peninjauan pemilik data selesai.",
+        "Terdapat perbedaan nilai antara snapshot Fund Fact Sheet dan metadata detail produk. Field ditahan sementara hingga peninjauan selesai.",
       provenance: null,
     };
   }
@@ -414,7 +415,7 @@ function resolveOverlappingField(params: {
       status: "AVAILABLE",
       scheme:
         params.fieldCode === "PRODUCT_RISK_LABEL"
-          ? "Dokumen FFS sumber (PB-22)"
+          ? "Dokumen FFS sumber"
           : null,
       sourceOwner: "PB22",
       provenance: {
@@ -1044,7 +1045,7 @@ export async function getProductAvailabilitySummary(
     if (res.items.length === 0) {
       return {
         sectionStatus: "UNCONFIRMED",
-        sourceLabel: "Pemetaan APERD (PB-27)",
+        sourceLabel: "Pemetaan APERD",
         retrievedAt: null,
         verifiedAt: null,
         items: [],
@@ -1068,8 +1069,8 @@ export async function getProductAvailabilitySummary(
     return {
       sectionStatus: "OK",
       sourceLabel: res.isDemo
-        ? "Pemetaan APERD (PB-27 · Simulasi)"
-        : "Pemetaan APERD (PB-27)",
+        ? "Pemetaan APERD (Simulasi)"
+        : "Pemetaan APERD",
       retrievedAt: latestRetrieved,
       verifiedAt: latestVerified,
       items: res.items.map((item) => {
@@ -1117,7 +1118,7 @@ export async function getProductAvailabilitySummary(
   } catch {
     return {
       sectionStatus: "ERROR",
-      sourceLabel: "Pemetaan APERD (PB-27)",
+      sourceLabel: "Pemetaan APERD",
       retrievedAt: null,
       verifiedAt: null,
       items: [],
@@ -1140,6 +1141,10 @@ export async function getProductDetail(
   const correlationId = crypto.randomUUID();
   const ffsEnv = toFfsEnv(ctx.environment);
 
+  if (ffsEnv === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
   // 1. Wajib validasi PB-24 terlebih dahulu (DT-25 §8.2)
   const { identity, primarySource } = await resolveCanonicalIdentity(
     rawProductId,
@@ -1156,7 +1161,7 @@ export async function getProductDetail(
           now,
         }),
         4000,
-        "metadata detail (PB-25)"
+        "metadata detail produk"
       ),
       withTimeout(
         fetchFfsGroupForProduct({
@@ -1165,12 +1170,12 @@ export async function getProductDetail(
           now,
         }),
         4000,
-        "snapshot FFS (PB-22)"
+        "snapshot FFS"
       ),
       withTimeout(
         listProductDetailDocuments(identity.id, { ...ctx, now }),
         4000,
-        "dokumen FFS (PB-22)"
+        "dokumen FFS"
       ),
       withTimeout(
         computePerformanceFromPb23({
@@ -1179,12 +1184,12 @@ export async function getProductDetail(
           now,
         }),
         4000,
-        "kinerja historis (PB-23)"
+        "kinerja historis"
       ),
       withTimeout(
         getProductAvailabilitySummary(identity.id, { ...ctx, now }),
         4000,
-        "ketersediaan APERD (PB-27)"
+        "ketersediaan APERD"
       ),
     ]);
 
@@ -1349,7 +1354,7 @@ export async function getProductDetail(
       groupKey: "identity",
       groupLabel: "Identitas produk",
       ownerDomain: "PB-24",
-      sourceLabel: primarySource?.sourceName ?? "Katalog OrcaPedia (PB-24)",
+      sourceLabel: primarySource?.sourceName ?? "Katalog OrcaPedia",
       dataAsOf: primarySource?.dataAsOf ?? null,
       retrievedAt: primarySource?.retrievedAt ?? null,
       verifiedAt: primarySource?.verifiedAt ?? null,
@@ -1374,7 +1379,7 @@ export async function getProductDetail(
       groupKey: "detail_metadata",
       groupLabel: "Metadata detail tambahan",
       ownerDomain: "PB-25",
-      sourceLabel: firstVerified?.sourceLabel ?? "Metadata PB-25",
+      sourceLabel: firstVerified?.sourceLabel ?? "Metadata detail produk",
       dataAsOf: firstVerified?.dataAsOf
         ? firstVerified.dataAsOf.toISOString()
         : null,
@@ -1395,7 +1400,7 @@ export async function getProductDetail(
       groupKey: "ffs",
       groupLabel: "FFS & komposisi",
       ownerDomain: "PB-22",
-      sourceLabel: ffsResult.summary.sourceName ?? "Fund Fact Sheet (PB-22)",
+      sourceLabel: ffsResult.summary.sourceName ?? "Fund Fact Sheet",
       dataAsOf: ffsResult.summary.dataAsOf,
       retrievedAt: ffsResult.summary.ingestedAt,
       verifiedAt: ffsResult.summary.verifiedAt,
@@ -1409,7 +1414,7 @@ export async function getProductDetail(
       ownerDomain: "PB-23",
       sourceLabel: performanceSummary.sourceId
         ? `Analisis NAB OrcaPedia (${performanceSummary.sourceId})`
-        : "Analisis NAB OrcaPedia (PB-23)",
+        : "Analisis NAB OrcaPedia",
       dataAsOf: performanceSummary.dataAsOf,
       retrievedAt: performanceSummary.retrievedAt,
       verifiedAt: performanceSummary.verifiedAt,

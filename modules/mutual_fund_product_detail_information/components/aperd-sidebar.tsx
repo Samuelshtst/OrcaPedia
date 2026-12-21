@@ -164,9 +164,14 @@ export function AperdAvailabilityCard({
 
 export function FfsLabCtaCard({
   isAuthenticated,
+  productId,
 }: {
   isAuthenticated: boolean;
+  productId?: string;
 }) {
+  const ffsHref = productId
+    ? `/ffs-lab?productId=${encodeURIComponent(productId)}`
+    : "/ffs-lab";
   return (
     <section className="rounded-2xl bg-[#0F172A] p-5 text-sm text-white">
       <div className="flex items-center gap-2 font-semibold">
@@ -182,7 +187,7 @@ export function FfsLabCtaCard({
         akses paket Anda.
       </p>
       <Link
-        href={isAuthenticated ? "/ffs-lab" : "/masuk"}
+        href={isAuthenticated ? ffsHref : `/masuk?next=${encodeURIComponent(ffsHref)}`}
         className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0F766E]"
       >
         {isAuthenticated ? "Buka FFS Lab" : "Masuk untuk membuka"}

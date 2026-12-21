@@ -16,7 +16,7 @@ export const CURATED_SONAR_MARKET_PULSE: SonarMarketPulseItemDTO[] = [
     status: "PUBLISHED",
     publishedAt: "2026-11-18T02:00:00.000Z",
     reviewerLabel: "Tim Editorial OrcaPedia (simulasi)",
-    sourceLabel: "Materi editorial contoh PB-30 (SIMULASI)",
+    sourceLabel: "Materi editorial OrcaPedia",
     disclosureLabel:
       "Tidak ada hubungan komersial atau sponsor dengan produk yang disebut.",
     impactSummary:
@@ -34,7 +34,7 @@ export const CURATED_SONAR_MARKET_PULSE: SonarMarketPulseItemDTO[] = [
     status: "WITHDRAWN",
     publishedAt: "2026-10-05T02:00:00.000Z",
     reviewerLabel: "Tim Editorial OrcaPedia (simulasi)",
-    sourceLabel: "Materi editorial PB-30 (SIMULASI)",
+    sourceLabel: "Materi editorial OrcaPedia",
     disclosureLabel: "Konten ditarik dan tidak boleh disajikan sebagai insight aktif.",
     impactSummary: "",
     historicalContext: "",

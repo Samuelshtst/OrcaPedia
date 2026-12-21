@@ -225,7 +225,7 @@ export function AdminConsolePanel({
             ? `Set Maintenance ${method.displayName}`
             : `Nonaktifkan ${method.displayName}`,
         description:
-          "Hanya berlaku untuk initiation pembayaran baru. Attempt berjalan tetap ditangani PB-19.",
+          "Hanya berlaku untuk initiation pembayaran baru. Attempt berjalan tetap ditangani sistem verifikasi pembayaran.",
         showEffectiveFrom: false,
       });
     }
@@ -254,9 +254,11 @@ export function AdminConsolePanel({
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs font-medium text-[#475569]">
+          <label htmlFor="pm-admin-env-filter" className="flex items-center gap-2 text-xs font-medium text-[#475569]">
             <span>Environment</span>
             <select
+              id="pm-admin-env-filter"
+              name="envFilter"
               value={envFilter}
               onChange={(event) =>
                 setEnvFilter(event.target.value as "ALL" | ProviderEnvironment)
@@ -269,9 +271,11 @@ export function AdminConsolePanel({
             </select>
           </label>
 
-          <label className="flex items-center gap-2 text-xs font-medium text-[#475569]">
+          <label htmlFor="pm-admin-status-filter" className="flex items-center gap-2 text-xs font-medium text-[#475569]">
             <span>Status</span>
             <select
+              id="pm-admin-status-filter"
+              name="statusFilter"
               value={statusFilter}
               onChange={(event) =>
                 setStatusFilter(

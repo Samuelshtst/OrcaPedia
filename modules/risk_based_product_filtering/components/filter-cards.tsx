@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AlertTriangle, Clock, HelpCircle, Info } from "lucide-react";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type {
   FilteredProductItemDTO,
   RiskWarningDetailDTO,
@@ -113,9 +114,11 @@ export function FilteredProductCard({
           {item.categoryShortLabel}
         </span>
         {item.dataMode === "DEMO" ? (
-          <span className="rounded-md bg-[#F59E0B]/20 px-2.5 py-1 text-[#92400E]">
-            DEMO / SIMULASI
-          </span>
+          isPrototypeMode() ? (
+            <span className="rounded-md bg-[#F59E0B]/20 px-2.5 py-1 text-[#92400E]">
+              DEMO / SIMULASI
+            </span>
+          ) : null
         ) : (
           <span className="rounded-md bg-[#0D9488]/15 px-2.5 py-1 text-[#0F766E]">
             Terverifikasi

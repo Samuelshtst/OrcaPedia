@@ -18,6 +18,7 @@ import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { OtpInboxToast } from "@/shared/components/otp-inbox-toast";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { invalidateAuthSessionCache } from "@/shared/lib/use-auth-status";
 
 type ContactType = "email" | "phone";
 type ContactChangeStatus =
@@ -51,6 +52,7 @@ type AccountData = {
   fullName: string;
   contactType: ContactType;
   contactValue: string;
+  createdAt: number | null;
   contactVerifiedAt: number | null;
   updatedAt: number | null;
   consentHistory: ConsentRecord[];
@@ -160,6 +162,10 @@ function createAccountData(session: DemoSession): AccountData {
     contactType: isContactType(stored.contactType) ? stored.contactType : identifierType,
     contactValue:
       typeof stored.contactValue === "string" ? stored.contactValue : session.identifier,
+    createdAt:
+      typeof stored.createdAt === "number" && Number.isFinite(stored.createdAt)
+        ? stored.createdAt
+        : null,
     contactVerifiedAt:
       typeof stored.contactVerifiedAt === "number" && Number.isFinite(stored.contactVerifiedAt)
         ? stored.contactVerifiedAt
@@ -242,7 +248,125 @@ export function AccountManagementPage() {
   const [clock, setClock] = useState(0);
   const [otpToastOpen, setOtpToastOpen] = useState(false);
 
+  const loadServerAccount = async (): Promise<AccountData | null> => {
+    const res = await fetch("/api/account", { cache: "no-store" });
+    if (res.status === 401) {
+      window.sessionStorage.removeItem(SESSION_KEY);
+      router.replace("/masuk?reason=required");
+      return null;
+    }
+    if (!res.ok) {
+      setNotice("Data akun belum dapat dimuat dari server. Silakan coba lagi.");
+      return null;
+    }
+    const data = (await res.json()) as {
+      ok: boolean;
+      user?: {
+        fullName: string;
+        contactType: "EMAIL" | "PHONE";
+        contactValue: string;
+        createdAt?: string;
+        updatedAt?: string;
+        contactVerifiedAt?: string | null;
+      };
+      consentHistory?: Array<{
+        id: string;
+        consentType: string;
+        documentVersion: string;
+        accepted: boolean;
+        actionAt: string;
+      }>;
+      pendingContactChange?: {
+        id: string;
+        newContactType: "EMAIL" | "PHONE";
+        maskedNewContact: string;
+        expiresAt: string;
+        status: ContactChangeStatus;
+      } | null;
+    };
+    if (!data.ok || !data.user) return null;
+
+    const u = data.user;
+    const contactType: ContactType = u.contactType === "PHONE" ? "phone" : "email";
+    const consents: ConsentRecord[] = (data.consentHistory ?? [])
+      .filter((c) => c.consentType === "MARKETING_COMMUNICATION")
+      .map((c) => ({
+        accepted: Boolean(c.accepted),
+        actedAt: new Date(c.actionAt).getTime(),
+        version: c.documentVersion || CONSENT_VERSION,
+      }));
+
+    const pendingList: ContactChangeRequest[] = data.pendingContactChange
+      ? [
+          {
+            id: data.pendingContactChange.id,
+            contactType:
+              data.pendingContactChange.newContactType === "PHONE"
+                ? "phone"
+                : "email",
+            contactValue: data.pendingContactChange.maskedNewContact,
+            status: data.pendingContactChange.status,
+            createdAt: Date.now(),
+            expiresAt: new Date(data.pendingContactChange.expiresAt).getTime(),
+            resendAt: Date.now() + OTP_RESEND_SECONDS * 1000,
+            attemptsUsed: 0,
+          },
+        ]
+      : [];
+
+    const nextAccount: AccountData = {
+      fullName: u.fullName,
+      contactType,
+      contactValue: u.contactValue,
+      createdAt: u.createdAt ? new Date(u.createdAt).getTime() : null,
+      contactVerifiedAt: u.contactVerifiedAt
+        ? new Date(u.contactVerifiedAt).getTime()
+        : null,
+      updatedAt: u.updatedAt ? new Date(u.updatedAt).getTime() : null,
+      consentHistory: consents,
+      contactChangeRequests: pendingList,
+    };
+
+    setAccount(nextAccount);
+    setNameInput(nextAccount.fullName);
+    setContactTypeInput(nextAccount.contactType);
+
+    const syncedSession: DemoSession = {
+      name: u.fullName,
+      identifier: u.contactValue,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    };
+    setSession(syncedSession);
+    try {
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(syncedSession));
+    } catch {
+      // Abaikan jika penyimpanan sesi diblokir browser
+    }
+    return nextAccount;
+  };
+
   useEffect(() => {
+    if (!isPrototype) {
+      let active = true;
+      (async () => {
+        try {
+          await loadServerAccount();
+        } catch {
+          if (active) {
+            setNotice("Tidak dapat terhubung ke server akun. Periksa koneksi Anda.");
+          }
+        } finally {
+          if (active) {
+            setLoading(false);
+            setClock(Date.now());
+          }
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }
+
     let activeSession: DemoSession | null = null;
     try {
       const rawSession = window.sessionStorage.getItem(SESSION_KEY);
@@ -280,7 +404,8 @@ export function AccountManagementPage() {
     setContactTypeInput(nextAccount.contactType);
     setLoading(false);
     setClock(Date.now());
-  }, [router]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router, isPrototype]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
@@ -345,7 +470,7 @@ export function AccountManagementPage() {
     toastTimer.current = window.setTimeout(() => setToast(""), 4000);
   };
 
-  const saveName = (event: FormEvent<HTMLFormElement>) => {
+  const saveName = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!account || !session) return;
 
@@ -363,6 +488,52 @@ export function AccountManagementPage() {
       return;
     }
 
+    if (!isPrototype) {
+      try {
+        const res = await fetch("/api/account", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fullName: nextName }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          message?: string;
+          user?: { fullName: string; updatedAt?: string };
+        };
+        if (!res.ok || !data.ok || !data.user) {
+          setErrors((current) => ({
+            ...current,
+            name: data.message ?? "Nama belum dapat diperbarui.",
+          }));
+          return;
+        }
+        const updatedAtMs = data.user.updatedAt
+          ? new Date(data.user.updatedAt).getTime()
+          : Date.now();
+        const nextAccount = {
+          ...account,
+          fullName: data.user.fullName,
+          updatedAt: updatedAtMs,
+        };
+        setAccount(nextAccount);
+        setNameInput(data.user.fullName);
+        setErrors((current) => ({ ...current, name: undefined }));
+        setNotice("");
+        try {
+          const nextSess = { ...session, name: data.user.fullName };
+          setSession(nextSess);
+          window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(nextSess));
+        } catch {
+          // ignore storage issue
+        }
+        invalidateAuthSessionCache();
+        showToast("Perubahan profil berhasil disimpan.");
+      } catch {
+        setNotice("Gagal menghubungi server. Coba lagi sebentar.");
+      }
+      return;
+    }
+
     const now = Date.now();
     const nextAccount = { ...account, fullName: nextName, updatedAt: now };
     if (updateSession(nextAccount, { name: nextName })) {
@@ -373,7 +544,7 @@ export function AccountManagementPage() {
     }
   };
 
-  const startContactChange = (event: FormEvent<HTMLFormElement>) => {
+  const startContactChange = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!account || pendingRequest) return;
 
@@ -399,6 +570,57 @@ export function AccountManagementPage() {
       }));
       return;
     }
+    if (!isPrototype) {
+      try {
+        const res = await fetch("/api/account/contact-change", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ newContact: normalized }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          requestId?: string;
+          maskedNewContact?: string;
+          expiresAt?: string;
+          message?: string;
+        };
+        if (!res.ok || !data.ok || !data.requestId) {
+          setErrors((current) => ({
+            ...current,
+            contact: data.message ?? "Permintaan perubahan kontak ditolak.",
+          }));
+          return;
+        }
+        const now = Date.now();
+        const request: ContactChangeRequest = {
+          id: data.requestId,
+          contactType: contactTypeInput,
+          contactValue: data.maskedNewContact ?? normalized,
+          status: "PENDING_VERIFICATION",
+          createdAt: now,
+          expiresAt: data.expiresAt
+            ? new Date(data.expiresAt).getTime()
+            : now + OTP_EXPIRY_SECONDS * 1000,
+          resendAt: now + OTP_RESEND_SECONDS * 1000,
+          attemptsUsed: 0,
+        };
+        setAccount({
+          ...account,
+          contactChangeRequests: [request, ...account.contactChangeRequests],
+        });
+        setOtp(["", "", "", "", "", ""]);
+        setErrors((current) => ({ ...current, contact: undefined, otp: undefined }));
+        setNotice("");
+        showToast("Kode verifikasi telah dikirim ke kontak baru Anda.");
+        setOtpToastOpen(false);
+        window.setTimeout(() => setOtpToastOpen(true), 600);
+        window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
+      } catch {
+        setNotice("Gagal mengajukan perubahan kontak. Periksa koneksi Anda.");
+      }
+      return;
+    }
+
     if (DEMO_RESERVED_CONTACTS.includes(normalized)) {
       setErrors((current) => ({
         ...current,
@@ -426,13 +648,7 @@ export function AccountManagementPage() {
       setOtp(["", "", "", "", "", ""]);
       setErrors((current) => ({ ...current, contact: undefined, otp: undefined }));
       setNotice("");
-      if (isPrototype) {
-        showToast("Kode OTP demo: 123456. Produksi akan mengirim kode ke kontak baru.");
-      } else {
-        showToast("Kode verifikasi telah dikirim ke kontak baru Anda.");
-        setOtpToastOpen(false);
-        window.setTimeout(() => setOtpToastOpen(true), 600);
-      }
+      showToast("Kode OTP demo: 123456. Produksi akan mengirim kode ke kontak baru.");
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
     }
   };
@@ -451,7 +667,7 @@ export function AccountManagementPage() {
     persistAccount(nextAccount);
   };
 
-  const verifyContact = (event: FormEvent<HTMLFormElement>) => {
+  const verifyContact = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!account || !pendingRequest) return;
     if (Date.now() >= pendingRequest.expiresAt) {
@@ -460,6 +676,40 @@ export function AccountManagementPage() {
       return;
     }
     if (pendingRequest.attemptsUsed >= OTP_MAX_ATTEMPTS) return;
+
+    if (!isPrototype) {
+      try {
+        const res = await fetch("/api/account/contact-change", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestId: pendingRequest.id,
+            otpCode: otp.join(""),
+          }),
+        });
+        const data = (await res.json()) as { ok: boolean; message?: string };
+        if (!res.ok || !data.ok) {
+          setOtp(["", "", "", "", "", ""]);
+          setErrors((current) => ({
+            ...current,
+            otp: data.message ?? "Kode OTP tidak sesuai.",
+          }));
+          otpRefs.current[0]?.focus();
+          return;
+        }
+        await loadServerAccount();
+        invalidateAuthSessionCache();
+        setContactInput("");
+        setOtp(["", "", "", "", "", ""]);
+        setErrors({});
+        setNotice("");
+        setOtpToastOpen(false);
+        showToast("Kontak utama berhasil diganti. Gunakan kontak baru untuk masuk.");
+      } catch {
+        setNotice("Gagal memverifikasi kode OTP. Coba lagi sebentar.");
+      }
+      return;
+    }
 
     const attemptsUsed = pendingRequest.attemptsUsed + 1;
     if (otp.join("") !== OTP_CODE) {
@@ -530,21 +780,79 @@ export function AccountManagementPage() {
     otpRefs.current[0]?.focus();
   };
 
-  const cancelContactChange = () => {
+  const cancelContactChange = async () => {
     if (!pendingRequest) return;
+    if (!isPrototype) {
+      try {
+        await fetch("/api/account/contact-change", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId: pendingRequest.id }),
+        });
+      } catch {
+        setNotice("Gagal membatalkan permintaan di server. Coba lagi.");
+        return;
+      }
+    }
     updatePendingRequest(pendingRequest, {
       status: "CANCELED",
       canceledAt: Date.now(),
     });
     setOtp(["", "", "", "", "", ""]);
     setErrors((current) => ({ ...current, otp: undefined }));
+    setOtpToastOpen(false);
     setNotice("Permintaan dibatalkan. Kontak utama Anda tidak berubah.");
   };
 
-  const toggleCommunicationConsent = () => {
+  const toggleCommunicationConsent = async () => {
     if (!account) return;
     const currentConsent = account.consentHistory[0]?.accepted ?? false;
     const nextConsent = !currentConsent;
+
+    if (!isPrototype) {
+      try {
+        const res = await fetch("/api/account/consent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accepted: nextConsent,
+            documentVersion: CONSENT_VERSION,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          message?: string;
+          consent?: {
+            accepted: boolean;
+            actionAt: string;
+            documentVersion: string;
+          };
+        };
+        if (!res.ok || !data.ok || !data.consent) {
+          setNotice(data.message ?? "Preferensi komunikasi belum dapat disimpan.");
+          return;
+        }
+        const record: ConsentRecord = {
+          accepted: data.consent.accepted,
+          actedAt: new Date(data.consent.actionAt).getTime(),
+          version: data.consent.documentVersion,
+        };
+        setAccount({
+          ...account,
+          consentHistory: [record, ...account.consentHistory],
+        });
+        setNotice("");
+        showToast(
+          nextConsent
+            ? "Preferensi komunikasi diaktifkan dan tersimpan."
+            : "Preferensi komunikasi dinonaktifkan dan tersimpan.",
+        );
+      } catch {
+        setNotice("Gagal menyimpan preferensi komunikasi. Periksa koneksi Anda.");
+      }
+      return;
+    }
+
     const record: ConsentRecord = {
       accepted: nextConsent,
       actedAt: Date.now(),
@@ -744,7 +1052,7 @@ export function AccountManagementPage() {
                     </div>
                     <div>
                       <dt className="text-xs font-medium text-[#475569]">Dibuat</dt>
-                      <dd className="mt-2 text-sm">{formatDate(null)}</dd>
+                      <dd className="mt-2 text-sm tabular-nums">{formatDate(account.createdAt)}</dd>
                     </div>
                     <div>
                       <dt className="text-xs font-medium text-[#475569]">Kontak terverifikasi</dt>

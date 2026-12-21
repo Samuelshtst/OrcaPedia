@@ -21,6 +21,12 @@ import {
   findFfsProductRefById,
 } from "@/modules/ffs_explorer_interactive_breakdown/data/product-catalog-ref";
 import {
+  ensureDemoFfsDataSeeded,
+  resolveFfsProductById,
+  resolveFfsProductCatalog,
+  toExplorerProductRef,
+} from "@/modules/ffs_explorer_interactive_breakdown/lib/demo-ffs-bootstrap";
+import {
   CURATED_MONTHLY_RADAR_ITEMS,
   CURATED_SONAR_MARKET_PULSE,
 } from "../data/sonar-insights";
@@ -230,7 +236,10 @@ export async function evaluateFfsLabToolAccess(params: {
     };
   }
 
-  const sessionProd = findFfsProductRefById(sessionCheck.session.productId);
+  const sessionProd = await resolveFfsProductById(
+    sessionCheck.session.productId,
+    environment
+  );
 
   return {
     allowed: true,
@@ -244,7 +253,7 @@ export async function evaluateFfsLabToolAccess(params: {
     session: {
       id: sessionCheck.session.id,
       sessionNumber: sessionCheck.session.sessionNumber,
-      productId: sessionCheck.session.productId,
+      productId: sessionProd?.id ?? sessionCheck.session.productId,
       productName: sessionProd?.name ?? sessionCheck.session.productId,
       sessionStatus: "ACTIVE",
       idleRemainingSeconds: sessionCheck.session.idleRemainingSeconds,
@@ -445,7 +454,11 @@ export async function createPerformanceRiskRun(params: {
     };
   }
 
-  const product = findFfsProductRefById(params.productId);
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const product = await resolveFfsProductById(params.productId, environment);
   if (!product) {
     return {
       ok: false,
@@ -454,6 +467,8 @@ export async function createPerformanceRiskRun(params: {
       message: "Produk reksa dana tidak ditemukan pada katalog.",
     };
   }
+  const canonicalProductId = product.id;
+  params = { ...params, productId: canonicalProductId };
 
   if (params.periodStart >= params.periodEnd) {
     return {
@@ -1020,7 +1035,13 @@ export async function createFfsComparisonRun(params: {
     };
   }
 
-  const products = uniqueIds.map((id) => findFfsProductRefById(id));
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const products = await Promise.all(
+    uniqueIds.map((id) => resolveFfsProductById(id, environment))
+  );
   if (products.some((p) => !p)) {
     return {
       ok: false,
@@ -1343,7 +1364,11 @@ export async function createHistoricalTrackingRun(params: {
     };
   }
 
-  const product = findFfsProductRefById(params.productId);
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const product = await resolveFfsProductById(params.productId, environment);
   if (!product) {
     return {
       ok: false,
@@ -1352,6 +1377,7 @@ export async function createHistoricalTrackingRun(params: {
       message: "Produk tidak ditemukan.",
     };
   }
+  params = { ...params, productId: product.id };
 
   if (params.baseSnapshotId === params.targetSnapshotId) {
     return {
@@ -1366,7 +1392,7 @@ export async function createHistoricalTrackingRun(params: {
     prisma.ffsSnapshot.findFirst({
       where: {
         id: params.baseSnapshotId,
-        productId: params.productId,
+        productId: product.id,
         environment,
         snapshotStatus: "PUBLISHED",
       },
@@ -1375,7 +1401,7 @@ export async function createHistoricalTrackingRun(params: {
     prisma.ffsSnapshot.findFirst({
       where: {
         id: params.targetSnapshotId,
-        productId: params.productId,
+        productId: product.id,
         environment,
         snapshotStatus: "PUBLISHED",
       },
@@ -1819,7 +1845,7 @@ export async function createDcaSimulation(params: {
 > {
   const now = params.now ?? new Date();
   const environment = params.environment ?? getActiveAnalysisEnvironment();
-  const { input } = params;
+  let { input } = params;
 
   const entitlement = await evaluateFfsLabToolAccess({
     userId: params.userId,
@@ -1836,7 +1862,11 @@ export async function createDcaSimulation(params: {
     };
   }
 
-  const product = findFfsProductRefById(input.productId);
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const product = await resolveFfsProductById(input.productId, environment);
   if (!product) {
     return {
       ok: false,
@@ -1845,6 +1875,8 @@ export async function createDcaSimulation(params: {
       message: "Produk tidak ditemukan pada katalog.",
     };
   }
+  input = { ...input, productId: product.id };
+  params = { ...params, input };
 
   if (input.startDate >= input.endDate) {
     return {
@@ -2358,7 +2390,7 @@ export async function createSonarScenarioRun(params: {
 > {
   const now = params.now ?? new Date();
   const environment = params.environment ?? getActiveAnalysisEnvironment();
-  const { input } = params;
+  let { input } = params;
 
   const entitlement = await evaluateFfsLabToolAccess({
     userId: params.userId,
@@ -2387,7 +2419,11 @@ export async function createSonarScenarioRun(params: {
     };
   }
 
-  const product = findFfsProductRefById(input.productId);
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const product = await resolveFfsProductById(input.productId, environment);
   if (!product) {
     return {
       ok: false,
@@ -2396,10 +2432,12 @@ export async function createSonarScenarioRun(params: {
       message: "Produk ilustrasi tidak ditemukan.",
     };
   }
+  input = { ...input, productId: product.id };
+  params = { ...params, input };
 
   const latestSnap = await prisma.ffsSnapshot.findFirst({
     where: {
-      productId: input.productId,
+      productId: product.id,
       environment,
       snapshotStatus: "PUBLISHED",
     },
@@ -2919,11 +2957,18 @@ export async function listUserRunHistory(params: {
     }),
   ]);
 
+  const catalogForNames = await resolveFfsProductCatalog(params.environment);
+  const prodNameById = new Map<string, { name: string }>(
+    catalogForNames.map((p) => [p.id, { name: p.name }])
+  );
+  const lookupProduct = (id: string) =>
+    prodNameById.get(id) ?? findFfsProductRefById(id);
+
   const items: RunHistoryItemDTO[] = [];
 
   for (const r of analysisRuns) {
     const prod = r.primaryProductId
-      ? findFfsProductRefById(r.primaryProductId)
+      ? lookupProduct(r.primaryProductId)
       : undefined;
     const toolLabel =
       r.toolCode === "FFS_COMPARISON"
@@ -2953,7 +2998,7 @@ export async function listUserRunHistory(params: {
   }
 
   for (const d of dcaRuns) {
-    const prod = findFfsProductRefById(d.productId);
+    const prod = lookupProduct(d.productId);
     const fin = toNumberOrNull(d.endingValue);
     const tot = toNumberOrNull(d.totalContribution);
     items.push({
@@ -2977,7 +3022,7 @@ export async function listUserRunHistory(params: {
   for (const s of sonarRuns) {
     const payload = (s.inputPayload ?? {}) as Record<string, unknown>;
     const prodId = typeof payload.productId === "string" ? payload.productId : "";
-    const prod = prodId ? findFfsProductRefById(prodId) : undefined;
+    const prod = prodId ? lookupProduct(prodId) : undefined;
     const totalImpact = s.results.reduce(
       (acc, res) => acc + (toNumberOrNull(res.impactValue) ?? 0),
       0
@@ -3037,7 +3082,11 @@ export async function getFfsAnalysisContext(params: {
     };
   }
 
-  const [navGroups, snapshots, runs] = await Promise.all([
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const [navGroups, snapshots, runs, catalogProducts] = await Promise.all([
     prisma.fundNavObservation.groupBy({
       by: ["productId"],
       where: { environment, verificationStatus: "VERIFIED" },
@@ -3058,6 +3107,7 @@ export async function getFfsAnalysisContext(params: {
       },
     }),
     listUserRunHistory({ userId: params.user.id, environment, limit: 20 }),
+    resolveFfsProductCatalog(environment),
   ]);
 
   const navByProduct = new Map(navGroups.map((g) => [g.productId, g]));
@@ -3068,7 +3118,12 @@ export async function getFfsAnalysisContext(params: {
     snapsByProduct.set(snap.productId, arr);
   }
 
-  const products: FfsAnalysisProductCatalogDTO[] = FFS_EXPLORER_PRODUCT_REFS.map(
+  const baseRefs =
+    catalogProducts.length > 0
+      ? catalogProducts.map(toExplorerProductRef)
+      : FFS_EXPLORER_PRODUCT_REFS;
+
+  const products: FfsAnalysisProductCatalogDTO[] = baseRefs.map(
     (p) => {
       const nav = navByProduct.get(p.id);
       const pSnaps = snapsByProduct.get(p.id) ?? [];

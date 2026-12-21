@@ -42,6 +42,7 @@ export interface SessionUserDTO {
   contactVerifiedAt: string | null;
   lastLoginAt: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export function toSessionUserDTO(user: User): SessionUserDTO {
@@ -57,6 +58,7 @@ export function toSessionUserDTO(user: User): SessionUserDTO {
       : null,
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString(),
   };
 }
 

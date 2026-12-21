@@ -63,8 +63,7 @@ function formatMmSs(totalSeconds: number): string {
 
 export function FfsExplorerPage() {
   const searchParams = useSearchParams();
-  const initialProductParam =
-    searchParams.get("productId") ?? "prod-sim-rdpt-samudra";
+  const initialProductParam = searchParams.get("productId") ?? undefined;
 
   const [scenario, setScenario] = useState<FfsExplorerScenarioId>("LIVE_DB");
   const [loading, setLoading] = useState(true);
@@ -74,8 +73,9 @@ export function FfsExplorerPage() {
 
   const [contextData, setContextData] =
     useState<FfsExplorerContextResponseDTO | null>(null);
-  const [selectedProductId, setSelectedProductId] =
-    useState<string>(initialProductParam);
+  const [selectedProductId, setSelectedProductId] = useState<string>(
+    initialProductParam ?? ""
+  );
   const [snapshots, setSnapshots] = useState<FfsSnapshotSummaryDTO[]>([]);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string>("");
   const [snapshotDetail, setSnapshotDetail] =
@@ -516,9 +516,11 @@ export function FfsExplorerPage() {
 
         {/* Toolbar Produk & Snapshot */}
         <div className="mt-5 grid gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-[#475569]">
+          <label htmlFor="ffs-explorer-product-select" className="text-xs font-semibold text-[#475569]">
             <span>Produk</span>
             <select
+              id="ffs-explorer-product-select"
+              name="productId"
               value={selectedProductId}
               onChange={(e) => void handleProductChange(e.target.value)}
               className="mt-1 min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A]"
@@ -531,9 +533,11 @@ export function FfsExplorerPage() {
             </select>
           </label>
 
-          <label className="text-xs font-semibold text-[#475569]">
+          <label htmlFor="ffs-explorer-snapshot-select" className="text-xs font-semibold text-[#475569]">
             <span>Snapshot FFS</span>
             <select
+              id="ffs-explorer-snapshot-select"
+              name="snapshotId"
               value={selectedSnapshotId}
               disabled={snapshots.length === 0 || isProductOff}
               onChange={(e) => void handleSnapshotChange(e.target.value)}
@@ -779,9 +783,11 @@ export function FfsExplorerPage() {
           label="DEMO / SIMULASI"
           description="Seluruh produk, angka, dan dokumen fiktif; bukan data aktual."
         >
-          <label className="flex items-center gap-2 text-xs text-[#92400E]">
+          <label htmlFor="ffs-explorer-scenario-select" className="flex items-center gap-2 text-xs text-[#92400E]">
             <span className="font-semibold">Skenario:</span>
             <select
+              id="ffs-explorer-scenario-select"
+              name="scenario"
               value={scenario}
               onChange={(e) =>
                 handleScenarioChange(e.target.value as FfsExplorerScenarioId)

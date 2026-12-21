@@ -83,6 +83,12 @@ const OUTCOME_MESSAGES: Record<
     title: "Akses dicabut: langganan berakhir",
     body: "Operasi workspace ditolak. Tidak ada masa tenggang pada FFS Lab.",
   },
+  PLAN_UPGRADED: {
+    tone: "teal",
+    icon: "check",
+    title: "Paket langganan diperbarui",
+    body: "Paket Anda telah diperbarui. Silakan buka workspace baru untuk menikmati akses terbaru.",
+  },
 };
 
 export function SessionOutcomeAlert({ reasonCode }: { reasonCode: string }) {

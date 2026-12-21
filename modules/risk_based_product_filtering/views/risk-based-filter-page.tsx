@@ -283,9 +283,11 @@ export function RiskBasedFilterPage() {
 
         {usePrototype && (
           <>
-            <label className="flex items-center gap-1.5 text-[#78350F]">
+            <label htmlFor="risk-proto-access" className="flex items-center gap-1.5 text-[#78350F]">
               <span>Akses/profil</span>
               <select
+                id="risk-proto-access"
+                name="protoAccess"
                 value={protoAccess}
                 onChange={(e) => {
                   setProtoAccess(e.target.value as PrototypeAccessMode);
@@ -301,9 +303,11 @@ export function RiskBasedFilterPage() {
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 text-[#78350F]">
+            <label htmlFor="risk-proto-horizon" className="flex items-center gap-1.5 text-[#78350F]">
               <span>Horizon</span>
               <select
+                id="risk-proto-horizon"
+                name="protoHorizon"
                 value={protoHorizon}
                 onChange={(e) =>
                   setProtoHorizon(e.target.value as PrototypeHorizonKey)
@@ -317,9 +321,11 @@ export function RiskBasedFilterPage() {
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 text-[#78350F]">
+            <label htmlFor="risk-proto-readiness" className="flex items-center gap-1.5 text-[#78350F]">
               <span>Kesiapan</span>
               <select
+                id="risk-proto-readiness"
+                name="protoReadiness"
                 value={protoReadiness}
                 onChange={(e) =>
                   setProtoReadiness(e.target.value as PrototypeReadinessMode)
@@ -450,6 +456,8 @@ export function RiskBasedFilterPage() {
                     aria-hidden="true"
                   />
                   <input
+                    id="risk-filter-keyword"
+                    name="keyword"
                     type="text"
                     maxLength={80}
                     value={keywordInput}
@@ -473,6 +481,8 @@ export function RiskBasedFilterPage() {
                 </label>
 
                 <select
+                  id="risk-filter-category"
+                  name="category"
                   aria-label="Kategori produk"
                   value={category}
                   onChange={(e) =>
@@ -488,6 +498,8 @@ export function RiskBasedFilterPage() {
                 </select>
 
                 <select
+                  id="risk-filter-manager"
+                  name="investmentManagerId"
                   aria-label="Manajer Investasi"
                   value={managerId}
                   onChange={(e) => setManagerId(e.target.value)}
@@ -502,6 +514,8 @@ export function RiskBasedFilterPage() {
                 </select>
 
                 <select
+                  id="risk-filter-sort"
+                  name="sort"
                   aria-label="Urutkan produk"
                   value={sort}
                   onChange={(e) => setSort(e.target.value as RiskFilterSortCode)}

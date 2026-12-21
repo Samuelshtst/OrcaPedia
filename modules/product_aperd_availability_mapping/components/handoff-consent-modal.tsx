@@ -93,8 +93,10 @@ export function HandoffConsentModal({
           di sistem APERD. OrcaPedia tidak menerima atau menyimpan dana Anda.
         </p>
 
-        <label className="mt-3 flex min-h-[48px] cursor-pointer items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3 text-sm text-[#0F172A]">
+        <label htmlFor="aperd-handoff-consent" className="mt-3 flex min-h-[48px] cursor-pointer items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3 text-sm text-[#0F172A]">
           <input
+            id="aperd-handoff-consent"
+            name="accepted"
             type="checkbox"
             checked={accepted}
             onChange={(e) => setAccepted(e.target.checked)}

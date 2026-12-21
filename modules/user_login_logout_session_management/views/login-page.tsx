@@ -7,7 +7,7 @@ import { CircleAlert, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 
-type LoginBanner = "ended" | "required" | "pending" | "suspended" | null;
+type LoginBanner = "ended" | "required" | "level2" | "pending" | "suspended" | null;
 
 type LoginPageProps = {
   initialBanner?: LoginBanner;
@@ -153,12 +153,13 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
 
           {banner && (
             <div className={`mb-5 rounded-xl border p-4 text-sm ${
-              banner === "ended" || banner === "required"
+              banner === "ended" || banner === "required" || banner === "level2"
                 ? "border-[#F59E0B]/40 bg-[#F59E0B]/10"
                 : "border-[#80CBC4]/50 bg-[#80CBC4]/10"
             }`} role="status">
               {banner === "ended" && <p>Sesi Anda berakhir demi keamanan. Silakan masuk kembali untuk melanjutkan.</p>}
-              {banner === "required" && <p>Silakan masuk terlebih dahulu untuk membuka materi Level 2.</p>}
+              {banner === "required" && <p>Silakan masuk terlebih dahulu untuk mengakses halaman ini.</p>}
+              {banner === "level2" && <p>Silakan masuk terlebih dahulu untuk membuka materi Level 2.</p>}
               {banner === "pending" && (
                 <>
                   <p className="font-semibold">Akun Anda masih Menunggu Verifikasi.</p>

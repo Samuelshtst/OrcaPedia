@@ -19,6 +19,12 @@ import {
   findSimulatedProductById,
   SIMULATED_FFS_PRODUCTS,
 } from "../data/simulated-products";
+import {
+  ensureDemoFfsDataSeeded,
+  resolveFfsProductById,
+  resolveFfsProductCatalog,
+  type UnifiedFfsProductDTO,
+} from "@/modules/ffs_explorer_interactive_breakdown/lib/demo-ffs-bootstrap";
 import type {
   FfsLabAccessEvaluationDTO,
   FfsLabAccessGateState,
@@ -53,9 +59,12 @@ function generateSessionNumber(): string {
 function toSessionDTO(
   session: FfsLabSession,
   debited: boolean,
-  now: Date
+  now: Date,
+  productLookup?: Map<string, UnifiedFfsProductDTO>
 ): FfsLabSessionDTO {
-  const prod = findSimulatedProductById(session.productId);
+  const prod =
+    productLookup?.get(session.productId) ??
+    findSimulatedProductById(session.productId);
   let idleRemainingSeconds: number | null = null;
   if (session.sessionStatus === "ACTIVE" && session.lastActivityAt) {
     const elapsedMs = now.getTime() - session.lastActivityAt.getTime();
@@ -423,9 +432,14 @@ export async function createFfsLabSession(params: {
   const idempotencyKey =
     params.startIdempotencyKey ?? `start:${params.userId}:${crypto.randomUUID()}`;
 
-  // Validasi produk simulasi PB-24/PB-22
-  const product = findSimulatedProductById(params.productId);
-  if (!product) {
+  // Auto-bootstrap data FFS & produk katalog DEMO bila belum tersedia
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  // Validasi produk katalog terpadu (termasuk alias legacy prod-sim-*)
+  const product = await resolveFfsProductById(params.productId, environment);
+  if (!product || !product.isActive) {
     return {
       ok: false as const,
       statusCode: 400,
@@ -433,6 +447,10 @@ export async function createFfsLabSession(params: {
       message: "Produk FFS yang dipilih tidak tersedia untuk FFS Lab.",
     };
   }
+  const canonicalProductId = product.id;
+  const productLookup = new Map<string, UnifiedFfsProductDTO>([
+    [canonicalProductId, product],
+  ]);
 
   // Expire idle sessions dulu
   await expireIdleFfsLabSessions({ userId: params.userId, environment, now });
@@ -453,7 +471,12 @@ export async function createFfsLabSession(params: {
     return {
       ok: true as const,
       idempotentHit: true,
-      session: toSessionDTO(existingIdem, existingIdem.usageLedger.length > 0, now),
+      session: toSessionDTO(
+        existingIdem,
+        existingIdem.usageLedger.length > 0,
+        now,
+        productLookup
+      ),
     };
   }
 
@@ -541,7 +564,7 @@ export async function createFfsLabSession(params: {
   return {
     ok: true as const,
     idempotentHit: false,
-    session: toSessionDTO(created, false, now),
+    session: toSessionDTO(created, false, now, productLookup),
   };
 }
 
@@ -1076,6 +1099,46 @@ export async function touchFfsLabSession(params: {
     evaluation.subscriptionPeriodId !== session.subscriptionPeriodId;
 
   if (isSubscriptionInvalid) {
+    const isPlanUpgraded =
+      !(params.simulateSubscriptionExpired && session.environment === "DEMO") &&
+      evaluation.allowed &&
+      evaluation.subscriptionPeriodId !== session.subscriptionPeriodId;
+
+    if (isPlanUpgraded) {
+      const closed = await prisma.ffsLabSession.update({
+        where: { id: session.id },
+        data: {
+          sessionStatus: "COMPLETED",
+          closedAt: now,
+          endReasonCode: "PLAN_UPGRADED",
+        },
+      });
+
+      await recordAuditLog({
+        eventType: "FFS_LAB_SESSION_CLOSED",
+        moduleCode: "PB-21",
+        actorUserId: session.userId,
+        actorType: "SYSTEM",
+        targetEntity: "ffs_lab_sessions",
+        targetId: session.id,
+        result: "SUCCESS",
+        metadata: {
+          sessionNumber: session.sessionNumber,
+          reasonCode: "PLAN_UPGRADED",
+          environment: session.environment,
+        },
+      });
+
+      return {
+        ok: false as const,
+        statusCode: 409,
+        reasonCode: "PLAN_UPGRADED",
+        session: toSessionDTO(closed, debited, now),
+        message:
+          "Paket langganan Anda telah diperbarui. Silakan buka workspace baru dengan akses terbaru Anda.",
+      };
+    }
+
     const revoked = await prisma.ffsLabSession.update({
       where: { id: session.id },
       data: {
@@ -1357,13 +1420,24 @@ export async function getFfsLabUserContext(params: {
   const now = params.now ?? new Date();
   const environment = params.environment ?? getActiveSubscriptionEnvironment();
 
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
   await expireIdleFfsLabSessions({ userId: params.user.id, environment, now });
 
-  const evaluation = await evaluateFfsLabAccess({
-    userId: params.user.id,
-    environment,
-    now,
-  });
+  const [evaluation, catalogProducts] = await Promise.all([
+    evaluateFfsLabAccess({
+      userId: params.user.id,
+      environment,
+      now,
+    }),
+    resolveFfsProductCatalog(environment),
+  ]);
+
+  const productLookup = new Map<string, UnifiedFfsProductDTO>(
+    catalogProducts.map((p) => [p.id, p])
+  );
 
   const [rawSessions, rawLedger] = await Promise.all([
     prisma.ffsLabSession.findMany({
@@ -1387,7 +1461,7 @@ export async function getFfsLabUserContext(params: {
   ]);
 
   const sessions = rawSessions.map((s) =>
-    toSessionDTO(s, s.usageLedger.length > 0, now)
+    toSessionDTO(s, s.usageLedger.length > 0, now, productLookup)
   );
 
   const activeSession =
@@ -1421,6 +1495,7 @@ export async function getFfsLabUserContext(params: {
     activeSession,
     sessions,
     usageLedger,
-    products: SIMULATED_FFS_PRODUCTS,
+    products:
+      catalogProducts.length > 0 ? catalogProducts : SIMULATED_FFS_PRODUCTS,
   };
 }

@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { LegalDocumentModal } from "@/shared/components/legal-document-modal";
+import type { LegalDocKey } from "@/shared/lib/legal-documents";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
@@ -398,6 +400,7 @@ export function SubscriptionCheckoutPage() {
   const [step, setStep] = useState<StepNumber>(1);
   const [subView, setSubView] = useState<PaymentSubView>("choose");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
   const [priceChangedNotice, setPriceChangedNotice] = useState(false);
   const [sessionValid, setSessionValid] = useState(true);
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null);
@@ -1493,8 +1496,10 @@ export function SubscriptionCheckoutPage() {
 
                         {/* Persetujuan S&K & CTA Buat Order */}
                         <section className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                          <label className="flex min-h-12 cursor-pointer items-start gap-3">
+                          <div className="flex min-h-12 items-start gap-3">
                             <input
+                              id="checkout-terms-accepted"
+                              name="termsAccepted"
                               type="checkbox"
                               checked={termsAccepted}
                               onChange={(event) =>
@@ -1503,14 +1508,23 @@ export function SubscriptionCheckoutPage() {
                               className="mt-1 h-5 w-5 shrink-0 accent-[#0D9488]"
                             />
                             <span className="text-sm leading-relaxed text-[#0F172A]">
-                              Saya telah meninjau ringkasan order dan menyetujui{" "}
-                              <strong className="font-semibold text-[#0D9488]">
+                              <label
+                                htmlFor="checkout-terms-accepted"
+                                className="cursor-pointer"
+                              >
+                                Saya telah meninjau ringkasan order dan menyetujui{" "}
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setLegalDoc("terms")}
+                                className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]"
+                              >
                                 Syarat &amp; Ketentuan ({PB17_TERMS_VERSION})
-                              </strong>
+                              </button>
                               . Saya memahami pembayaran ini untuk layanan
                               edukasi OrcaPedia, bukan pembelian reksa dana.
                             </span>
-                          </label>
+                          </div>
 
                           <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end">
                             <button
@@ -2316,6 +2330,12 @@ export function SubscriptionCheckoutPage() {
             bukan faktur pajak.
           </p>
         }
+      />
+
+      <LegalDocumentModal
+        open={legalDoc !== null}
+        initialDoc={legalDoc ?? "terms"}
+        onClose={() => setLegalDoc(null)}
       />
 
       {/* Drawer & Modals */}

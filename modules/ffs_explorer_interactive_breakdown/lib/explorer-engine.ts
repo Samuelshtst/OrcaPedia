@@ -22,6 +22,12 @@ import {
   FFS_EXPLORER_PRODUCT_REFS,
   findFfsProductRefById,
 } from "../data/product-catalog-ref";
+import {
+  ensureDemoFfsDataSeeded,
+  resolveFfsProductById,
+  resolveFfsProductCatalog,
+  toExplorerProductRef,
+} from "./demo-ffs-bootstrap";
 import type { IngestFfsSnapshotInput } from "../schemas/ffs-explorer";
 import type {
   FfsAssetAllocationDTO,
@@ -226,6 +232,18 @@ export async function validateActiveFfsLabSession(params: {
     evalRes.gateState === "ERROR" ||
     evalRes.subscriptionPeriodId !== active.subscriptionPeriodId
   ) {
+    const isPlanUpgraded =
+      evalRes.allowed &&
+      evalRes.subscriptionPeriodId !== active.subscriptionPeriodId;
+    if (isPlanUpgraded) {
+      return {
+        ok: false as const,
+        statusCode: 409,
+        reasonCode: "PLAN_UPGRADED",
+        message:
+          "Paket langganan Anda diperbarui. Buka kembali FFS Lab untuk memulai workspace dengan akses penuh.",
+      };
+    }
     return {
       ok: false as const,
       statusCode: 403,
@@ -258,9 +276,17 @@ function mapSnapshotDetail(
     topHoldings: FfsTopHolding[];
   },
   hiddenNonPublishedCount: number,
-  now: Date
+  now: Date,
+  resolvedProduct?: {
+    id: string;
+    name: string;
+    category: string;
+    riskProfile: string;
+    fundManager: string;
+    isActive: boolean;
+  }
 ): FfsSnapshotDetailDTO {
-  const product = findFfsProductRefById(snap.productId) ?? {
+  const product = resolvedProduct ?? findFfsProductRefById(snap.productId) ?? {
     id: snap.productId,
     name: `Produk (${snap.productId})`,
     category: "Reksa Dana",
@@ -441,7 +467,11 @@ export async function listPublishedFfsSnapshots(params: {
     if (!sessCheck.ok) return sessCheck;
   }
 
-  const product = findFfsProductRefById(params.productId);
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const product = await resolveFfsProductById(params.productId, environment);
   if (!product || !product.isActive) {
     return {
       ok: false as const,
@@ -595,10 +625,17 @@ export async function getFfsExplorerSnapshot(params: {
     },
   });
 
+  const resolvedProd = await resolveFfsProductById(snap.productId, environment);
+
   return {
     ok: true as const,
     session: activeSessionInfo,
-    detail: mapSnapshotDetail(snap, hiddenNonPublishedCount, now),
+    detail: mapSnapshotDetail(
+      snap,
+      hiddenNonPublishedCount,
+      now,
+      resolvedProd ? toExplorerProductRef(resolvedProd) : undefined
+    ),
   };
 }
 
@@ -792,9 +829,9 @@ export async function ingestAndValidateFfsSnapshot(params: {
   const validationErrors: string[] = [];
   const validationWarnings: string[] = [];
 
-  const product = findFfsProductRefById(input.productId);
+  const product = await resolveFfsProductById(input.productId, input.environment);
   if (!product) {
-    validationErrors.push(`Produk '${input.productId}' tidak terdaftar di katalog PB-24.`);
+    validationErrors.push(`Produk '${input.productId}' tidak terdaftar di katalog.`);
   }
 
   if (input.environment === "LIVE" && input.sourceDocument.sourceType === "DEMO") {
@@ -1254,7 +1291,11 @@ export async function getFfsExplorerUserContext(params: {
   const environment = params.environment ?? getActiveFfsEnvironment();
   const subEnv = toSubEnvironment(environment);
 
-  const [evalRes, sessCheck] = await Promise.all([
+  if (environment === "DEMO") {
+    await ensureDemoFfsDataSeeded({ environment: "DEMO" });
+  }
+
+  const [evalRes, sessCheck, catalogProducts] = await Promise.all([
     evaluateFfsLabAccess({ userId: params.user.id, environment: subEnv, now }),
     validateActiveFfsLabSession({
       userId: params.user.id,
@@ -1262,14 +1303,30 @@ export async function getFfsExplorerUserContext(params: {
       touchActivity: true,
       now,
     }),
+    resolveFfsProductCatalog(environment),
   ]);
 
+  const productRefs =
+    catalogProducts.length > 0
+      ? catalogProducts.map(toExplorerProductRef)
+      : FFS_EXPLORER_PRODUCT_REFS;
+
+  const findProductByIdOrLegacy = async (rawId: string | undefined) => {
+    if (!rawId) return undefined;
+    const resolved = await resolveFfsProductById(rawId, environment);
+    return resolved?.isActive ? resolved : undefined;
+  };
+
+  const paramProduct = await findProductByIdOrLegacy(params.productId);
+  const sessionProduct = sessCheck.ok
+    ? await findProductByIdOrLegacy(sessCheck.session.productId)
+    : undefined;
+
   const selectedProductId =
-    params.productId && findFfsProductRefById(params.productId)
-      ? params.productId
-      : sessCheck.ok && findFfsProductRefById(sessCheck.session.productId)
-        ? sessCheck.session.productId
-        : "prod-sim-rdpt-samudra";
+    paramProduct?.id ??
+    sessionProduct?.id ??
+    productRefs[0]?.id ??
+    "prod-sim-rdpt-samudra";
 
   // Jika tidak ada sesi PB-21 aktif, data FFS tidak dikembalikan (AC-01/33)
   if (!sessCheck.ok) {
@@ -1284,7 +1341,7 @@ export async function getFfsExplorerUserContext(params: {
         packageName: evalRes.packageName || "Free",
       },
       session: null,
-      products: FFS_EXPLORER_PRODUCT_REFS,
+      products: productRefs,
       selectedProductId,
       snapshots: [],
       hiddenNonPublishedCount: 0,
@@ -1335,7 +1392,7 @@ export async function getFfsExplorerUserContext(params: {
       packageName: evalRes.packageName || "Plus",
     },
     session: sessCheck.session,
-    products: FFS_EXPLORER_PRODUCT_REFS,
+    products: productRefs,
     selectedProductId,
     snapshots: listRes.snapshots,
     hiddenNonPublishedCount: listRes.hiddenNonPublishedCount,

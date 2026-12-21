@@ -13,6 +13,8 @@ import {
 import Link from "next/link";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 import { OtpInboxToast } from "@/shared/components/otp-inbox-toast";
+import { LegalDocumentModal } from "@/shared/components/legal-document-modal";
+import type { LegalDocKey } from "@/shared/lib/legal-documents";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 type Errors = {
@@ -51,6 +53,7 @@ export function RegistrationPage() {
   const [attemptsLeft, setAttemptsLeft] = useState(5);
   const [demoNotice, setDemoNotice] = useState(true);
   const [otpToastOpen, setOtpToastOpen] = useState(false);
+  const [legalModal, setLegalModal] = useState<LegalDocKey | null>(null);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
@@ -434,7 +437,7 @@ export function RegistrationPage() {
               <form className="mt-6 space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); validateData(); }}>
                 <div>
                   <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium">Nama lengkap</label>
-                  <input id="fullName" value={fullName} onChange={(event) => setFullName(event.target.value)} aria-invalid={Boolean(errors.fullName)} aria-describedby="fullName-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
+                  <input id="fullName" name="fullName" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} aria-invalid={Boolean(errors.fullName)} aria-describedby="fullName-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
                   {errors.fullName && <p id="fullName-error" className="mt-1.5 text-[13px] text-[#92400E]" aria-live="polite">{errors.fullName}</p>}
                 </div>
 
@@ -451,7 +454,7 @@ export function RegistrationPage() {
                 <div>
                   <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Kata sandi</label>
                   <div className="relative">
-                    <input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} aria-invalid={Boolean(errors.password)} aria-describedby="password-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-12 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
+                    <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} aria-invalid={Boolean(errors.password)} aria-describedby="password-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-12 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
                     <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-0 top-0 grid h-12 w-12 place-items-center rounded-xl text-[#475569] hover:text-[#0F172A]" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
                       {showPassword ? <EyeOff className="h-5 w-5" strokeWidth={2} /> : <Eye className="h-5 w-5" strokeWidth={2} />}
                     </button>
@@ -472,21 +475,41 @@ export function RegistrationPage() {
 
                 <div>
                   <label htmlFor="confirmation" className="mb-1.5 block text-sm font-medium">Konfirmasi kata sandi</label>
-                  <input id="confirmation" type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-invalid={Boolean(errors.confirmation)} aria-describedby="confirmation-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
+                  <input id="confirmation" name="confirmation" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-invalid={Boolean(errors.confirmation)} aria-describedby="confirmation-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
                   {errors.confirmation && <p id="confirmation-error" className="mt-1.5 text-[13px] text-[#92400E]" aria-live="polite">{errors.confirmation}</p>}
                 </div>
 
                 <div className="space-y-3 pt-1">
-                  <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg">
-                    <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} aria-invalid={Boolean(errors.terms)} className="mt-1 h-5 w-5 accent-[#0D9488]" />
-                    <span className="text-sm">Setuju <a href="#syarat-penggunaan" onClick={(e) => e.preventDefault()} className="font-semibold underline">Syarat Penggunaan v1.0</a></span>
-                  </label>
+                  <div className="flex min-h-12 items-start gap-3 rounded-lg">
+                    <input id="termsAccepted" name="termsAccepted" type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} aria-invalid={Boolean(errors.terms)} className="mt-1 h-5 w-5 accent-[#0D9488]" />
+                    <span className="text-sm">
+                      <label htmlFor="termsAccepted" className="cursor-pointer">Setuju </label>
+                      <button type="button" onClick={() => setLegalModal("terms")} className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]">
+                        Syarat dan Ketentuan v1.0
+                      </button>
+                    </span>
+                  </div>
                   {errors.terms && <p className="text-[13px] text-[#92400E]">{errors.terms}</p>}
-                  <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg">
-                    <input type="checkbox" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} aria-invalid={Boolean(errors.privacy)} className="mt-1 h-5 w-5 accent-[#0D9488]" />
-                    <span className="text-sm">Telah membaca <a href="#pemberitahuan-privasi" onClick={(e) => e.preventDefault()} className="font-semibold underline">Pemberitahuan Privasi v1.0</a></span>
-                  </label>
+                  <div className="flex min-h-12 items-start gap-3 rounded-lg">
+                    <input id="privacyAccepted" name="privacyAccepted" type="checkbox" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} aria-invalid={Boolean(errors.privacy)} className="mt-1 h-5 w-5 accent-[#0D9488]" />
+                    <span className="text-sm">
+                      <label htmlFor="privacyAccepted" className="cursor-pointer">Telah membaca </label>
+                      <button type="button" onClick={() => setLegalModal("privacy")} className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]">
+                        Kebijakan Privasi v1.0
+                      </button>
+                    </span>
+                  </div>
                   {errors.privacy && <p className="text-[13px] text-[#92400E]">{errors.privacy}</p>}
+                  <p className="pl-8 text-xs text-[#475569]">
+                    Ada pertanyaan seputar OrcaPedia?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setLegalModal("faq")}
+                      className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]"
+                    >
+                      Baca FAQ OrcaPedia
+                    </button>
+                  </p>
                 </div>
 
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
@@ -534,6 +557,8 @@ export function RegistrationPage() {
                 {otp.map((digit, index) => (
                   <input
                     key={index}
+                    id={`reg-otp-${index + 1}`}
+                    name={`otpDigit${index + 1}`}
                     ref={(element) => { otpRefs.current[index] = element; }}
                     value={digit}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateOtp(index, event.target.value)}
@@ -584,6 +609,12 @@ export function RegistrationPage() {
           </footer>
         </div>
       </section>
+
+      <LegalDocumentModal
+        open={legalModal !== null}
+        initialDoc={legalModal ?? "terms"}
+        onClose={() => setLegalModal(null)}
+      />
 
       {!isPrototype && (
         <OtpInboxToast

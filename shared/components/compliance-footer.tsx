@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 import { isLiveLikeDemoMode } from "@/shared/lib/app-mode";
+import type { LegalDocKey } from "@/shared/lib/legal-documents";
+import { LegalDocumentModal } from "./legal-document-modal";
 import type { LayoutMaxWidth } from "./site-header";
 
 const MAX_W_CLASS: Record<LayoutMaxWidth, string> = {
@@ -25,6 +27,7 @@ export function ComplianceFooter({
   className = "mt-12",
 }: ComplianceFooterProps) {
   const showDemoFootnote = isLiveLikeDemoMode();
+  const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
 
   return (
     <footer className={`${className} bg-[#0F172A] text-[#CBD5E1]`.trim()}>
@@ -46,6 +49,32 @@ export function ComplianceFooter({
             berizin OJK. Kinerja masa lalu tidak menjamin kinerja masa depan.
           </p>
           {extraNote ? <div>{extraNote}</div> : null}
+          <nav
+            aria-label="Dokumen legal dan FAQ OrcaPedia"
+            className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-1"
+          >
+            <button
+              type="button"
+              onClick={() => setLegalDoc("terms")}
+              className="inline-flex min-h-[48px] items-center text-xs font-semibold text-[#80CBC4] underline-offset-4 transition hover:text-white hover:underline"
+            >
+              Syarat &amp; Ketentuan
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalDoc("privacy")}
+              className="inline-flex min-h-[48px] items-center text-xs font-semibold text-[#80CBC4] underline-offset-4 transition hover:text-white hover:underline"
+            >
+              Kebijakan Privasi
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalDoc("faq")}
+              className="inline-flex min-h-[48px] items-center text-xs font-semibold text-[#80CBC4] underline-offset-4 transition hover:text-white hover:underline"
+            >
+              FAQ
+            </button>
+          </nav>
           {showDemoFootnote ? (
             <p className="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-[#94A3B8]">
               Catatan: Platform OrcaPedia saat ini berada dalam tahap pengembangan
@@ -55,6 +84,12 @@ export function ComplianceFooter({
           ) : null}
         </div>
       </div>
+
+      <LegalDocumentModal
+        open={legalDoc !== null}
+        initialDoc={legalDoc ?? "terms"}
+        onClose={() => setLegalDoc(null)}
+      />
     </footer>
   );
 }

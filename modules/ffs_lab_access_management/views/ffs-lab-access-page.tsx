@@ -60,6 +60,9 @@ export function FfsLabAccessPage() {
   const [selectedProductId, setSelectedProductId] = useState<string>(
     SIMULATED_FFS_PRODUCTS[1]?.id ?? SIMULATED_FFS_PRODUCTS[0].id
   );
+  const [requestedProductId, setRequestedProductId] = useState<string | null>(
+    null
+  );
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -110,6 +113,14 @@ export function FfsLabAccessPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const qs = new URLSearchParams(window.location.search);
+      const pid = qs.get("productId")?.trim();
+      if (pid) {
+        setRequestedProductId(pid);
+        setSelectedProductId(pid);
+      }
+    }
     void fetchServerContext();
   }, [fetchServerContext]);
 
@@ -156,6 +167,19 @@ export function FfsLabAccessPage() {
   const isPreviewMode = scenario !== "LIVE_DB";
   const activeSession = activeContext.activeSession;
   const evaluation = activeContext.evaluation;
+
+  // Sinkronkan selectedProductId dengan daftar produk katalog dari server
+  useEffect(() => {
+    const prods = activeContext.products;
+    if (prods.length === 0) return;
+    if (requestedProductId && prods.some((p) => p.id === requestedProductId)) {
+      setSelectedProductId(requestedProductId);
+      return;
+    }
+    setSelectedProductId((cur) =>
+      prods.some((p) => p.id === cur) ? cur : prods[0].id
+    );
+  }, [activeContext.products, requestedProductId]);
 
   // Sinkronkan countdown idle saat activeSession berubah
   useEffect(() => {
@@ -251,9 +275,20 @@ export function FfsLabAccessPage() {
 
   const selectedProduct = useMemo(
     () =>
-      findSimulatedProductById(selectedProductId) ?? SIMULATED_FFS_PRODUCTS[0],
-    [selectedProductId]
+      activeContext.products.find((p) => p.id === selectedProductId) ??
+      findSimulatedProductById(selectedProductId) ??
+      activeContext.products[0] ??
+      SIMULATED_FFS_PRODUCTS[0],
+    [activeContext.products, selectedProductId]
   );
+
+  const requestedProductMismatch = useMemo(() => {
+    if (!requestedProductId || !activeSession) return null;
+    if (activeSession.productId === requestedProductId) return null;
+    return (
+      activeContext.products.find((p) => p.id === requestedProductId) ?? null
+    );
+  }, [requestedProductId, activeSession, activeContext.products]);
 
   // Mulai sesi (buka modal konfirmasi untuk Plus, langsung start untuk Premium)
   const handleRequestStart = () => {
@@ -641,7 +676,8 @@ export function FfsLabAccessPage() {
       if (!res.ok || !data.ok) {
         if (
           data?.reasonCode === "IDLE_TIMEOUT" ||
-          data?.reasonCode === "SUBSCRIPTION_EXPIRED"
+          data?.reasonCode === "SUBSCRIPTION_EXPIRED" ||
+          data?.reasonCode === "PLAN_UPGRADED"
         ) {
           setLastOutcomeReason(data.reasonCode);
         } else {
@@ -811,9 +847,49 @@ export function FfsLabAccessPage() {
                   <SessionOutcomeAlert reasonCode={lastOutcomeReason} />
                 ) : null}
 
+                {requestedProductMismatch && activeSession ? (
+                  <div className="rounded-2xl border border-[#F59E0B]/50 bg-[#FFFBEB] p-4 text-sm text-[#0F172A]">
+                    <p className="font-semibold text-[#92400E]">
+                      Produk pilihan Anda berbeda dengan sesi aktif
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#78350F]">
+                      Anda datang dari halaman{" "}
+                      <strong>{requestedProductMismatch.name}</strong>, sementara
+                      sesi workspace saat ini membuka{" "}
+                      <strong>{activeSession.productName}</strong>.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Link
+                        href={`/ffs-lab/explorer?productId=${encodeURIComponent(requestedProductMismatch.id)}`}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white transition hover:bg-teal-700"
+                      >
+                        Buka di FFS Explorer
+                      </Link>
+                      <Link
+                        href={`/ffs-lab/analysis?productId=${encodeURIComponent(requestedProductMismatch.id)}`}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F172A] transition hover:bg-slate-50"
+                      >
+                        Buka di Analisis FFS
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={async () => {
+                          setSelectedProductId(requestedProductMismatch.id);
+                          await handleCloseSession();
+                        }}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#F59E0B]/50 bg-white px-4 text-xs font-semibold text-[#92400E] transition hover:bg-[#FEF3C7] disabled:opacity-60"
+                      >
+                        Tutup Sesi &amp; Ganti Produk
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
                 {activeSession ? (
                   <WorkspacePanel
                     session={activeSession}
+                    products={activeContext.products}
                     isDemoMode={isPrototypeMode() && activeContext.isDemoMode}
                     isLimited={evaluation.accessMode === "LIMITED"}
                     idleRemainingSeconds={idleRemaining}

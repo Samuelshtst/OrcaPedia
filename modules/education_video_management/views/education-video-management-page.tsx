@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Archive,
@@ -1101,7 +1102,7 @@ export function EducationVideoManagementPage({
         navItems={[
           { label: "Dashboard", href: "/dashboard" },
           { label: "Artikel", href: "/education", icon: BookOpen },
-          { label: "Video", onClick: navigateToCatalog, active: view !== "editorial", icon: Video },
+          { label: "Video", href: "/video", onClick: () => setIsPlaying(false), active: view !== "editorial", icon: Video },
           { label: "Level 1", href: "/foundation" },
           { label: "Level 2", href: "/belajar/level-2" },
           { label: "Level 3", href: "/belajar/level-3" },
@@ -1463,7 +1464,7 @@ export function EducationVideoManagementPage({
               <Badge className={`${levelStyles[activeVersion.level]} border-transparent`}>Level {activeVersion.level}</Badge>
               <Badge className="border-[#E2E8F0] bg-white text-[#475569]">{topicName(activeVersion.topicCode)}</Badge>
               <Badge className="border-transparent bg-[#F9FAFB] text-[#475569]">
-                {activeVersion.level === 1 ? "Gratis" : activeVersion.level === 2 ? "Hak akses diperiksa PB-12" : "Preview atau hak akses Premium"}
+                {activeVersion.level === 1 ? "Gratis" : activeVersion.level === 2 ? "Kuota gratis atau paket berbayar" : "Preview atau hak akses Premium"}
               </Badge>
             </div>
             <h1 className="mt-3 font-heading text-[28px] font-bold leading-tight md:text-4xl">{activeVersion.title}</h1>
@@ -1494,9 +1495,29 @@ export function EducationVideoManagementPage({
               </div>
             )}
             {activeAccess === "preview" && (
-              <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#FFF9ED] p-4 text-sm leading-6">
-                <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-[#854D0E]" />
-                <p>Preview dibatasi hingga {PREVIEW_SECONDS} detik. Seek tidak dapat melewati batas preview. Integrasi entitlement dan pembayaran belum tersedia.</p>
+              <div className="mt-5 rounded-xl border border-[#F59E0B]/40 bg-[#FFF9ED] p-4 text-sm leading-6">
+                <div className="flex items-start gap-3">
+                  <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-[#854D0E]" />
+                  <p>
+                    Preview dibatasi hingga {PREVIEW_SECONDS} detik. Untuk menonton
+                    seluruh durasi video ini, buka materi melalui paket Premium
+                    atau pembelian satuan di Kurikulum Level 3.
+                  </p>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 pl-8">
+                  <Link
+                    href="/paket"
+                    className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E]"
+                  >
+                    Lihat Paket Langganan
+                  </Link>
+                  <Link
+                    href="/belajar/level-3"
+                    className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F172A] hover:bg-slate-50"
+                  >
+                    Buka Kurikulum Level 3
+                  </Link>
+                </div>
               </div>
             )}
             <p className="mt-5 max-w-[68ch] text-base leading-7 text-[#1E293B]">{activeVersion.excerpt}</p>

@@ -702,8 +702,8 @@ export function SubscriptionLifecyclePage() {
                     </div>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-                    Materi yang Anda beli satuan tetap milik Anda di My Library
-                    (PB-16), meski langganan berakhir.
+                    Materi yang Anda beli satuan tetap milik Anda di My Library,
+                    meski langganan berakhir.
                   </p>
 
                   {context.purchasedContent.items.length > 0 && (
@@ -741,8 +741,8 @@ export function SubscriptionLifecyclePage() {
                     </li>
                     <li>
                       · Akses berbayar hanya aktif setelah pembayaran
-                      terverifikasi server-side (PB-19) dan dipenuhi sistem
-                      pesanan (PB-17).
+                      terverifikasi oleh sistem pembayaran dan pesanan secara
+                      otomatis.
                     </li>
                   </ul>
                 </section>

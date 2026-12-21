@@ -501,8 +501,10 @@ export function AdminConsolePage() {
           <div className="flex items-center gap-2 sm:gap-3">
             {isPrototype ? (
               <>
-                <label className="hidden md:inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer">
+                <label htmlFor="admin-sim-b2b-desktop" className="hidden md:inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer">
                   <input
+                    id="admin-sim-b2b-desktop"
+                    name="b2bActiveDesktop"
                     type="checkbox"
                     checked={b2bActive}
                     onChange={(e) => setB2bActive(e.target.checked)}
@@ -512,6 +514,8 @@ export function AdminConsolePage() {
                 </label>
 
                 <select
+                  id="admin-sim-role-select"
+                  name="simulatedRoleCode"
                   aria-label="Pemilih peran simulasi"
                   value={roleCode}
                   onChange={(e) => setRoleCode(e.target.value as AdminRoleCode)}
@@ -546,8 +550,10 @@ export function AdminConsolePage() {
         {mobileMenuOpen && (
           <div className="lg:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-3">
             {isPrototype && (
-            <label className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-slate-50 px-3 text-xs font-semibold text-[#0F172A]">
+            <label htmlFor="admin-sim-b2b-mobile" className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-slate-50 px-3 text-xs font-semibold text-[#0F172A]">
               <input
+                id="admin-sim-b2b-mobile"
+                name="b2bActiveMobile"
                 type="checkbox"
                 checked={b2bActive}
                 onChange={(e) => setB2bActive(e.target.checked)}

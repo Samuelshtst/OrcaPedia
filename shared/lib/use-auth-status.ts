@@ -45,6 +45,16 @@ let inflightSession: {
   promise: Promise<{ authenticated: boolean; user: AuthSessionUser | null }>;
 } | null = null;
 
+const AUTH_UPDATED_EVENT = "orcapedia:auth-updated";
+
+export function invalidateAuthSessionCache(): void {
+  cachedSession = null;
+  inflightSession = null;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_UPDATED_EVENT));
+  }
+}
+
 function hasValidDemoSession(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -159,9 +169,11 @@ export function useAuthSession(): AuthSessionState {
     };
 
     window.addEventListener("focus", handleFocus);
+    window.addEventListener(AUTH_UPDATED_EVENT, handleFocus);
     return () => {
       cancelled = true;
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener(AUTH_UPDATED_EVENT, handleFocus);
     };
   }, [pathname]);
 
@@ -193,9 +205,11 @@ export function useAuthStatus(): boolean {
     };
 
     window.addEventListener("focus", handleFocus);
+    window.addEventListener(AUTH_UPDATED_EVENT, handleFocus);
     return () => {
       cancelled = true;
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener(AUTH_UPDATED_EVENT, handleFocus);
     };
   }, [pathname]);
 

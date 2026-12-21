@@ -616,6 +616,8 @@ export function AdminMappingConsole({
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4">
         <select
+          id="aperd-map-filter-product"
+          name="filterProduct"
           aria-label="Filter produk"
           value={filterProduct}
           onChange={(e) => setFilterProduct(e.target.value)}
@@ -630,6 +632,8 @@ export function AdminMappingConsole({
         </select>
 
         <select
+          id="aperd-map-filter-aperd"
+          name="filterAperd"
           aria-label="Filter APERD"
           value={filterAperd}
           onChange={(e) => setFilterAperd(e.target.value)}
@@ -644,6 +648,8 @@ export function AdminMappingConsole({
         </select>
 
         <select
+          id="aperd-map-filter-status"
+          name="filterStatus"
           aria-label="Filter status"
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
@@ -918,9 +924,11 @@ export function AdminMappingConsole({
                 <X className="h-5 w-5" strokeWidth={2} />
               </button>
             </div>
-            <label className="mt-3 block text-sm font-medium text-[#0F172A]">
+            <label htmlFor="aperd-map-new-product" className="mt-3 block text-sm font-medium text-[#0F172A]">
               Produk
               <select
+                id="aperd-map-new-product"
+                name="newProductId"
                 value={newProductId}
                 onChange={(e) => setNewProductId(e.target.value)}
                 className="mt-1 min-h-[48px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
@@ -932,9 +940,11 @@ export function AdminMappingConsole({
                 ))}
               </select>
             </label>
-            <label className="mt-3 block text-sm font-medium text-[#0F172A]">
+            <label htmlFor="aperd-map-new-aperd" className="mt-3 block text-sm font-medium text-[#0F172A]">
               APERD
               <select
+                id="aperd-map-new-aperd"
+                name="newAperdId"
                 value={newAperdId}
                 onChange={(e) => setNewAperdId(e.target.value)}
                 className="mt-1 min-h-[48px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
@@ -995,9 +1005,11 @@ export function AdminMappingConsole({
                 <X className="h-5 w-5" strokeWidth={2} />
               </button>
             </div>
-            <label className="mt-3 block text-sm font-medium text-[#0F172A]">
+            <label htmlFor="aperd-ev-source-type" className="mt-3 block text-sm font-medium text-[#0F172A]">
               Jenis sumber
               <select
+                id="aperd-ev-source-type"
+                name="evSourceType"
                 value={evSourceType}
                 onChange={(e) =>
                   setEvSourceType(e.target.value as AperdSourceType)
@@ -1016,18 +1028,22 @@ export function AdminMappingConsole({
                 <option value="PARTNER_FEED">Feed mitra</option>
               </select>
             </label>
-            <label className="mt-3 block text-sm font-medium text-[#0F172A]">
+            <label htmlFor="aperd-ev-source-name" className="mt-3 block text-sm font-medium text-[#0F172A]">
               Nama sumber
               <input
+                id="aperd-ev-source-name"
+                name="evSourceName"
                 type="text"
                 value={evSourceName}
                 onChange={(e) => setEvSourceName(e.target.value)}
                 className="mt-1 min-h-[48px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
               />
             </label>
-            <label className="mt-3 block text-sm font-medium text-[#0F172A]">
+            <label htmlFor="aperd-ev-data-as-of" className="mt-3 block text-sm font-medium text-[#0F172A]">
               Tanggal data (as-of)
               <input
+                id="aperd-ev-data-as-of"
+                name="evDataAsOf"
                 type="date"
                 value={evDataAsOf}
                 onChange={(e) => setEvDataAsOf(e.target.value)}

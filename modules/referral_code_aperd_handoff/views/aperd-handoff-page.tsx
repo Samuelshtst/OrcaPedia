@@ -17,7 +17,7 @@ import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
-import { useAuthStatus } from "@/shared/lib/use-auth-status";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import type {
   HandoffCheckResult,
   HandoffRedirectResultDTO,
@@ -61,7 +61,8 @@ export function AperdHandoffPage({
   sourceEntryPoint?: HandoffSourceEntryPoint;
   backHref?: string;
 }) {
-  const isAuthenticated = useAuthStatus();
+  const auth = useAuthSession();
+  const isAuthenticated = auth.authenticated;
 
   const [prototypeMode, setPrototypeMode] = useState(false);
   const [protoScenario, setProtoScenario] =
@@ -502,7 +503,7 @@ export function AperdHandoffPage({
               className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3.5 text-xs font-semibold text-[#0F766E] transition hover:bg-[#0D9488]/15"
             >
               <UserRoundCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>Terdaftar</span>
+              <span>{auth.user?.fullName ?? "Akun Saya"}</span>
             </Link>
           ) : (
             <div className="flex items-center gap-2">

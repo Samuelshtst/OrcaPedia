@@ -55,6 +55,8 @@ export function SectionAudit({
             strokeWidth={2}
           />
           <input
+            id="admin-audit-search"
+            name="auditSearch"
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}

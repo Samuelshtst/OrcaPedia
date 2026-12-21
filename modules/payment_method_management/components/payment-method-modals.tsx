@@ -281,9 +281,11 @@ export function ReasonModal({
           <p className="mt-1 text-sm text-[#475569]">{description}</p>
         )}
 
-        <label className="mt-4 block text-sm font-medium text-[#0F172A]">
+        <label htmlFor="pm-modal-reason" className="mt-4 block text-sm font-medium text-[#0F172A]">
           Alasan perubahan (wajib, tercatat di audit)
           <textarea
+            id="pm-modal-reason"
+            name="reason"
             rows={3}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -293,9 +295,11 @@ export function ReasonModal({
         </label>
 
         {showEffectiveFrom && (
-          <label className="mt-3 block text-sm font-medium text-[#0F172A]">
+          <label htmlFor="pm-modal-effective-from" className="mt-3 block text-sm font-medium text-[#0F172A]">
             Waktu efektif (opsional)
             <input
+              id="pm-modal-effective-from"
+              name="effectiveFrom"
               type="datetime-local"
               value={effectiveFrom}
               onChange={(event) => setEffectiveFrom(event.target.value)}

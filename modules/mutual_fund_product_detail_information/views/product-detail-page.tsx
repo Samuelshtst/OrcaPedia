@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, SearchX, UserCheck } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
@@ -315,17 +316,17 @@ export function ProductDetailPage({ productId }: { productId: string }) {
     }
   };
 
+  const router = useRouter();
   const handleConfirmHandoff = (aperd: DetailAperdItemDTO) => {
     setHandoffAperd(null);
-    showToast(
-      `Anda akan diarahkan ke ${aperd.aperdName} melalui tautan rujukan resmi.`
+    const back = `/katalog/${encodeURIComponent(productId)}`;
+    router.push(
+      `/katalog/${encodeURIComponent(productId)}/lanjut?aperdId=${encodeURIComponent(aperd.aperdId)}&source=PRODUCT_DETAIL&back=${encodeURIComponent(back)}`
     );
   };
 
   const handleCompareAperd = () => {
-    showToast(
-      "Alur Perbandingan Multi-APERD tersedia setelah pemetaan APERD aktif."
-    );
+    router.push(`/katalog/${encodeURIComponent(productId)}/bandingkan`);
   };
 
   const backToCatalogueHref = `/katalog${returnQuery}`;
@@ -448,7 +449,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <span>{detail.productIdentity.categoryLabel}</span>
+              <span>{detail.productIdentity.productName}</span>
             </>
           ) : null}
         </nav>
@@ -748,7 +749,10 @@ export function ProductDetailPage({ productId }: { productId: string }) {
                     onSelectHandoff={(item) => setHandoffAperd(item)}
                     onCompareAperd={handleCompareAperd}
                   />
-                  <FfsLabCtaCard isAuthenticated={isAuthenticated} />
+                  <FfsLabCtaCard
+                    isAuthenticated={isAuthenticated}
+                    productId={detail.productIdentity.id}
+                  />
                 </div>
               </aside>
             </div>

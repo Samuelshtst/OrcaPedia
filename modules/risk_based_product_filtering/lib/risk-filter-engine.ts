@@ -47,6 +47,7 @@ import {
   buildFilterExplanation,
   formatReadinessLabel,
 } from "./explanation-registry";
+import { ensureDemoRiskFilterSeeded } from "./demo-risk-filter-bootstrap";
 
 export class RiskFilterServiceError extends Error {
   code: string;
@@ -741,6 +742,13 @@ export async function evaluateRiskBasedProductFilter(params: {
   const now = params.overrideContext?.now ?? new Date();
   const correlationId = crypto.randomUUID();
   const q = parsed.data;
+
+  if (runtime.environment === "DEMO" && runtime.dataMode === "DEMO") {
+    await ensureDemoRiskFilterSeeded({
+      environment: runtime.environment,
+      dataMode: runtime.dataMode,
+    });
+  }
 
   // 1. Ambil kandidat katalog terbit dari PB-24 (selalu tersedia untuk visitor & user)
   const [catalogue, filterOpts, personalContext] = await Promise.all([

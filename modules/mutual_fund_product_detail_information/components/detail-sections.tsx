@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, CloudOff, FileText, RefreshCw } from "lucide-react";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type {
   DetailAssetAllocationDTO,
   DetailDocumentItemDTO,
@@ -354,7 +355,7 @@ export function PerformancePanel({
       {performance.hasPartialGap ? (
         <p className="mt-3 text-xs text-[#92400E]">
           Sebagian tanggal observasi historis memiliki jeda (gap); perhitungan
-          menggunakan titik terverifikasi terdekat sesuai metodologi PB-23.
+          menggunakan titik terverifikasi terdekat sesuai metodologi analisis OrcaPedia.
         </p>
       ) : null}
 
@@ -449,9 +450,11 @@ export function ProvenanceTable({ rows }: { rows: ProvenanceRowDTO[] }) {
             <tr key={row.groupKey}>
               <td className="px-4 py-3 font-semibold text-[#0F172A]">
                 {row.groupLabel}
-                <span className="ml-1.5 text-[11px] font-normal text-[#64748B]">
-                  ({row.ownerDomain})
-                </span>
+                {isPrototypeMode() ? (
+                  <span className="ml-1.5 text-[11px] font-normal text-[#64748B]">
+                    ({row.ownerDomain})
+                  </span>
+                ) : null}
               </td>
               <td className="px-4 py-3 text-[#475569]">{row.sourceLabel}</td>
               <td className="px-4 py-3 text-[#0F172A] tabular-nums">

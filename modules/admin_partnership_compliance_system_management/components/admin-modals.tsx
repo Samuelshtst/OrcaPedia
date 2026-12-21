@@ -160,10 +160,12 @@ export function GrantRoleModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[#0F172A]">
+          <label htmlFor="admin-grant-user" className="block text-xs font-semibold text-[#0F172A]">
             Petugas penerima
           </label>
           <select
+            id="admin-grant-user"
+            name="targetUserId"
             value={selectedId}
             onChange={(e) => setTargetUserId(e.target.value)}
             className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
@@ -177,10 +179,12 @@ export function GrantRoleModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[#0F172A]">
+          <label htmlFor="admin-grant-role" className="block text-xs font-semibold text-[#0F172A]">
             Role yang diberikan
           </label>
           <select
+            id="admin-grant-role"
+            name="roleCode"
             value={roleCode}
             onChange={(e) => setRoleCode(e.target.value as AdminRoleCode)}
             className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
@@ -194,10 +198,12 @@ export function GrantRoleModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[#0F172A]">
+          <label htmlFor="admin-grant-reason" className="block text-xs font-semibold text-[#0F172A]">
             Alasan pemberian (wajib)
           </label>
           <textarea
+            id="admin-grant-reason"
+            name="grantReason"
             rows={3}
             value={grantReason}
             onChange={(e) => setGrantReason(e.target.value)}

@@ -385,7 +385,7 @@ export function ToolMarketPulse({
         Market Pulse, Radar & Horizon
       </h2>
       <p className="mt-1 text-sm text-[#475569]">
-        Konten edukatif berkala yang ditinjau editorial PB-30 — tanpa saran
+        Konten edukatif berkala yang ditinjau tim editorial — tanpa saran
         transaksi dan tanpa pengaruh sponsor pada urutan produk.
       </p>
 

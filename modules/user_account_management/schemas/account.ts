@@ -3,9 +3,17 @@ import { z } from "zod";
 export const updateProfileSchema = z.object({
   fullName: z
     .string()
-    .trim()
-    .min(2, "Nama lengkap minimal 2 karakter.")
-    .max(60, "Nama lengkap maksimal 60 karakter."),
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .refine(
+      (v) =>
+        v.length >= 2 &&
+        v.length <= 60 &&
+        /\p{L}/u.test(v) &&
+        /^[\p{L}\s.'-]+$/u.test(v),
+      {
+        message: "Nama lengkap wajib diisi (2–60 huruf).",
+      }
+    ),
 });
 
 export const requestContactChangeSchema = z.object({

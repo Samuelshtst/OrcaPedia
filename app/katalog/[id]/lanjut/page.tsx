@@ -10,13 +10,15 @@ export default async function AperdHandoffRoute({
     mappingId?: string;
     termsVersionId?: string;
     source?: string;
+    entry?: string;
     back?: string;
   }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
+  const rawSource = sp.source ?? sp.entry;
   const sourceEntryPoint =
-    sp.source === "PRODUCT_DETAIL"
+    rawSource === "PRODUCT_DETAIL"
       ? "PRODUCT_DETAIL"
       : "MULTI_APERD_COMPARISON";
 

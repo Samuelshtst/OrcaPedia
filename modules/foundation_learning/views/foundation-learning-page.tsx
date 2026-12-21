@@ -399,7 +399,7 @@ export function FoundationLearningPage({
                     const isOpen = openMedia.includes(mediumIndex);
                     return (
                       <div key={`${medium.type}-${medium.title}`} className="overflow-hidden rounded-xl border border-[#E2E8F0]">
-                        <button onClick={() => setOpenMedia((current) => isOpen ? current.filter((item) => item !== mediumIndex) : [...current, mediumIndex])} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 text-left">
+                        <button type="button" aria-expanded={isOpen} onClick={() => setOpenMedia((current) => isOpen ? current.filter((item) => item !== mediumIndex) : [...current, mediumIndex])} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 text-left">
                           <div className="flex items-center gap-3">
                             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0F172A] text-xs font-bold tabular-nums text-white">{mediumIndex + 1}</span>
                             <div>

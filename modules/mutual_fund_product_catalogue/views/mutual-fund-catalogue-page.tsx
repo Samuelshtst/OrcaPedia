@@ -607,6 +607,8 @@ export function MutualFundCataloguePage() {
                 aria-hidden="true"
               />
               <input
+                id="catalogue-keyword"
+                name="keyword"
                 type="text"
                 value={keywordInput}
                 maxLength={80}
@@ -630,6 +632,8 @@ export function MutualFundCataloguePage() {
             </label>
 
             <select
+              id="catalogue-manager"
+              name="investmentManagerId"
               aria-label="Filter Manajer Investasi"
               value={managerId}
               onChange={(e) => setManagerId(e.target.value)}
@@ -644,6 +648,8 @@ export function MutualFundCataloguePage() {
             </select>
 
             <select
+              id="catalogue-sort"
+              name="sort"
               aria-label="Urutkan produk"
               value={sort}
               onChange={(e) => setSort(e.target.value as CatalogueSortCode)}

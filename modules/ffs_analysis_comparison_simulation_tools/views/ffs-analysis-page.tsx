@@ -207,6 +207,42 @@ export function FfsAnalysisPage() {
               .snapshotId
           );
         }
+
+        // Sinkronkan produk default untuk Perbandingan, DCA, & Sonar Guard
+        const withSnaps = prods.filter((p) => p.publishedSnapshots.length > 0);
+        const withNav = prods.filter((p) => p.hasNavSeries);
+
+        setCmpIds((prev) => {
+          const valid = prev.filter((id) => prods.some((p) => p.id === id));
+          if (valid.length >= 2) return valid;
+          const pool = withSnaps.length >= 2 ? withSnaps : prods;
+          return pool.slice(0, 3).map((p) => p.id);
+        });
+
+        setDcaProductId((prev) => {
+          if (
+            initialProductParam &&
+            withNav.some((p) => p.id === initialProductParam)
+          ) {
+            return initialProductParam;
+          }
+          if (withNav.some((p) => p.id === prev)) return prev;
+          return withNav[0]?.id ?? prods[0].id;
+        });
+
+        setSngProductId((prev) => {
+          if (
+            initialProductParam &&
+            withSnaps.some((p) => p.id === initialProductParam)
+          ) {
+            return initialProductParam;
+          }
+          if (withSnaps.some((p) => p.id === prev)) return prev;
+          const mixed = withSnaps.find((p) =>
+            p.category.toLowerCase().includes("campuran")
+          );
+          return mixed?.id ?? withSnaps[0]?.id ?? prods[0].id;
+        });
       }
     } catch {
       setCtxError("Tidak dapat terhubung ke layanan Analisis FFS.");
@@ -234,6 +270,12 @@ export function FfsAnalysisPage() {
   const handleInspect = useCallback((detail: MethodologyDetailDTO) => {
     setInspectorDetail(detail);
     setMobileInspectorOpen(true);
+  }, []);
+
+  const handleSwitchTool = useCallback((nextTool: AnalysisToolTabKey) => {
+    setActiveTool(nextTool);
+    setInspectorDetail(null);
+    setMobileInspectorOpen(false);
   }, []);
 
   const runPerformance = async () => {
@@ -626,7 +668,7 @@ export function FfsAnalysisPage() {
                     key={item.key}
                     type="button"
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setActiveTool(item.key)}
+                    onClick={() => handleSwitchTool(item.key)}
                     className={`flex min-h-[48px] shrink-0 items-center gap-2.5 rounded-xl border px-3.5 text-sm font-semibold transition ${
                       active
                         ? "border-[#0F172A] bg-[#0F172A] text-white"
@@ -644,7 +686,7 @@ export function FfsAnalysisPage() {
               <button
                 type="button"
                 aria-current={activeTool === "runs" ? "page" : undefined}
-                onClick={() => setActiveTool("runs")}
+                onClick={() => handleSwitchTool("runs")}
                 className={`flex min-h-[48px] shrink-0 items-center justify-between gap-2.5 rounded-xl border px-3.5 text-sm font-semibold transition ${
                   activeTool === "runs"
                     ? "border-[#0F172A] bg-[#0F172A] text-white"
@@ -843,10 +885,10 @@ export function FfsAnalysisPage() {
                       return next;
                     })
                   }
-                  onJumpToPerf={() => setActiveTool("perf")}
+                  onJumpToPerf={() => handleSwitchTool("perf")}
                   onJumpToTracking={(pid) => {
                     handleTrkProductChange(pid);
-                    setActiveTool("trk");
+                    handleSwitchTool("trk");
                   }}
                 />
               )}

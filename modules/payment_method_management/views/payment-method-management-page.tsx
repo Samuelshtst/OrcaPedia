@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Lock, RotateCcw } from "lucide-react";
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { LegalDocumentModal } from "@/shared/components/legal-document-modal";
+import type { LegalDocKey } from "@/shared/lib/legal-documents";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { useAuthSession } from "@/shared/lib/use-auth-status";
@@ -48,6 +50,7 @@ export function PaymentMethodManagementPage() {
   const [orderIndex, setOrderIndex] = useState(0);
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [serviceError, setServiceError] = useState(false);
   const [userAlert, setUserAlert] = useState<string | null>(null);
@@ -266,9 +269,11 @@ export function PaymentMethodManagementPage() {
             Kontrol prototipe:
           </strong>
 
-          <label className="flex items-center gap-1.5">
+          <label htmlFor="pm-proto-scenario" className="flex items-center gap-1.5">
             <span className="text-[#475569]">Skenario</span>
             <select
+              id="pm-proto-scenario"
+              name="scenario"
               value={store.scenario}
               onChange={(event) =>
                 handleScenarioChange(event.target.value as PrototypeScenario)
@@ -284,9 +289,11 @@ export function PaymentMethodManagementPage() {
 
           {activeTab === "user" ? (
             <>
-              <label className="flex items-center gap-1.5">
+              <label htmlFor="pm-proto-order" className="flex items-center gap-1.5">
                 <span className="text-[#475569]">Order</span>
                 <select
+                  id="pm-proto-order"
+                  name="orderIndex"
                   value={orderIndex}
                   onChange={(event) => {
                     setOrderIndex(Number(event.target.value));
@@ -325,9 +332,11 @@ export function PaymentMethodManagementPage() {
               </div>
             </>
           ) : (
-            <label className="flex items-center gap-1.5">
+            <label htmlFor="pm-proto-admin-role" className="flex items-center gap-1.5">
               <span className="text-[#475569]">Peran RBAC</span>
               <select
+                id="pm-proto-admin-role"
+                name="adminRole"
                 value={adminRole}
                 onChange={(event) =>
                   setAdminRole(event.target.value as AdminRole)
@@ -434,8 +443,10 @@ export function PaymentMethodManagementPage() {
                     <ManualRenewalBadge />
                   </div>
 
-                  <label className="mt-4 flex min-h-12 cursor-pointer items-start gap-2.5 text-sm text-[#0F172A]">
+                  <div className="mt-4 flex min-h-12 items-start gap-2.5 text-sm text-[#0F172A]">
                     <input
+                      id="pm-terms-accepted"
+                      name="termsAccepted"
                       type="checkbox"
                       checked={termsAccepted}
                       onChange={(event) =>
@@ -444,11 +455,19 @@ export function PaymentMethodManagementPage() {
                       className="mt-1 h-4 w-4 shrink-0 accent-[#0D9488]"
                     />
                     <span>
-                      Saya setuju dengan{" "}
-                      <span className="underline">Syarat &amp; Ketentuan</span>{" "}
+                      <label htmlFor="pm-terms-accepted" className="cursor-pointer">
+                        Saya setuju dengan{" "}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setLegalDoc("terms")}
+                        className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]"
+                      >
+                        Syarat &amp; Ketentuan
+                      </button>{" "}
                       OrcaPedia.
                     </span>
-                  </label>
+                  </div>
 
                   <button
                     type="button"
@@ -482,7 +501,7 @@ export function PaymentMethodManagementPage() {
                     href="/checkout"
                     className="font-semibold text-[#0D9488] hover:underline"
                   >
-                    Buka Checkout PB-17
+                    Buka Checkout
                   </Link>
                 </div>
               </aside>
@@ -526,6 +545,12 @@ export function PaymentMethodManagementPage() {
             adalah simulasi.
           </p>
         }
+      />
+
+      <LegalDocumentModal
+        open={legalDoc !== null}
+        initialDoc={legalDoc ?? "terms"}
+        onClose={() => setLegalDoc(null)}
       />
 
       {/* Revalidation Dialog (PB-19 TOCTOU) */}

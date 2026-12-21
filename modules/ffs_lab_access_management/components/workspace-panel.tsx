@@ -7,7 +7,10 @@ import {
   findSimulatedProductById,
   type FfsHotspotKey,
 } from "../data/simulated-products";
-import type { FfsLabSessionDTO } from "../types/ffs-lab-access";
+import type {
+  FfsLabSessionDTO,
+  SimulatedFfsProductDTO,
+} from "../types/ffs-lab-access";
 import { SessionStatusBadge } from "./session-status-badge";
 
 function formatMmSs(totalSeconds: number): string {
@@ -19,6 +22,7 @@ function formatMmSs(totalSeconds: number): string {
 
 interface WorkspacePanelProps {
   session: FfsLabSessionDTO;
+  products?: SimulatedFfsProductDTO[];
   isDemoMode: boolean;
   isLimited: boolean;
   idleRemainingSeconds: number;
@@ -38,6 +42,7 @@ interface WorkspacePanelProps {
 
 export function WorkspacePanel({
   session,
+  products,
   isDemoMode,
   isLimited,
   idleRemainingSeconds,
@@ -54,7 +59,9 @@ export function WorkspacePanel({
   onSimIdleExpire,
   onSimSubscriptionExpire,
 }: WorkspacePanelProps) {
-  const product = findSimulatedProductById(session.productId);
+  const product =
+    products?.find((p) => p.id === session.productId) ??
+    findSimulatedProductById(session.productId);
 
   if (session.sessionStatus === "INITIALIZING") {
     return (

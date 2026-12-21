@@ -179,7 +179,7 @@ export function LandingPage() {
           <button
             type="button"
             className="grid h-12 w-12 place-items-center rounded-xl border border-[#E2E8F0] bg-white lg:hidden"
-            aria-label="Buka menu"
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
           >

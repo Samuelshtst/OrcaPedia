@@ -6,5 +6,17 @@ type PageProps = {
 
 export default async function Page({ searchParams }: PageProps) {
   const { reason } = await searchParams;
-  return <LoginPage initialBanner={reason === "ended" ? "ended" : reason === "required" ? "required" : null} />;
+  return (
+    <LoginPage
+      initialBanner={
+        reason === "ended"
+          ? "ended"
+          : reason === "level2"
+            ? "level2"
+            : reason === "required"
+              ? "required"
+              : null
+      }
+    />
+  );
 }

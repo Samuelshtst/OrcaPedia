@@ -1,7 +1,7 @@
 import { AdminConsolePage } from "@/modules/admin_partnership_compliance_system_management/views/admin-console-page";
 
 export const metadata = {
-  title: "Konsol Admin — OrcaPedia (PB-30)",
+  title: "Konsol Admin — OrcaPedia",
   description:
     "Konsol administrasi, RBAC, kebijakan, audit log, monitoring, kemitraan B2B, dan compliance gate OrcaPedia.",
 };

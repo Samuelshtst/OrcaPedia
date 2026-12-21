@@ -81,12 +81,16 @@ export function SectionPolicies({
               <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
+                    id="admin-policy-version-code"
+                    name="versionCode"
                     value={versionCode}
                     onChange={(e) => setVersionCode(e.target.value)}
                     placeholder="Kode versi (mis. v2.1)"
                     className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                   />
                   <input
+                    id="admin-policy-content-ref"
+                    name="contentRef"
                     value={contentRef}
                     onChange={(e) => setContentRef(e.target.value)}
                     placeholder="internal://policies/..."

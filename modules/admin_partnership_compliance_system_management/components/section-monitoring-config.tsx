@@ -82,6 +82,8 @@ export function SectionMonitoringConfig({
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <select
+                id="admin-config-key"
+                name="configKey"
                 value={selectedKey}
                 onChange={(e) => setSelectedKey(e.target.value)}
                 className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
@@ -93,6 +95,8 @@ export function SectionMonitoringConfig({
                 ))}
               </select>
               <select
+                id="admin-config-env"
+                name="environmentCode"
                 value={envCode}
                 onChange={(e) => setEnvCode(e.target.value)}
                 className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
@@ -103,6 +107,8 @@ export function SectionMonitoringConfig({
               </select>
             </div>
             <textarea
+              id="admin-config-json"
+              name="configJson"
               rows={4}
               value={jsonText}
               onChange={(e) => setJsonText(e.target.value)}

@@ -684,6 +684,20 @@ export async function fulfillSubscriptionOrder(params: {
             rowVersion: { increment: 1 },
           },
         });
+        if (action === "UPGRADE") {
+          await tx.ffsLabSession.updateMany({
+            where: {
+              userId: params.userId,
+              subscriptionId: currentSub.id,
+              sessionStatus: { in: ["INITIALIZING", "ACTIVE"] },
+            },
+            data: {
+              sessionStatus: "COMPLETED",
+              closedAt: now,
+              endReasonCode: "PLAN_UPGRADED",
+            },
+          });
+        }
       }
 
       const newSub = await tx.userSubscription.create({
