@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -33,6 +33,11 @@ import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { useAuthSession } from "@/shared/lib/use-auth-status";
 import { createDemoArticles, educationTopics } from "@/modules/education_article_management/data/demo-articles";
+import {
+  resolveLevel3UnlockReason,
+  type EducationAccessContextDTO,
+  type Level3UnlockReason,
+} from "@/modules/education_article_management/types/education-access";
 import type {
   ArticleSource,
   ArticleVersionStatus,
@@ -216,6 +221,12 @@ function makeEditorState(
   };
 }
 
+function mapLearningPathUnitCode(code: string) {
+  if (code === "LU-21") return "LU-04";
+  if (code === "LU-22") return "LU-05";
+  return code;
+}
+
 export function EducationArticleManagementPage({
   view,
   slug,
@@ -226,8 +237,11 @@ export function EducationArticleManagementPage({
   const isPrototype = isPrototypeMode();
   const auth = useAuthSession();
   const router = useRouter();
+  const hasManualScenarioOverrideRef = useRef(false);
   const [articles, setArticles] = useState<EducationArticle[]>(() => createDemoArticles());
   const [scenario, setScenario] = useState<Scenario>("anonymous");
+  const [liveAccess, setLiveAccess] = useState<EducationAccessContextDTO | null>(null);
+  const [accessError, setAccessError] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState("");
   const [topicFilter, setTopicFilter] = useState("all");
@@ -241,39 +255,78 @@ export function EducationArticleManagementPage({
   const [reviewNote, setReviewNote] = useState("");
   const [formError, setFormError] = useState("");
 
-  useEffect(() => {
-    let signedIn = false;
+  const syncAccessContext = useCallback(async () => {
     try {
-      const rawSession = window.sessionStorage.getItem(SESSION_KEY);
-      if (rawSession) {
-        const session = JSON.parse(rawSession) as { expiresAt?: number };
-        signedIn = typeof session.expiresAt === "number" && session.expiresAt > Date.now();
+      const res = await fetch("/api/education/articles", { cache: "no-store" });
+      if (!res.ok) {
+        setAccessError(true);
+        return;
       }
-
-      const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
-      if (isScenario(savedScenario)) {
-        setScenario(savedScenario);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        accessContext?: EducationAccessContextDTO;
+      };
+      if (data?.ok && data.accessContext) {
+        setLiveAccess(data.accessContext);
+        setAccessError(false);
       } else {
-        setScenario(signedIn ? "free" : "anonymous");
+        setAccessError(true);
       }
-
-      const storedArticles = window.sessionStorage.getItem(ARTICLES_KEY);
-      if (storedArticles) {
-        const parsed: unknown = JSON.parse(storedArticles);
-        if (!isArticleList(parsed)) throw new Error("Struktur data demo tidak sesuai.");
-        setArticles(parsed);
-      }
-    } catch (error) {
-      setStorageError(
-        error instanceof Error
-          ? `Data artikel demo tidak dapat dimuat: ${error.message}`
-          : "Data artikel demo tidak dapat dimuat.",
-      );
-      setArticles(createDemoArticles());
-    } finally {
-      setReady(true);
+    } catch {
+      setAccessError(true);
     }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const init = async () => {
+      let signedIn = false;
+      try {
+        const rawSession = window.sessionStorage.getItem(SESSION_KEY);
+        if (rawSession) {
+          const session = JSON.parse(rawSession) as { expiresAt?: number };
+          signedIn = typeof session.expiresAt === "number" && session.expiresAt > Date.now();
+        }
+
+        const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
+        if (isPrototype && isScenario(savedScenario)) {
+          setScenario(savedScenario);
+        } else {
+          setScenario(signedIn ? "free" : "anonymous");
+        }
+
+        const storedArticles = window.sessionStorage.getItem(ARTICLES_KEY);
+        if (storedArticles) {
+          const parsed: unknown = JSON.parse(storedArticles);
+          if (!isArticleList(parsed)) throw new Error("Struktur data demo tidak sesuai.");
+          setArticles(parsed);
+        }
+      } catch (error) {
+        setStorageError(
+          error instanceof Error
+            ? `Data artikel demo tidak dapat dimuat: ${error.message}`
+            : "Data artikel demo tidak dapat dimuat.",
+        );
+        setArticles(createDemoArticles());
+      }
+
+      await syncAccessContext();
+      if (!cancelled) {
+        setReady(true);
+      }
+    };
+
+    void init();
+
+    const handleFocus = () => {
+      void syncAccessContext();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [isPrototype, syncAccessContext]);
 
   useEffect(() => {
     if (!ready) return;
@@ -299,14 +352,59 @@ export function EducationArticleManagementPage({
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
-  const isLoggedIn = isPrototype ? scenario !== "anonymous" : auth.authenticated || scenario !== "anonymous";
-  const isStaff = isPrototype
+  const usePrototypeOverride = isPrototype && hasManualScenarioOverrideRef.current;
+  const isLoggedIn = usePrototypeOverride
+    ? scenario !== "anonymous"
+    : Boolean(liveAccess?.authenticated || auth.authenticated);
+  const isStaff = usePrototypeOverride
     ? scenario === "content-manager" || scenario === "reviewer"
     : auth.isStaff;
-  const isContentManager = isPrototype
+  const isContentManager = usePrototypeOverride
     ? scenario === "content-manager"
     : auth.user?.role === "CONTENT_MANAGER" || auth.user?.role === "ADMIN";
-  const isPremium = scenario === "premium";
+  const isReviewer = usePrototypeOverride
+    ? scenario === "reviewer"
+    : auth.user?.role === "REVIEWER" || auth.user?.role === "ADMIN";
+  const effectivePackageCode = usePrototypeOverride
+    ? (scenario === "premium" ? "PREMIUM" : "FREE")
+    : (liveAccess?.packageCode ?? "FREE");
+  const effectivePackageName = usePrototypeOverride
+    ? (scenario === "premium" ? "Premium" : "Free")
+    : (liveAccess?.packageName ?? "Free");
+  const isPaidActive = usePrototypeOverride
+    ? scenario === "premium"
+    : Boolean(liveAccess?.isPaidActive);
+  const isLevel2Unlimited = usePrototypeOverride
+    ? scenario === "premium"
+    : Boolean(liveAccess?.level2Unlimited);
+  const isPremium = usePrototypeOverride
+    ? scenario === "premium"
+    : Boolean(liveAccess?.isPaidActive && liveAccess?.packageCode === "PREMIUM");
+  const isPlusActive =
+    !usePrototypeOverride &&
+    Boolean(liveAccess?.isPaidActive && liveAccess?.packageCode === "PLUS");
+  const plusCreditsRemaining = liveAccess?.plusCreditsRemaining ?? 0;
+  const staffRoleLabel = usePrototypeOverride
+    ? (scenario === "content-manager" ? "Content Manager" : "Reviewer")
+    : auth.user?.role === "ADMIN"
+      ? "Admin"
+      : auth.user?.role === "CONTENT_MANAGER"
+        ? "Content Manager"
+        : auth.user?.role === "REVIEWER"
+          ? "Reviewer"
+          : "Staf";
+  const headerBadgeLabel = isStaff
+    ? isPaidActive
+      ? `${staffRoleLabel} · ${effectivePackageName}`
+      : staffRoleLabel
+    : effectivePackageName;
+  const activeLearningPathCodes = useMemo(() => {
+    const serverCodes = liveAccess?.learningPathUnitCodes ?? [];
+    if (!usePrototypeOverride && serverCodes.length > 0) {
+      return new Set(serverCodes.map(mapLearningPathUnitCode));
+    }
+    return new Set(["LU-01", "LU-02", "LU-03", "LU-04"]);
+  }, [liveAccess?.learningPathUnitCodes, usePrototypeOverride]);
   const liveArticles = useMemo(
     () => articles.filter((article) => !article.archived && publishedVersion(article)),
     [articles],
@@ -325,6 +423,7 @@ export function EducationArticleManagementPage({
   };
 
   const changeScenario = (nextScenario: Scenario) => {
+    hasManualScenarioOverrideRef.current = true;
     setScenario(nextScenario);
     setTopicFilter("all");
     setLevelFilter(0);
@@ -336,11 +435,48 @@ export function EducationArticleManagementPage({
     }
   };
 
-  const getAccessDecision = (level: EducationLevel): AccessDecision => {
+  const getLevel3UnlockReason = (
+    article: EducationArticle,
+    version: EducationArticleVersion,
+  ): Level3UnlockReason => {
+    if (usePrototypeOverride) {
+      return scenario === "premium" ? "premium" : null;
+    }
+    return resolveLevel3UnlockReason(liveAccess, {
+      slug: article.slug,
+      learningUnitCode: version.learningUnitCode,
+    });
+  };
+
+  const getAccessDecision = (
+    level: EducationLevel,
+    article?: EducationArticle,
+    version?: EducationArticleVersion,
+  ): AccessDecision => {
     if (level === 1) return "full";
     if (!isLoggedIn) return "login";
-    if (scenario === "access-unavailable") return "unverified";
-    if (level === 2) return scenario === "quota-exhausted" ? "quota" : "full";
+    if (
+      (usePrototypeOverride && scenario === "access-unavailable") ||
+      (!usePrototypeOverride && accessError)
+    ) {
+      return "unverified";
+    }
+    if (level === 2) {
+      if (isLevel2Unlimited) return "full";
+      if (
+        (usePrototypeOverride && scenario === "quota-exhausted") ||
+        (!usePrototypeOverride &&
+          liveAccess?.level2Quota &&
+          !liveAccess.level2Quota.unlimited &&
+          liveAccess.level2Quota.remaining === 0)
+      ) {
+        return "quota";
+      }
+      return "full";
+    }
+    if (article && version && getLevel3UnlockReason(article, version) !== null) {
+      return "full";
+    }
     return isPremium ? "full" : "preview";
   };
 
@@ -598,12 +734,15 @@ export function EducationArticleManagementPage({
       if (!version) return false;
       if (topicFilter !== "all" && version.topicCode !== topicFilter) return false;
       if (levelFilter > 0 && version.level !== levelFilter) return false;
-      if (learningPathOnly && (!version.learningUnitCode || !["LU-01", "LU-02", "LU-03", "LU-04"].includes(version.learningUnitCode))) {
+      if (
+        learningPathOnly &&
+        (!version.learningUnitCode || !activeLearningPathCodes.has(version.learningUnitCode))
+      ) {
         return false;
       }
       return true;
     });
-  }, [learningPathOnly, levelFilter, liveArticles, topicFilter]);
+  }, [activeLearningPathCodes, learningPathOnly, levelFilter, liveArticles, topicFilter]);
 
   const visibleTopics = educationTopics.filter((topic) => topic.active);
   const articleForDialog = dialog && "articleId" in dialog
@@ -673,8 +812,15 @@ export function EducationArticleManagementPage({
               Masuk
             </button>
           ) : (
-            <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#475569] sm:inline-flex">
-              {isStaff ? (isContentManager ? "Content Manager" : "Reviewer") : isPremium ? "Premium" : "Free"}
+            <span
+              className={`hidden rounded-full border px-3 py-1.5 text-xs font-semibold sm:inline-flex ${
+                isPaidActive
+                  ? "border-[#0D9488]/30 bg-[#0D9488]/10 text-[#0D9488]"
+                  : "border-[#E2E8F0] bg-[#F9FAFB] text-[#475569]"
+              }`}
+              data-package-code={effectivePackageCode}
+            >
+              {headerBadgeLabel}
             </span>
           )
         }
@@ -738,7 +884,7 @@ export function EducationArticleManagementPage({
                 {isLoggedIn && scenario !== "no-personalization" && (
                   <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm text-[#475569]">
                     <input type="checkbox" checked={learningPathOnly} onChange={(event) => setLearningPathOnly(event.target.checked)} className="h-5 w-5 accent-[#0D9488]" />
-                    Hanya artikel di jalur belajar demo
+                    {isPrototype ? "Hanya artikel di jalur belajar demo" : "Hanya artikel di jalur belajar Anda"}
                   </label>
                 )}
                 <span className="ml-auto text-sm text-[#475569]"><span className="tabular-nums">{filteredArticles.length}</span> artikel</span>
@@ -757,19 +903,43 @@ export function EducationArticleManagementPage({
                 {filteredArticles.map((article) => {
                   const version = publishedVersion(article);
                   if (!version) return null;
-                  const onLearningPath = isLoggedIn && scenario !== "no-personalization" && Boolean(version.learningUnitCode && ["LU-01", "LU-02", "LU-03", "LU-04"].includes(version.learningUnitCode));
+                  const onLearningPath =
+                    isLoggedIn &&
+                    scenario !== "no-personalization" &&
+                    Boolean(
+                      version.learningUnitCode &&
+                        activeLearningPathCodes.has(version.learningUnitCode),
+                    );
+                  const unlockReason = version.level === 3
+                    ? getLevel3UnlockReason(article, version)
+                    : null;
                   const accessLabel = version.level === 1
                     ? "Gratis"
                     : version.level === 2
-                      ? isPremium ? "Unlimited" : "Kuota Level 2"
-                      : isPremium ? "Termasuk Premium" : "Berbayar · ada preview";
-                  const AccessIcon = version.level === 1 ? UnlockKeyhole : version.level === 2 ? Timer : LockKeyhole;
+                      ? isLevel2Unlimited ? "Unlimited" : "Kuota Level 2"
+                      : unlockReason === "premium"
+                        ? "Termasuk Premium"
+                        : unlockReason === "purchased"
+                          ? "Dimiliki · My Library"
+                          : unlockReason === "plus_credit"
+                            ? "Terbuka · Kredit Plus"
+                            : isPlusActive && plusCreditsRemaining > 0
+                              ? "Kredit Plus tersedia · ada preview"
+                              : "Berbayar · ada preview";
+                  const AccessIcon =
+                    version.level === 1 ||
+                    (version.level === 2 && isLevel2Unlimited) ||
+                    (version.level === 3 && unlockReason !== null)
+                      ? UnlockKeyhole
+                      : version.level === 2
+                        ? Timer
+                        : LockKeyhole;
                   return (
                     <article key={article.id} className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#0D9488]">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${levelStyle(version.level)}`}>Level {version.level}</span>
                         <span className="rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-2.5 py-1 text-xs text-[#475569]">{topicName(version.topicCode)}</span>
-                        {onLearningPath && <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/30 px-2.5 py-1 text-xs font-medium text-[#0F172A]"><Route className="h-3 w-3" /> Jalur demo</span>}
+                        {onLearningPath && <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/30 px-2.5 py-1 text-xs font-medium text-[#0F172A]"><Route className="h-3 w-3" strokeWidth={2} /> {isPrototype ? "Jalur demo" : "Jalur belajar"}</span>}
                         {version.isSponsored && <span className="rounded-full bg-[#F59E0B]/15 px-2.5 py-1 text-xs font-semibold text-[#854D0E]">Materi sponsor</span>}
                       </div>
                       <h2 className="mt-4 font-heading text-lg font-bold leading-snug">{version.title}</h2>
@@ -822,22 +992,41 @@ export function EducationArticleManagementPage({
                   </div>
                 )}
 
-                {selectedVersion.level === 2 && scenario === "free" && (
-                  <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#0D9488]/20 bg-[#0D9488]/5 p-4 text-sm leading-6">
-                    <Timer className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-                    <p>Contoh status kuota Level 2 berasal dari skenario demo. Kuota sebenarnya dikelola PB-12 dan tidak berubah saat Anda membaca halaman ini.</p>
-                  </div>
-                )}
-
                 {(() => {
-                  const access = getAccessDecision(selectedVersion.level);
+                  const access = getAccessDecision(
+                    selectedVersion.level,
+                    selectedArticle,
+                    selectedVersion,
+                  );
                   const displayedParagraphs = access === "full"
                     ? selectedVersion.paragraphs
                     : access === "preview"
                       ? selectedVersion.paragraphs.slice(0, 1)
                       : [];
+                  const showLevel2QuotaBanner =
+                    selectedVersion.level === 2 &&
+                    isLoggedIn &&
+                    !isLevel2Unlimited &&
+                    access === "full";
+                  const l2Quota = liveAccess?.level2Quota;
                   return (
                     <>
+                      {showLevel2QuotaBanner && (
+                        <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#0D9488]/20 bg-[#0D9488]/5 p-4 text-sm leading-6">
+                          <Timer className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
+                          <p>
+                            {!usePrototypeOverride && l2Quota && !l2Quota.unlimited ? (
+                              <>
+                                Sisa kuota Level 2 Anda: <strong className="tabular-nums">{l2Quota.remaining ?? 0} dari {l2Quota.limit} unit</strong>. Tingkatkan ke paket berbayar untuk akses tanpa batas.
+                              </>
+                            ) : (
+                              <>
+                                Contoh status kuota Level 2 berasal dari skenario demo. Kuota sebenarnya tidak berubah saat Anda membaca halaman ini.
+                              </>
+                            )}
+                          </p>
+                        </div>
+                      )}
                       <div className="prose mt-6 max-w-none">
                         {displayedParagraphs.map((paragraph, index) => (
                           <p key={`${selectedArticle.id}-${index}`} className="mb-4 max-w-[68ch] text-base leading-[1.75] text-[#1E293B]">{paragraph}</p>
@@ -846,11 +1035,28 @@ export function EducationArticleManagementPage({
                       {access === "preview" && (
                         <div className="mt-5 rounded-2xl border border-[#F59E0B]/40 bg-[#FFF9ED] p-5">
                           <div className="flex items-start gap-3">
-                            <LockKeyhole className="mt-1 h-5 w-5 shrink-0 text-[#854D0E]" />
+                            <LockKeyhole className="mt-1 h-5 w-5 shrink-0 text-[#854D0E]" strokeWidth={2} />
                             <div>
                               <h2 className="font-heading text-lg font-bold">Lanjutan artikel ini berbayar</h2>
-                              <p className="mt-2 text-sm leading-6 text-[#475569]">Anda sedang membaca preview. Isi lengkap Level 3 memerlukan hak akses dari layanan paket atau pembelian konten.</p>
-                              <button type="button" onClick={() => router.push("/paket")} className="mt-3 min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold">Lihat paket (demo)</button>
+                              <p className="mt-2 text-sm leading-6 text-[#475569]">
+                                {isPlusActive && plusCreditsRemaining > 0 ? (
+                                  <>
+                                    Anda sedang membaca preview. Paket Plus Anda memiliki <strong className="tabular-nums">{plusCreditsRemaining} kredit Level 3</strong> tersisa yang dapat ditukarkan di halaman Level 3.
+                                  </>
+                                ) : (
+                                  <>
+                                    Anda sedang membaca preview. Isi lengkap Level 3 memerlukan paket Premium, penukaran kredit Plus, atau pembelian satuan.
+                                  </>
+                                )}
+                              </p>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button type="button" onClick={() => router.push("/belajar/level-3")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]">
+                                  {isPlusActive && plusCreditsRemaining > 0 ? "Tukar kredit di Level 3" : "Buka Level 3"}
+                                </button>
+                                <button type="button" onClick={() => router.push("/paket")} className="min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]">
+                                  {isPrototype ? "Lihat paket (demo)" : "Lihat paket"}
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -858,7 +1064,7 @@ export function EducationArticleManagementPage({
                       {access === "login" && (
                         <div className="mt-5 rounded-2xl border border-[#0D9488]/30 bg-white p-5">
                           <div className="flex items-start gap-3">
-                            <UserRound className="mt-1 h-5 w-5 shrink-0 text-[#0D9488]" />
+                            <UserRound className="mt-1 h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
                             <div>
                               <h2 className="font-heading text-lg font-bold">Masuk untuk melanjutkan membaca</h2>
                               <p className="mt-2 text-sm leading-6 text-[#475569]">Artikel Level 2 dan Level 3 memerlukan pemeriksaan akses. Materi Level 1 tetap gratis.</p>
@@ -870,11 +1076,23 @@ export function EducationArticleManagementPage({
                       {access === "unverified" && (
                         <div className="mt-5 rounded-2xl border border-[#F59E0B]/50 bg-[#FFF9ED] p-5" role="alert">
                           <div className="flex items-start gap-3">
-                            <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-[#854D0E]" />
+                            <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-[#854D0E]" strokeWidth={2} />
                             <div>
                               <h2 className="font-heading text-lg font-bold">Status akses belum dapat diverifikasi</h2>
-                              <p className="mt-2 text-sm leading-6 text-[#475569]">Demi keamanan, isi artikel tidak ditampilkan sampai layanan akses mengonfirmasi hak Anda. Ini adalah skenario simulasi.</p>
-                              <button type="button" onClick={() => setToast("Layanan akses PB-11–13 belum tersedia; konten tetap dikunci.")} className="mt-3 inline-flex min-h-12 items-center gap-2 font-semibold text-[#0D9488]"><RefreshCw className="h-4 w-4" /> Coba lagi</button>
+                              <p className="mt-2 text-sm leading-6 text-[#475569]">Demi keamanan, isi artikel tidak ditampilkan sampai layanan akses mengonfirmasi hak Anda.</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (usePrototypeOverride) {
+                                    setToast("Layanan akses belum tersedia pada skenario demo; konten tetap dikunci.");
+                                  } else {
+                                    void syncAccessContext();
+                                  }
+                                }}
+                                className="mt-3 inline-flex min-h-12 items-center gap-2 font-semibold text-[#0D9488]"
+                              >
+                                <RefreshCw className="h-4 w-4" strokeWidth={2} /> Coba lagi
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -882,33 +1100,37 @@ export function EducationArticleManagementPage({
                       {access === "quota" && (
                         <div className="mt-5 rounded-2xl border border-[#F59E0B]/50 bg-[#FFF9ED] p-5">
                           <div className="flex items-start gap-3">
-                            <Clock3 className="mt-1 h-5 w-5 shrink-0 text-[#854D0E]" />
+                            <Clock3 className="mt-1 h-5 w-5 shrink-0 text-[#854D0E]" strokeWidth={2} />
                             <div>
-                              <h2 className="font-heading text-lg font-bold">Kuota Level 2 demo telah habis</h2>
-                              <p className="mt-2 text-sm leading-6 text-[#475569]">Isi artikel tidak ditampilkan. Sisa kuota dan waktu reset yang sebenarnya harus disediakan PB-12.</p>
-                              <button type="button" onClick={() => router.push("/education")} className="mt-3 min-h-12 font-semibold text-[#0D9488]">Kembali ke katalog</button>
+                              <h2 className="font-heading text-lg font-bold">
+                                {usePrototypeOverride ? "Kuota Level 2 demo telah habis" : "Kuota Level 2 Anda telah habis"}
+                              </h2>
+                              <p className="mt-2 text-sm leading-6 text-[#475569]">Isi artikel tidak ditampilkan sampai waktu reset berakhir atau Anda mengaktifkan paket berbayar.</p>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button type="button" onClick={() => router.push("/paket")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">Lihat paket</button>
+                                <button type="button" onClick={() => router.push("/education")} className="min-h-12 px-2 font-semibold text-[#0D9488]">Kembali ke katalog</button>
+                              </div>
                             </div>
                           </div>
                         </div>
                       )}
+                      {access === "full" && selectedVersion.sources.length > 0 && (
+                        <section className="mt-8 border-t border-[#E2E8F0] pt-5" aria-labelledby="education-sources">
+                          <h2 id="education-sources" className="font-heading text-lg font-bold">Sumber dan referensi</h2>
+                          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+                            {selectedVersion.sources.map((source) => (
+                              <li key={source.url}>
+                                <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-1.5 text-[#0D9488] underline">
+                                  {source.title}<ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
+                                </a>
+                              </li>
+                            ))}
+                          </ol>
+                        </section>
+                      )}
                     </>
                   );
                 })()}
-
-                {getAccessDecision(selectedVersion.level) === "full" && selectedVersion.sources.length > 0 && (
-                  <section className="mt-8 border-t border-[#E2E8F0] pt-5" aria-labelledby="education-sources">
-                    <h2 id="education-sources" className="font-heading text-lg font-bold">Sumber dan referensi</h2>
-                    <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
-                      {selectedVersion.sources.map((source) => (
-                        <li key={source.url}>
-                          <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-1.5 text-[#0D9488] underline">
-                            {source.title}<ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
-                )}
               </div>
 
               <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -1024,8 +1246,8 @@ export function EducationArticleManagementPage({
                                 <button type="button" onClick={() => setDialog({ kind: "archive", articleId: article.id })} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-sm font-semibold"><Archive className="h-4 w-4" /> Arsipkan</button>
                               </>
                             )}
-                            {scenario === "reviewer" && !article.archived && latest.status === "IN_REVIEW" && (
-                              <button type="button" onClick={() => { setRubrics([false, false, false]); setReviewNote(""); setFormError(""); setDialog({ kind: "review", articleId: article.id }); }} className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#0D9488] px-3 text-sm font-semibold text-white"><Check className="h-4 w-4" /> Tinjau</button>
+                            {isReviewer && !article.archived && latest.status === "IN_REVIEW" && (
+                              <button type="button" onClick={() => { setRubrics([false, false, false]); setReviewNote(""); setFormError(""); setDialog({ kind: "review", articleId: article.id }); }} className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#0D9488] px-3 text-sm font-semibold text-white"><Check className="h-4 w-4" strokeWidth={2} /> Tinjau</button>
                             )}
                             <button type="button" onClick={() => setDialog({ kind: "history", articleId: article.id })} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-sm font-semibold"><History className="h-4 w-4" /> Riwayat</button>
                           </div>

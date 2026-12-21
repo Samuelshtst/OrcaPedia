@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Archive,
@@ -56,6 +56,11 @@ import type {
   EducationTopic,
 } from "@/modules/education_article_management/types/education-article";
 import { educationTopics } from "@/modules/education_article_management/data/demo-articles";
+import {
+  resolveLevel3UnlockReason,
+  type EducationAccessContextDTO,
+  type Level3UnlockReason,
+} from "@/modules/education_article_management/types/education-access";
 
 type PageView = "catalog" | "detail" | "editorial";
 type Scenario =
@@ -322,8 +327,11 @@ export function EducationVideoManagementPage({
   const isPrototype = isPrototypeMode();
   const auth = useAuthSession();
   const router = useRouter();
+  const hasManualScenarioOverrideRef = useRef(false);
   const [videos, setVideos] = useState<EducationVideo[]>(() => createDemoVideos());
   const [scenario, setScenario] = useState<Scenario>("anonymous");
+  const [liveAccess, setLiveAccess] = useState<EducationAccessContextDTO | null>(null);
+  const [accessError, setAccessError] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState("");
   const [topicFilter, setTopicFilter] = useState("all");
@@ -346,46 +354,85 @@ export function EducationVideoManagementPage({
   const playbackEventId = useRef(0);
   const lastProgressMark = useRef(0);
 
-  useEffect(() => {
+  const syncAccessContext = useCallback(async () => {
     try {
-      const rawSession = window.sessionStorage.getItem(SESSION_KEY);
-      let signedIn = false;
-      if (rawSession) {
-        const session: unknown = JSON.parse(rawSession);
-        if (
-          session &&
-          typeof session === "object" &&
-          "expiresAt" in session &&
-          typeof session.expiresAt === "number"
-        ) {
-          signedIn = session.expiresAt > Date.now();
-        }
+      const res = await fetch("/api/education/videos", { cache: "no-store" });
+      if (!res.ok) {
+        setAccessError(true);
+        return;
       }
-
-      const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
-      if (isScenario(savedScenario)) {
-        setScenario(savedScenario);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        accessContext?: EducationAccessContextDTO;
+      };
+      if (data?.ok && data.accessContext) {
+        setLiveAccess(data.accessContext);
+        setAccessError(false);
       } else {
-        setScenario(signedIn ? "free" : "anonymous");
+        setAccessError(true);
       }
-
-      const savedVideos = window.sessionStorage.getItem(VIDEOS_KEY);
-      if (savedVideos) {
-        const parsed: unknown = JSON.parse(savedVideos);
-        if (!isVideoList(parsed)) throw new Error("Struktur data demo video tidak sesuai.");
-        setVideos(parsed);
-      }
-    } catch (error) {
-      setStorageError(
-        error instanceof Error
-          ? `Data video demo tidak dapat dimuat: ${error.message}`
-          : "Data video demo tidak dapat dimuat.",
-      );
-      setVideos(createDemoVideos());
-    } finally {
-      setReady(true);
+    } catch {
+      setAccessError(true);
     }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const init = async () => {
+      try {
+        const rawSession = window.sessionStorage.getItem(SESSION_KEY);
+        let signedIn = false;
+        if (rawSession) {
+          const session: unknown = JSON.parse(rawSession);
+          if (
+            session &&
+            typeof session === "object" &&
+            "expiresAt" in session &&
+            typeof session.expiresAt === "number"
+          ) {
+            signedIn = session.expiresAt > Date.now();
+          }
+        }
+
+        const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
+        if (isPrototype && isScenario(savedScenario)) {
+          setScenario(savedScenario);
+        } else {
+          setScenario(signedIn ? "free" : "anonymous");
+        }
+
+        const savedVideos = window.sessionStorage.getItem(VIDEOS_KEY);
+        if (savedVideos) {
+          const parsed: unknown = JSON.parse(savedVideos);
+          if (!isVideoList(parsed)) throw new Error("Struktur data demo video tidak sesuai.");
+          setVideos(parsed);
+        }
+      } catch (error) {
+        setStorageError(
+          error instanceof Error
+            ? `Data video demo tidak dapat dimuat: ${error.message}`
+            : "Data video demo tidak dapat dimuat.",
+        );
+        setVideos(createDemoVideos());
+      }
+
+      await syncAccessContext();
+      if (!cancelled) {
+        setReady(true);
+      }
+    };
+
+    void init();
+
+    const handleFocus = () => {
+      void syncAccessContext();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [isPrototype, syncAccessContext]);
 
   useEffect(() => {
     if (!ready) return;
@@ -411,20 +458,60 @@ export function EducationVideoManagementPage({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [dialog]);
 
-  const isLoggedIn = isPrototype ? scenario !== "anonymous" : auth.authenticated || scenario !== "anonymous";
-  const isStaff = isPrototype
+  const usePrototypeOverride = isPrototype && hasManualScenarioOverrideRef.current;
+  const isLoggedIn = usePrototypeOverride
+    ? scenario !== "anonymous"
+    : Boolean(liveAccess?.authenticated || auth.authenticated);
+  const isStaff = usePrototypeOverride
     ? scenario === "content-manager" || scenario === "reviewer"
     : auth.isStaff;
-  const isContentManager = isPrototype
+  const isContentManager = usePrototypeOverride
     ? scenario === "content-manager"
     : auth.user?.role === "CONTENT_MANAGER" || auth.user?.role === "ADMIN";
-  const isPremium = scenario === "premium";
+  const isReviewer = usePrototypeOverride
+    ? scenario === "reviewer"
+    : auth.user?.role === "REVIEWER" || auth.user?.role === "ADMIN";
+  const effectivePackageCode = usePrototypeOverride
+    ? (scenario === "premium" ? "PREMIUM" : "FREE")
+    : (liveAccess?.packageCode ?? "FREE");
+  const effectivePackageName = usePrototypeOverride
+    ? (scenario === "premium" ? "Premium" : "Free")
+    : (liveAccess?.packageName ?? "Free");
+  const isPaidActive = usePrototypeOverride
+    ? scenario === "premium"
+    : Boolean(liveAccess?.isPaidActive);
+  const isLevel2Unlimited = usePrototypeOverride
+    ? scenario === "premium"
+    : Boolean(liveAccess?.level2Unlimited);
+  const isPremium = usePrototypeOverride
+    ? scenario === "premium"
+    : Boolean(liveAccess?.isPaidActive && liveAccess?.packageCode === "PREMIUM");
+  const isPlusActive =
+    !usePrototypeOverride &&
+    Boolean(liveAccess?.isPaidActive && liveAccess?.packageCode === "PLUS");
+  const plusCreditsRemaining = liveAccess?.plusCreditsRemaining ?? 0;
+  const staffRoleLabel = usePrototypeOverride
+    ? (scenario === "content-manager" ? "Content Manager" : "Reviewer")
+    : auth.user?.role === "ADMIN"
+      ? "Admin"
+      : auth.user?.role === "CONTENT_MANAGER"
+        ? "Content Manager"
+        : auth.user?.role === "REVIEWER"
+          ? "Reviewer"
+          : "Staf";
+  const headerBadgeLabel = isStaff
+    ? isPaidActive
+      ? `${staffRoleLabel} · ${effectivePackageName}`
+      : staffRoleLabel
+    : effectivePackageName;
   const visibleTopics = educationTopics.filter((topic: EducationTopic) => topic.active);
   const activeVideo = view === "detail"
     ? videos.find((video) => video.slug === slug && !video.archived)
     : undefined;
   const activeVersion = activeVideo ? publishedVersion(activeVideo) : undefined;
-  const activeAccess = activeVersion ? getAccessDecision(activeVersion.level) : undefined;
+  const activeAccess = activeVersion
+    ? getAccessDecision(activeVersion.level, activeVideo)
+    : undefined;
   const activePreviewLimit = activeAccess === "preview" ? PREVIEW_SECONDS : activeVersion?.durationSeconds ?? 0;
   const activeTextTrack = activeVersion?.textTracks.find(
     (track) => track.status === "PUBLISHED" && (track.type === "SUBTITLE" || track.type === "CAPTION"),
@@ -521,12 +608,37 @@ export function EducationVideoManagementPage({
     ? videos.find((video) => video.id === dialog.videoId)
     : undefined;
 
-  function getAccessDecision(level: EducationLevel): AccessDecision {
-    if (scenario === "provider-unavailable") return "provider";
+  function getLevel3UnlockReason(video: EducationVideo): Level3UnlockReason {
+    if (usePrototypeOverride) {
+      return scenario === "premium" ? "premium" : null;
+    }
+    return resolveLevel3UnlockReason(liveAccess, { slug: video.slug });
+  }
+
+  function getAccessDecision(level: EducationLevel, video?: EducationVideo): AccessDecision {
+    if (usePrototypeOverride && scenario === "provider-unavailable") return "provider";
     if (level === 1) return "full";
     if (!isLoggedIn) return "login";
-    if (scenario === "access-unavailable") return "unverified";
-    if (level === 2) return scenario === "quota-exhausted" ? "quota" : "full";
+    if (
+      (usePrototypeOverride && scenario === "access-unavailable") ||
+      (!usePrototypeOverride && accessError)
+    ) {
+      return "unverified";
+    }
+    if (level === 2) {
+      if (isLevel2Unlimited) return "full";
+      if (
+        (usePrototypeOverride && scenario === "quota-exhausted") ||
+        (!usePrototypeOverride &&
+          liveAccess?.level2Quota &&
+          !liveAccess.level2Quota.unlimited &&
+          liveAccess.level2Quota.remaining === 0)
+      ) {
+        return "quota";
+      }
+      return "full";
+    }
+    if (video && getLevel3UnlockReason(video) !== null) return "full";
     return isPremium ? "full" : "preview";
   }
 
@@ -545,6 +657,7 @@ export function EducationVideoManagementPage({
   }
 
   function changeScenario(nextScenario: Scenario) {
+    hasManualScenarioOverrideRef.current = true;
     setScenario(nextScenario);
     setTopicFilter("all");
     setLevelFilter(0);
@@ -1009,8 +1122,15 @@ export function EducationVideoManagementPage({
               Masuk
             </button>
           ) : (
-            <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#475569] sm:inline-flex">
-              {isStaff ? `${isContentManager ? "Content Manager" : "Reviewer"}` : isPremium ? "Premium" : "Free"}
+            <span
+              className={`hidden rounded-full border px-3 py-1.5 text-xs font-semibold sm:inline-flex ${
+                isPaidActive
+                  ? "border-[#0D9488]/30 bg-[#0D9488]/10 text-[#0D9488]"
+                  : "border-[#E2E8F0] bg-[#F9FAFB] text-[#475569]"
+              }`}
+              data-package-code={effectivePackageCode}
+            >
+              {headerBadgeLabel}
             </span>
           )
         }
@@ -1103,7 +1223,7 @@ export function EducationVideoManagementPage({
             {isLoggedIn && (
               <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm text-[#475569]">
                 <input type="checkbox" checked={learningPathOnly} onChange={(event) => setLearningPathOnly(event.target.checked)} className="h-5 w-5 accent-[#0D9488]" />
-                Hanya video dari jalur belajar demo
+                {isPrototype ? "Hanya video dari jalur belajar demo" : "Hanya video di jalur belajar Anda"}
               </label>
             )}
             <span className="ml-auto text-sm text-[#475569]"><span className="tabular-nums">{filteredVideos.length}</span> video</span>
@@ -1122,12 +1242,30 @@ export function EducationVideoManagementPage({
             {filteredVideos.map((video) => {
               const version = publishedVersion(video);
               if (!version) return null;
+              const unlockReason = version.level === 3
+                ? getLevel3UnlockReason(video)
+                : null;
               const accessLabel = version.level === 1
                 ? "Gratis"
                 : version.level === 2
-                  ? isPremium ? "Unlimited" : "Kuota Level 2"
-                  : isPremium ? "Termasuk Premium" : "Berbayar · ada preview";
-              const AccessIcon = version.level === 1 ? UnlockKeyhole : version.level === 2 ? Timer : LockKeyhole;
+                  ? isLevel2Unlimited ? "Unlimited" : "Kuota Level 2"
+                  : unlockReason === "premium"
+                    ? "Termasuk Premium"
+                    : unlockReason === "purchased"
+                      ? "Dimiliki · My Library"
+                      : unlockReason === "plus_credit"
+                        ? "Terbuka · Kredit Plus"
+                        : isPlusActive && plusCreditsRemaining > 0
+                          ? "Kredit Plus tersedia · ada preview"
+                          : "Berbayar · ada preview";
+              const AccessIcon =
+                version.level === 1 ||
+                (version.level === 2 && isLevel2Unlimited) ||
+                (version.level === 3 && unlockReason !== null)
+                  ? UnlockKeyhole
+                  : version.level === 2
+                    ? Timer
+                    : LockKeyhole;
               const hasCaptions = version.textTracks.some((track) => track.status === "PUBLISHED" && (track.type === "SUBTITLE" || track.type === "CAPTION"));
               return (
                 <article key={video.id} className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white transition-colors hover:border-[#0D9488]">
@@ -1192,10 +1330,24 @@ export function EducationVideoManagementPage({
       }
       : activeAccess === "unverified"
         ? {
-          icon: <ShieldAlert className="mx-auto h-8 w-8 text-[#F59E0B]" />,
+          icon: <ShieldAlert className="mx-auto h-8 w-8 text-[#F59E0B]" strokeWidth={2} />,
           title: "Akses belum dapat diverifikasi",
           body: "Demi keamanan, video tidak diputar sampai layanan akses mengonfirmasi hak Anda. Tidak ada stream yang diberikan.",
-          action: <button type="button" onClick={() => setToast("Layanan entitlement PB-11–PB-13 belum tersedia; konten tetap terkunci.")} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-semibold"><RefreshCw className="h-4 w-4" /> Coba lagi</button>,
+          action: (
+            <button
+              type="button"
+              onClick={() => {
+                if (usePrototypeOverride) {
+                  setToast("Layanan entitlement belum tersedia pada skenario demo; konten tetap terkunci.");
+                } else {
+                  void syncAccessContext();
+                }
+              }}
+              className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-semibold"
+            >
+              <RefreshCw className="h-4 w-4" strokeWidth={2} /> Coba lagi
+            </button>
+          ),
         }
         : activeAccess === "provider"
           ? {
@@ -1237,10 +1389,21 @@ export function EducationVideoManagementPage({
                     </div>
                   ) : showPreviewEnd ? (
                     <div className="max-w-md rounded-2xl bg-[#0F172A]/90 p-5" role="status">
-                      <LockKeyhole className="mx-auto h-8 w-8 text-[#F59E0B]" />
+                      <LockKeyhole className="mx-auto h-8 w-8 text-[#F59E0B]" strokeWidth={2} />
                       <h2 className="mt-3 font-heading text-lg font-semibold">Preview selesai</h2>
-                      <p className="mt-2 text-sm leading-6 text-white/80">Video penuh memerlukan pembelian konten atau hak akses Premium. Integrasi pembelian belum tersedia.</p>
-                      <button type="button" onClick={() => router.push("/dashboard")} className="mt-4 min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">Lihat paket (demo)</button>
+                      <p className="mt-2 text-sm leading-6 text-white/80">
+                        {isPlusActive && plusCreditsRemaining > 0
+                          ? `Video penuh memerlukan penukaran kredit Plus (${plusCreditsRemaining} tersisa), pembelian satuan, atau paket Premium.`
+                          : "Video penuh memerlukan pembelian konten, penukaran kredit Plus, atau paket Premium."}
+                      </p>
+                      <div className="mt-4 flex flex-wrap justify-center gap-2">
+                        <button type="button" onClick={() => router.push("/belajar/level-3")} className="min-h-12 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">
+                          {isPlusActive && plusCreditsRemaining > 0 ? "Tukar kredit" : "Buka Level 3"}
+                        </button>
+                        <button type="button" onClick={() => router.push("/paket")} className="min-h-12 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white">
+                          {isPrototype ? "Lihat paket (demo)" : "Lihat paket"}
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="max-w-md">
@@ -1314,10 +1477,20 @@ export function EducationVideoManagementPage({
                 <span className="ml-1">Referensi disclosure: <span className="tabular-nums">{activeVersion.sponsorDisclosureReference}</span>.</span>
               </div>
             )}
-            {activeAccess === "full" && activeVersion.level === 2 && scenario !== "premium" && (
+            {activeAccess === "full" && activeVersion.level === 2 && !isLevel2Unlimited && (
               <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#0D9488]/20 bg-[#0D9488]/5 p-4 text-sm leading-6">
-                <Timer className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-                <p>Video ini mewakili satu unit Level 2 pada skenario demo. Kuota sebenarnya diperiksa dan dicatat oleh PB-12; pembukaan video ini tidak mengurangi kuota.</p>
+                <Timer className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
+                <p>
+                  {!usePrototypeOverride && liveAccess?.level2Quota && !liveAccess.level2Quota.unlimited ? (
+                    <>
+                      Sisa kuota Level 2 Anda: <strong className="tabular-nums">{liveAccess.level2Quota.remaining ?? 0} dari {liveAccess.level2Quota.limit} unit</strong>. Tingkatkan ke paket berbayar untuk akses tanpa batas.
+                    </>
+                  ) : (
+                    <>
+                      Video ini mewakili satu unit Level 2 pada skenario demo. Pembukaan video ini tidak mengurangi kuota.
+                    </>
+                  )}
+                </p>
               </div>
             )}
             {activeAccess === "preview" && (
@@ -1530,9 +1703,9 @@ export function EducationVideoManagementPage({
                       </button>
                     </>
                   )}
-                  {scenario === "reviewer" && latest.status === "IN_REVIEW" && (
+                  {isReviewer && latest.status === "IN_REVIEW" && (
                     <button type="button" onClick={() => openReview(video, latest)} className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#0D9488] px-3 text-sm font-semibold text-white">
-                      <CheckCircle2 className="h-4 w-4" /> Tinjau versi
+                      <CheckCircle2 className="h-4 w-4" strokeWidth={2} /> Tinjau versi
                     </button>
                   )}
                   <button type="button" onClick={() => setDialog({ kind: "history", videoId: video.id })} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-sm font-semibold hover:bg-[#F9FAFB]">
