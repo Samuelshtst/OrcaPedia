@@ -135,6 +135,9 @@ export function IntermediateLearningPage() {
   const [plan, setPlan] = useState<LearningPlan>("FREE");
   const [condition, setCondition] = useState<LearningServiceCondition>("normal");
   const [dbUnitIdBySlug, setDbUnitIdBySlug] = useState<Record<string, string>>({});
+  const [progressBySlug, setProgressBySlug] = useState<
+    Record<string, { status: string; progressPercent: number }>
+  >({});
   const [topicFilter, setTopicFilter] = useState<"all" | IntermediateLearningUnit["topic"]>("all");
   const [learningPathOnly, setLearningPathOnly] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -194,6 +197,67 @@ export function IntermediateLearningPage() {
       setSessionReady(true);
     };
 
+    type QuotaPayload = {
+      ok?: boolean;
+      packageCode?: string;
+      consumedUnitIds?: string[];
+      consumedUnitSlugs?: string[];
+      units?: Array<{ id: string; slug: string; unitCode: string }>;
+      progressBySlug?: Record<string, { status: string; progressPercent: number }>;
+      windowExpiresAt?: string | null;
+    };
+
+    const applyQuotaPayload = (qData: QuotaPayload) => {
+      if (qData.packageCode && isPlan(qData.packageCode)) {
+        setPlan(qData.packageCode);
+      }
+      const unitMap: Record<string, string> = {};
+      if (Array.isArray(qData.units)) {
+        for (const u of qData.units) {
+          unitMap[u.slug] = u.id;
+        }
+      }
+      setDbUnitIdBySlug(unitMap);
+      setProgressBySlug(qData.progressBySlug ?? {});
+
+      const matchedBySlug = Array.isArray(qData.consumedUnitSlugs)
+        ? intermediateLearningUnits
+            .filter(
+              (unit) =>
+                unit.slug && qData.consumedUnitSlugs!.includes(unit.slug),
+            )
+            .map((unit) => unit.id)
+        : [];
+      const matchedById = Array.isArray(qData.consumedUnitIds)
+        ? qData.consumedUnitIds.filter((id) =>
+            intermediateLearningUnits.some((unit) => unit.id === id),
+          )
+        : [];
+      const serverIds = Array.from(
+        new Set([...matchedBySlug, ...matchedById]),
+      );
+      const resetAt = qData.windowExpiresAt
+        ? new Date(qData.windowExpiresAt).getTime()
+        : null;
+      setQuota({
+        consumedUnitIds: serverIds,
+        resetAt: serverIds.length >= LEVEL2_QUOTA_LIMIT ? resetAt : null,
+      });
+    };
+
+    const refreshQuotaAndProgress = async () => {
+      try {
+        const res = await fetch("/api/level-2/quota", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const qData = (await res.json()) as QuotaPayload;
+        if (!cancelled && qData?.ok) {
+          applyQuotaPayload(qData);
+        }
+      } catch {
+        // Biarkan state saat ini bila gangguan jaringan sementara
+      }
+    };
+
     const syncFromDb = async () => {
       try {
         const [sessionRes, quotaRes] = await Promise.all([
@@ -231,50 +295,9 @@ export function IntermediateLearningPage() {
             }
 
             if (quotaRes.ok) {
-              const qData = (await quotaRes.json()) as {
-                ok?: boolean;
-                packageCode?: string;
-                consumedUnitIds?: string[];
-                consumedUnitSlugs?: string[];
-                units?: Array<{ id: string; slug: string; unitCode: string }>;
-                windowExpiresAt?: string | null;
-              };
+              const qData = (await quotaRes.json()) as QuotaPayload;
               if (!cancelled && qData?.ok) {
-                if (qData.packageCode && isPlan(qData.packageCode)) {
-                  setPlan(qData.packageCode);
-                }
-                const unitMap: Record<string, string> = {};
-                if (Array.isArray(qData.units)) {
-                  for (const u of qData.units) {
-                    unitMap[u.slug] = u.id;
-                  }
-                }
-                setDbUnitIdBySlug(unitMap);
-
-                const matchedBySlug = Array.isArray(qData.consumedUnitSlugs)
-                  ? intermediateLearningUnits
-                      .filter(
-                        (unit) =>
-                          unit.slug && qData.consumedUnitSlugs!.includes(unit.slug),
-                      )
-                      .map((unit) => unit.id)
-                  : [];
-                const matchedById = Array.isArray(qData.consumedUnitIds)
-                  ? qData.consumedUnitIds.filter((id) =>
-                      intermediateLearningUnits.some((unit) => unit.id === id),
-                    )
-                  : [];
-                const serverIds = Array.from(
-                  new Set([...matchedBySlug, ...matchedById]),
-                );
-                const resetAt = qData.windowExpiresAt
-                  ? new Date(qData.windowExpiresAt).getTime()
-                  : null;
-                setQuota({
-                  consumedUnitIds: serverIds,
-                  resetAt:
-                    serverIds.length >= LEVEL2_QUOTA_LIMIT ? resetAt : null,
-                });
+                applyQuotaPayload(qData);
               }
             }
 
@@ -296,10 +319,29 @@ export function IntermediateLearningPage() {
     };
 
     void syncFromDb();
+
+    const onFocus = () => {
+      void refreshQuotaAndProgress();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshQuotaAndProgress();
+      }
+    };
+
+    if (!isPrototype) {
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+
     return () => {
       cancelled = true;
+      if (!isPrototype) {
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
     };
-  }, [router]);
+  }, [isPrototype, router]);
 
   useEffect(() => {
     if (sessionExpiresAt === null) return;
@@ -366,6 +408,14 @@ export function IntermediateLearningPage() {
           ),
         )
       : 0;
+
+  const completedLevel2Count = useMemo(
+    () =>
+      intermediateLearningUnits.filter(
+        (unit) => unit.slug && progressBySlug[unit.slug]?.status === "COMPLETED",
+      ).length,
+    [progressBySlug],
+  );
 
   const visibleUnits = useMemo(
     () =>
@@ -573,6 +623,12 @@ export function IntermediateLearningPage() {
             <p className="mt-2 max-w-2xl text-[15px] leading-6 text-[#475569]">
               Belajar membaca dan membandingkan informasi produk reksa dana lebih dalam.
             </p>
+            {!isPrototype && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold tabular-nums text-[#0D9488]">
+                <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                Progres Level 2 Anda: {completedLevel2Count} dari {intermediateLearningUnits.length} unit selesai
+              </p>
+            )}
           </div>
           {isPrototype && (
             <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
@@ -713,6 +769,19 @@ export function IntermediateLearningPage() {
               {visibleUnits.map((unit) => {
                 const access = getUnitAccess(unit.id);
                 const formats = unit.video ? "Artikel · Video" : "Artikel";
+                const unitProg = unit.slug ? progressBySlug[unit.slug] : undefined;
+                const isCompleted = unitProg?.status === "COMPLETED";
+                const isInProgress = Boolean(unitProg) && !isCompleted;
+                const actionLabel =
+                  access === "waiting"
+                    ? "Menunggu reset"
+                    : access === "unavailable"
+                      ? "Coba lagi nanti"
+                      : access === "reaccess" || (isCompleted && access === "unlimited")
+                        ? "Buka lagi"
+                        : isInProgress && access === "unlimited"
+                          ? "Lanjutkan belajar"
+                          : "Buka unit";
                 return (
                   <article key={unit.id} className="flex min-h-[280px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#80CBC4]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -725,9 +794,21 @@ export function IntermediateLearningPage() {
                     </div>
                     <h2 className="mt-3 font-heading text-lg font-bold leading-snug">{unit.title}</h2>
                     <p className="mt-2 flex-1 text-sm leading-6 text-[#475569]">{unit.summary}</p>
-                    <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-[#475569]">
-                      <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> ±{unit.durationMinutes} menit</span>
-                      <span className="inline-flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> {formats}</span>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" strokeWidth={2} /> ±{unit.durationMinutes} menit</span>
+                        <span className="inline-flex items-center gap-1"><FileText className="h-3.5 w-3.5" strokeWidth={2} /> {formats}</span>
+                      </div>
+                      {isCompleted ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0D9488]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0D9488]">
+                          <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          Selesai
+                        </span>
+                      ) : isInProgress ? (
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#475569]">
+                          Progres · {Math.round(unitProg!.progressPercent)}%
+                        </span>
+                      ) : null}
                     </div>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4">
                       <span className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${accessStyles[access]}`}>
@@ -739,7 +820,7 @@ export function IntermediateLearningPage() {
                         onClick={() => openUnit(unit)}
                         className="min-h-12 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white transition hover:bg-[#0D9488]"
                       >
-                        {access === "reaccess" ? "Buka lagi" : access === "waiting" ? "Menunggu reset" : access === "unavailable" ? "Coba lagi nanti" : "Buka unit"}
+                        {actionLabel}
                       </button>
                     </div>
                   </article>
@@ -888,7 +969,12 @@ export function IntermediateLearningPage() {
           </div>
         )}
 
-        {dialog?.kind === "reader" && selectedUnit && (
+        {dialog?.kind === "reader" && selectedUnit && (() => {
+          const selectedUnitProg = selectedUnit.slug
+            ? progressBySlug[selectedUnit.slug]
+            : undefined;
+          const selectedUnitCompleted = selectedUnitProg?.status === "COMPLETED";
+          return (
           <article>
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -904,6 +990,16 @@ export function IntermediateLearningPage() {
                 {dialog.access === "unlimited" ? <InfinityIcon className="h-3.5 w-3.5" /> : dialog.access === "reaccess" ? <RefreshCw className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                 {dialog.access === "unlimited" ? "Akses tanpa batas" : dialog.access === "reaccess" ? "Dibuka ulang tanpa slot" : "1 slot digunakan"}
               </span>
+              {selectedUnitCompleted ? (
+                <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-3 text-xs font-semibold text-[#0D9488]">
+                  <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  Selesai · 100%
+                </span>
+              ) : selectedUnitProg ? (
+                <span className="inline-flex min-h-9 items-center rounded-full bg-[#F1F5F9] px-3 text-xs font-semibold tabular-nums text-[#475569]">
+                  Progres · {Math.round(selectedUnitProg.progressPercent)}%
+                </span>
+              ) : null}
               {condition === "progress-sync-pending" && (
                 <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#E2E8F0] px-3 text-xs font-semibold text-[#475569]">
                     <RefreshCw className="h-3.5 w-3.5" /> Sinkronisasi progres tertunda
@@ -974,12 +1070,13 @@ export function IntermediateLearningPage() {
                   href={`/belajar/progres/${selectedUnit.slug}`}
                   className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#0D9488] bg-white px-5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488] hover:text-white sm:w-auto"
                 >
-                  Kerjakan kuis &amp; catat progres
+                  {selectedUnitCompleted ? "Lihat progres & hasil kuis" : "Kerjakan kuis & catat progres"}
                 </Link>
               )}
             </div>
           </article>
-        )}
+          );
+        })()}
       </dialog>
 
       {toast && (

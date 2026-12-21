@@ -840,3 +840,26 @@
 - **Prompt pengguna:** `Hapus bagian akun demo saja dari readme`
 - **Perubahan yang dilakukan:** Menghapus seluruh bagian `## Akun Demo (Hasil \`npm run db:seed\`)` beserta tabel kredensial akun demo dari [README.md](file:///c:/OrcaPedia/README.md) tanpa mengubah bagian lain atau file kode apa pun.
 - **Status verifikasi:** `README.md` terverifikasi tidak lagi memuat kredensial akun demo, `git diff --check` bersih, dan `git status --short` hanya menampilkan `README.md` serta `project/prompt-log.md`.
+
+
+## 2026-12-21 — Klarifikasi Laporan QA (5 Halaman)
+
+- **Prompt pengguna:** `Klarifikasi laporan QA ini` (dokumen QA 5 halaman berisi 9 tangkapan layar & pertanyaan terkait handoff APERD, ketersediaan APERD, dan tampilan progres Level 2–3).
+- **Perubahan yang dilakukan:** Tidak ada perubahan kode aplikasi maupun `db/schema.prisma`. Mengaudit spesifikasi (`wf27`, `wf29`, `wf12`, `wf13`) dan implementasi (`policy-ref.ts`, `demo-referral-bootstrap.ts`, `demo-bootstrap.ts`, `availability-engine.ts`, `foundation.ts`, `level2-quota.ts`, `level3.ts`, beserta view terkait) untuk mengklarifikasi seluruh 9 poin QA: 7 poin terkonfirmasi sesuai rancangan & data skenario DEMO (bukan bug), sedangkan 2 poin terkait ketiadaan badge "Selesai" di kartu luar Level 2 & Level 3 terkonfirmasi sebagai masukan UX yang valid karena API & kartu Level 2/3 belum menyertakan `progressBySlug` seperti Level 1.
+- **Status verifikasi:** Seluruh 9 poin dicocokkan langsung ke kode sumber dan dokumen fitur terkait; hanya `project/prompt-log.md` yang diperbarui dan `git diff --check` bersih.
+
+
+## 2026-12-21 — Indikator Progres & Badge "Selesai" di Katalog Level 2 & Level 3 (Poin 7 & 8 QA)
+
+- **Prompt pengguna:** `Tindaklanjuti` (menindaklanjuti Poin 7 & 8 dari klarifikasi laporan QA terkait ketiadaan badge "Selesai" di kartu luar Level 2 dan Level 3).
+- **Perubahan yang dilakukan:**
+  - Tidak mengubah `db/schema.prisma` (`provider = "postgresql"` tetap utuh) maupun route di `app/`.
+  - Membuat [learning-progress.ts](file:///c:/OrcaPedia/shared/lib/learning-progress.ts) berisi `buildUnitProgressBySlug()` yang memprioritaskan `currentPublishedVersionId` agar versi lama tidak menimpa progres aktif.
+  - Memperbarui [level2-quota.ts](file:///c:/OrcaPedia/modules/intermediate_learning/api/level2-quota.ts) dan [level3.ts](file:///c:/OrcaPedia/modules/advanced_learning/api/level3.ts) untuk mengembalikan `progressBySlug` dari `UserLearningUnitProgress` (dengan urutan `lastActivityAt: "desc"`).
+  - Memperbarui [intermediate-learning-page.tsx](file:///c:/OrcaPedia/modules/intermediate_learning/views/intermediate-learning-page.tsx) untuk menampilkan pil ringkasan progres Level 2, badge `Selesai` / `Progres · XX%` (`.tabular-nums`) di kartu katalog dan dialog reader, label tombol kontekstual (`Buka lagi` / `Lanjutkan belajar`, tetap menjaga `Menunggu reset` / `Coba lagi nanti` saat kuota/layanan tertunda), label CTA kuis (`Lihat progres & hasil kuis`), serta auto-refresh saat `focus` / `visibilitychange`.
+  - Memperbarui [advanced-learning-page.tsx](file:///c:/OrcaPedia/modules/advanced_learning/views/advanced-learning-page.tsx) untuk menampilkan pil ringkasan progres Level 3 (disembunyikan saat `visitor`), badge `Selesai` / `Progres · XX%` (`.tabular-nums`) di kartu katalog dan halaman detail unit, judul blok kuis `Kuis unit · Selesai`, label tombol kontekstual (`Buka lagi` / `Lanjutkan belajar` / `Lihat unit`), label CTA kuis (`Lihat progres & hasil kuis`), reset `progressBySlug` saat unauthenticated, serta auto-refresh saat `focus` / `visibilitychange`.
+- **Status verifikasi:**
+  - Uji unit `buildUnitProgressBySlug` (`npx tsx`): **lulus** (`UNIT_TESTS_PASSED`).
+  - `git diff --stat db/schema.prisma`: kosong (tidak ada perubahan skema).
+  - `npx tsc --noEmit`: **lulus** (`exit 0`).
+  - `npm run build` (Next.js 16.5.3 Turbopack, dijalankan di luar sandbox karena kendala junction point Windows di sandbox): **lulus** (`exit 0`, `91/91` halaman statis; `/api/level-2/quota` dan `/api/level-3/units` dinamis `ƒ`).

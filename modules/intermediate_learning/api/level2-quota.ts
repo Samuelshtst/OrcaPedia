@@ -5,6 +5,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { ensureDemoCurriculumSeeded } from "@/shared/lib/demo-curriculum-bootstrap";
+import { buildUnitProgressBySlug } from "@/shared/lib/learning-progress";
 import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const LEVEL2_QUOTA_LIMIT = 3;
@@ -43,7 +44,7 @@ export async function handleGetLevel2Quota() {
 
   const subSnap = await getActiveSubscriptionSnapshot({ userId: ctx.user.id, now });
   const unlimited = subSnap.level2Unlimited;
-  const [activeWindow, level2Units] = await Promise.all([
+  const [activeWindow, level2Units, progressRows] = await Promise.all([
     prisma.learningLevel2QuotaWindow.findFirst({
       where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
       include: {
@@ -61,8 +62,21 @@ export async function handleGetLevel2Quota() {
       select: { id: true, slug: true, unitCode: true },
       orderBy: { unitCode: "asc" },
     }),
+    prisma.userLearningUnitProgress.findMany({
+      where: {
+        userId: ctx.user.id,
+        learningUnit: { levelCode: "LEVEL_2" },
+      },
+      orderBy: { lastActivityAt: "desc" },
+      include: {
+        learningUnit: {
+          select: { slug: true, currentPublishedVersionId: true },
+        },
+      },
+    }),
   ]);
 
+  const progressBySlug = buildUnitProgressBySlug(progressRows);
   const consumedUnitIds = activeWindow?.consumptions.map((c) => c.learningUnitId) ?? [];
   const consumedUnitSlugs =
     activeWindow?.consumptions.map((c) => c.learningUnit.slug) ?? [];
@@ -81,6 +95,7 @@ export async function handleGetLevel2Quota() {
     consumedUnitIds,
     consumedUnitSlugs,
     units: level2Units,
+    progressBySlug,
     windowExpiresAt: activeWindow?.windowExpiresAt?.toISOString() ?? null,
   });
 }

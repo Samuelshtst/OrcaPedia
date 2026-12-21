@@ -5,6 +5,10 @@ import { getCurrentSession, hasRole } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
 import { ensureDemoCurriculumSeeded } from "@/shared/lib/demo-curriculum-bootstrap";
+import {
+  buildUnitProgressBySlug,
+  type UnitProgressBadgeDTO,
+} from "@/shared/lib/learning-progress";
 import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const updatePreviewConfigSchema = z.object({
@@ -46,6 +50,7 @@ export async function handleListLevel3Units() {
   });
 
   const ownedSet = new Set<string>();
+  let progressBySlug: Record<string, UnitProgressBadgeDTO> = {};
   let hasPremium = false;
   let subscriptionSummary: {
     packageCode: string;
@@ -58,13 +63,26 @@ export async function handleListLevel3Units() {
   } | null = null;
 
   if (ctx) {
-    const [purchases, subSnap] = await Promise.all([
+    const [purchases, subSnap, progressRows] = await Promise.all([
       prisma.userLearningUnitPurchase.findMany({
         where: { userId: ctx.user.id, entitlementStatus: "ACTIVE" },
         select: { learningUnitId: true },
       }),
       getActiveSubscriptionSnapshot({ userId: ctx.user.id }),
+      prisma.userLearningUnitProgress.findMany({
+        where: {
+          userId: ctx.user.id,
+          learningUnit: { levelCode: "LEVEL_3" },
+        },
+        orderBy: { lastActivityAt: "desc" },
+        include: {
+          learningUnit: {
+            select: { slug: true, currentPublishedVersionId: true },
+          },
+        },
+      }),
     ]);
+    progressBySlug = buildUnitProgressBySlug(progressRows);
     purchases.forEach((p) => ownedSet.add(p.learningUnitId));
     hasPremium = subSnap.isPaidActive && subSnap.effectivePackageCode === "PREMIUM";
     subscriptionSummary = {
@@ -81,6 +99,7 @@ export async function handleListLevel3Units() {
   return NextResponse.json({
     ok: true,
     subscription: subscriptionSummary,
+    progressBySlug,
     units: units.map((u) => {
       const isRedeemedByPlus = Boolean(
         subscriptionSummary?.redeemedUnitCodes.includes(u.unitCode)

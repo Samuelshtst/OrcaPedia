@@ -96,6 +96,9 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
     isPrototype ? 2 : 0,
   );
   const [plusUnlockedUnits, setPlusUnlockedUnits] = useState<string[]>([]);
+  const [progressBySlug, setProgressBySlug] = useState<
+    Record<string, { status: string; progressPercent: number }>
+  >({});
   const [dialog, setDialog] = useState<PurchaseDialogState>(null);
   const [statusNotice, setStatusNotice] = useState<string>("");
   const articleSectionRef = useRef<HTMLElement | null>(null);
@@ -108,6 +111,22 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
       setPlusCreditsRemaining(loadPlusCreditsFromStorage());
       setPlusUnlockedUnits(loadPlusUnlockedUnitsFromStorage());
     }
+
+    const refreshLevel3Progress = async () => {
+      try {
+        const res = await fetch("/api/level-3/units", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const l3Data = (await res.json()) as {
+          ok?: boolean;
+          progressBySlug?: Record<string, { status: string; progressPercent: number }>;
+        };
+        if (!cancelled && l3Data?.ok) {
+          setProgressBySlug(l3Data.progressBySlug ?? {});
+        }
+      } catch {
+        // Biarkan progres terakhir bila gangguan jaringan sementara
+      }
+    };
 
     const syncFromDb = async () => {
       try {
@@ -122,6 +141,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
         if (sessionRes.ok) {
           const sData = (await sessionRes.json()) as { authenticated?: boolean };
           if (!sData?.authenticated) {
+            setProgressBySlug({});
             setScenario("visitor");
             return;
           }
@@ -130,6 +150,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
         if (l3Res.ok) {
           const l3Data = (await l3Res.json()) as {
             ok?: boolean;
+            progressBySlug?: Record<string, { status: string; progressPercent: number }>;
             subscription?: {
               packageCode?: string;
               isPaidActive?: boolean;
@@ -138,23 +159,26 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
               redeemedUnitCodes?: string[];
             } | null;
           };
-          if (!cancelled && l3Data?.ok && l3Data.subscription) {
-            const sub = l3Data.subscription;
-            let mapped: UserPackageScenario = "FREE";
-            if (sub.effectiveStatus === "EXPIRED") {
-              mapped = "BASIC_EXPIRED";
-            } else if (sub.isPaidActive && sub.packageCode === "PREMIUM") {
-              mapped = "PREMIUM_ACTIVE";
-            } else if (sub.isPaidActive && sub.packageCode === "PLUS") {
-              const credits = sub.plusCreditsRemaining ?? 0;
-              mapped = credits > 0 ? "PLUS_WITH_CREDITS" : "PLUS_NO_CREDITS";
-              setPlusCreditsRemaining(credits);
-            } else if (sub.isPaidActive && sub.packageCode === "BASIC") {
-              mapped = "BASIC_ACTIVE";
-            }
-            setScenario(mapped);
-            if (Array.isArray(sub.redeemedUnitCodes) && sub.redeemedUnitCodes.length > 0) {
-              setPlusUnlockedUnits(sub.redeemedUnitCodes);
+          if (!cancelled && l3Data?.ok) {
+            setProgressBySlug(l3Data.progressBySlug ?? {});
+            if (l3Data.subscription) {
+              const sub = l3Data.subscription;
+              let mapped: UserPackageScenario = "FREE";
+              if (sub.effectiveStatus === "EXPIRED") {
+                mapped = "BASIC_EXPIRED";
+              } else if (sub.isPaidActive && sub.packageCode === "PREMIUM") {
+                mapped = "PREMIUM_ACTIVE";
+              } else if (sub.isPaidActive && sub.packageCode === "PLUS") {
+                const credits = sub.plusCreditsRemaining ?? 0;
+                mapped = credits > 0 ? "PLUS_WITH_CREDITS" : "PLUS_NO_CREDITS";
+                setPlusCreditsRemaining(credits);
+              } else if (sub.isPaidActive && sub.packageCode === "BASIC") {
+                mapped = "BASIC_ACTIVE";
+              }
+              setScenario(mapped);
+              if (Array.isArray(sub.redeemedUnitCodes) && sub.redeemedUnitCodes.length > 0) {
+                setPlusUnlockedUnits(sub.redeemedUnitCodes);
+              }
             }
           }
         }
@@ -212,14 +236,41 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
     };
 
     void syncFromDb();
+
+    const onFocus = () => {
+      void refreshLevel3Progress();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshLevel3Progress();
+      }
+    };
+
+    if (!isPrototype) {
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+
     return () => {
       cancelled = true;
+      if (!isPrototype) {
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
     };
   }, [isPrototype]);
 
   const selectedUnit = unitSlug
     ? advancedLearningUnits.find((unit) => unit.slug === unitSlug)
     : undefined;
+
+  const completedLevel3Count = useMemo(
+    () =>
+      advancedLearningUnits.filter(
+        (unit) => progressBySlug[unit.slug]?.status === "COMPLETED",
+      ).length,
+    [progressBySlug],
+  );
 
   const activeLibraryCount = useMemo(
     () => purchases.filter((item) => item.entitlementStatus === "ACTIVE").length,
@@ -378,6 +429,11 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
     const offer = getActiveOfferForUnit(selectedUnit.id, condition);
     const isUnlockedByPlus = plusUnlockedUnits.includes(selectedUnit.id);
     const hasFullAccess = isUnitOpenForUser(selectedUnit.id);
+    const selectedUnitProg =
+      scenario !== "visitor" ? progressBySlug[selectedUnit.slug] : undefined;
+    const selectedUnitCompleted = selectedUnitProg?.status === "COMPLETED";
+    const selectedUnitInProgress =
+      Boolean(selectedUnitProg) && !selectedUnitCompleted;
     const showMobileStickyBuyBar =
       scenario === "BASIC_ACTIVE" &&
       !activePurchase &&
@@ -698,6 +754,16 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                     Preview saja
                   </span>
                 )}
+                {selectedUnitCompleted ? (
+                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-3 text-xs font-semibold text-[#0D9488]">
+                    <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                    Selesai · 100%
+                  </span>
+                ) : selectedUnitInProgress ? (
+                  <span className="inline-flex min-h-9 items-center rounded-full bg-[#F1F5F9] px-3 text-xs font-semibold tabular-nums text-[#475569]">
+                    Progres · {Math.round(selectedUnitProg!.progressPercent)}%
+                  </span>
+                ) : null}
               </div>
 
               <p className="mt-5 text-sm font-semibold text-[#0D9488]">
@@ -903,7 +969,11 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                   )}
                   <div>
                     <h2 id="quiz-title" className="font-heading font-bold">
-                      {hasFullAccess ? "Kuis unit tersedia" : "Kuis unit terkunci"}
+                      {selectedUnitCompleted
+                        ? "Kuis unit · Selesai"
+                        : hasFullAccess
+                          ? "Kuis unit tersedia"
+                          : "Kuis unit terkunci"}
                     </h2>
                     <p className="mt-1 text-sm leading-6 text-[#475569]">
                       {hasFullAccess
@@ -915,7 +985,9 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                         href={`/belajar/progres/${selectedUnit.slug}`}
                         className="mt-3 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0B7F75]"
                       >
-                        Kerjakan kuis &amp; catat progres
+                        {selectedUnitCompleted
+                          ? "Lihat progres & hasil kuis"
+                          : "Kerjakan kuis & catat progres"}
                         <ArrowRight className="h-4 w-4" strokeWidth={2} />
                       </Link>
                     )}
@@ -1079,6 +1151,12 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
             <p className="mt-2 text-sm text-[#475569]">
               Satu unit = satu pembelian atau satu kredit, termasuk artikel dan video di dalamnya.
             </p>
+            {!isPrototype && scenario !== "visitor" && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold tabular-nums text-[#0D9488]">
+                <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                Progres Level 3 Anda: {completedLevel3Count} dari {advancedLearningUnits.length} unit selesai
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -1197,6 +1275,10 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                 item.entitlementStatus === "ACTIVE",
             );
             const unitOpen = isUnitOpenForUser(unit.id);
+            const unitProg =
+              scenario !== "visitor" ? progressBySlug[unit.slug] : undefined;
+            const isCompleted = unitProg?.status === "COMPLETED";
+            const isInProgress = Boolean(unitProg) && !isCompleted;
 
             return (
               <article
@@ -1239,15 +1321,27 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                 <p className="mt-2 flex-1 text-sm leading-6 text-[#475569]">
                   {unit.summary}
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-[#475569]">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock3 className="h-3.5 w-3.5" strokeWidth={2} />±
-                    {unit.durationMinutes} menit
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <BookOpen className="h-3.5 w-3.5" strokeWidth={2} />
-                    {unit.hasVideo ? "Artikel + video" : "Artikel"}
-                  </span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock3 className="h-3.5 w-3.5" strokeWidth={2} />±
+                      {unit.durationMinutes} menit
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <BookOpen className="h-3.5 w-3.5" strokeWidth={2} />
+                      {unit.hasVideo ? "Artikel + video" : "Artikel"}
+                    </span>
+                  </div>
+                  {isCompleted ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0D9488]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0D9488]">
+                      <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                      Selesai
+                    </span>
+                  ) : isInProgress ? (
+                    <span className="inline-flex shrink-0 items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#475569]">
+                      Progres · {Math.round(unitProg!.progressPercent)}%
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-2 text-xs leading-5 text-[#475569]">
                   {unit.previewEnabled
@@ -1262,7 +1356,13 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                   href={`/belajar/level-3/${unit.slug}`}
                   className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0D9488] px-4 text-sm font-semibold text-[#0D9488] transition hover:bg-[#0D9488] hover:text-white"
                 >
-                  {unitOpen ? "Buka unit" : "Lihat unit"}
+                  {!unitOpen
+                    ? "Lihat unit"
+                    : isCompleted
+                      ? "Buka lagi"
+                      : isInProgress
+                        ? "Lanjutkan belajar"
+                        : "Buka unit"}
                   <ArrowRight className="h-4 w-4" strokeWidth={2} />
                 </Link>
               </article>
