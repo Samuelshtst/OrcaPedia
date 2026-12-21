@@ -632,3 +632,13 @@
   - `npx prisma generate --schema db/schema.prisma`: lulus (`EXIT: 0`).
   - `npx tsc --noEmit`: lulus (`EXIT: 0`).
   - `npm run build` (Next.js 16.5.3 Turbopack, dijalankan di luar sandbox karena pembatasan NTFS junction Windows pada sandbox): lulus (`EXIT: 0`, `98/98` halaman statis & seluruh route API dinamis termasuk `/api/education/articles` dan `/api/education/videos`).
+
+
+## 2026-12-21 — Pengujian E2E Live Deployment (`https://orca-pedia.vercel.app/`)
+
+- **Prompt pengguna:** `https://orca-pedia.vercel.app/ Tes websitenya dengan akun baru, beri tahu saya kredensialnya. Lalu, tes websitenya sampai selesai proses pembelajaran` (disertai alamat remote debugging Chrome `127.0.0.1:9222`).
+- **Perubahan yang dilakukan:** Tidak ada perubahan kode aplikasi. Melakukan pengujian end-to-end melalui browser Chrome terisolasi (`test_orca_pedia`) dengan akun uji baru (`budi.orca.test20261221@example.com` / `OrcaTest2026!`) dari landing page, registrasi & OTP demo (`123456`), login, asesmen profil risiko (`RPA-482910`), hingga penyelesaian penuh unit pembelajaran **LU-01: Pengertian dan tujuan reksa dana** (`/belajar/progres/pengertian-dan-tujuan`), serta pengecekan sinkronisasi di `/dashboard`, `/foundation`, dan `/my-library`.
+- **Status verifikasi:**
+  - Registrasi, OTP demo, login (`POST /api/auth/login` 200), dan 1 unit penuh **LU-01** berhasil diselesaikan 100% (3/3 komponen wajib: Artikel 100%, Video 216/240 detik = 90%, Kuis mini 2/2 benar / Attempt #1; status `Unit selesai pada 21 Des 2026`). Tidak ada error 404/500 atau JS console error.
+  - Ditemukan 5 temuan bug/kendala: (1) **[Tinggi]** progres LU-01 (`localStorage`) & hasil asesmen tidak tersinkronisasi ke `/dashboard` (tetap `0% / 0 dari 5 materi` dan `Asesmen profil risiko belum selesai` setelah reload); (2) **[Sedang]** `/hasil-profil` menampilkan hasil profil **Konservatif** & **Belum Siap Berinvestasi** yang tidak sesuai jawaban (*hardcoded*); (3) **[Sedang]** inkonsistensi akun baru di `/foundation` (`LU-01`/`LU-02` sudah `Sudah dibuka`) dan `/my-library` (badge `Basic` & 4 pembelian demo *hardcoded*); (4) **[Minor UI]** lingkaran progres unit menampilkan `100%` sebelum `Tandai Selesai` diklik pada artikel; (5) **[Minor Aksesibilitas]** 4 form field tanpa `id`/`name` di `/` dan elemen `radio` bersarang di `/asesmen`.
+
