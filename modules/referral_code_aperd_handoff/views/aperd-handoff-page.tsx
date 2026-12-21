@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 import type {
@@ -548,14 +549,16 @@ export function AperdHandoffPage({
               Pemeriksaan kelayakan, transparansi data pribadi, dan penerbitan tautan sekali pakai menuju mitra APERD resmi.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowSimPanel((v) => !v)}
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            <span>Panel Simulasi ({prototypeMode ? "Aktif" : "Data DB"})</span>
-          </button>
+          {isPrototypeMode() && (
+            <button
+              type="button"
+              onClick={() => setShowSimPanel((v) => !v)}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>Panel Simulasi ({prototypeMode ? "Aktif" : "Data DB"})</span>
+            </button>
+          )}
         </div>
 
         {/* Panel Simulasi collapsible (khusus demo/mockup WF-29) */}

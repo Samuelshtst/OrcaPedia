@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, BadgeCheck, Clock, Info } from "lucide-react";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type { CatalogueDataMode } from "@prisma/client";
 import type { GroupFreshnessStatus } from "../types/product-detail";
 
@@ -25,6 +26,7 @@ export function CategoryBadge({ label }: { label: string }) {
 
 export function DataModeBadge({ mode }: { mode: CatalogueDataMode }) {
   if (mode === "DEMO") {
+    if (!isPrototypeMode()) return null;
     return (
       <span className="inline-flex items-center rounded-md bg-[#F59E0B] px-2.5 py-1 text-xs font-semibold text-[#0F172A]">
         DEMO / SIMULASI

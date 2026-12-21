@@ -17,6 +17,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { formatRupiah } from "@/shared/lib/format";
 import { formatDateWib } from "../lib/calendar-month";
 import type {
@@ -106,7 +107,7 @@ export function SubscriptionLifecyclePage() {
 
   const context = useMemo(() => {
     if (!rawContext) return null;
-    if (!rawContext.isDemoMode || scenario === "LIVE_DB") return rawContext;
+    if (!isPrototypeMode() || !rawContext.isDemoMode || scenario === "LIVE_DB") return rawContext;
     return applyDemoScenarioPreview(rawContext, scenario);
   }, [rawContext, scenario]);
 
@@ -329,7 +330,7 @@ export function SubscriptionLifecyclePage() {
             <p>
               Parameter URL tidak mengaktifkan paket secara otomatis. Status
               langganan di bawah ini selalu dibaca langsung dari verifikasi
-              server OrcaPedia (PB-20).
+              server OrcaPedia.
             </p>
           </div>
         )}

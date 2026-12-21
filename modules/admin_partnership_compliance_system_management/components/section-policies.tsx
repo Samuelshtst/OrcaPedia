@@ -184,7 +184,7 @@ export function SectionPolicies({
               Riwayat Consent Pengguna (Read-Only)
             </h2>
             <p className="mt-0.5 text-xs text-[#475569]">
-              Catatan consent dimiliki PB-02/PB-04. Admin tidak dapat mengubah atau menghapusnya;
+              Catatan consent bersifat append-only. Admin tidak dapat mengubah atau menghapusnya;
               koreksi dibuat sebagai catatan baru oleh pengguna.
             </p>
           </div>

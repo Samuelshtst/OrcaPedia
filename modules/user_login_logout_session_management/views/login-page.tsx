@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 type LoginBanner = "ended" | "required" | "pending" | "suspended" | null;
 
@@ -13,6 +14,7 @@ type LoginPageProps = {
 };
 
 export function LoginPage({ initialBanner = null }: LoginPageProps) {
+  const isPrototype = isPrototypeMode();
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -134,7 +136,7 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
           </ul>
         </div>
         <p className="relative z-10 max-w-md text-xs leading-relaxed text-slate-300">
-          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek. Saat ini berada dalam tahap pengembangan dan mode demo interaktif.
         </p>
       </aside>
 
@@ -144,7 +146,9 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
             <div className="lg:hidden">
               <BrandLogo />
             </div>
-            <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">MODE DEMO</span>
+            {isPrototype && (
+              <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">MODE DEMO</span>
+            )}
           </header>
 
           {banner && (
@@ -238,17 +242,43 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
           </p>
 
           <details className="mt-8 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2">
-            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Akun Seed Database (skenario uji)</summary>
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">
+              {isPrototype ? "Akun Seed Database (skenario uji)" : "Masuk Cepat Akun Contoh"}
+            </summary>
             <div className="grid gap-2 pb-2 pt-1 text-xs text-[#475569]">
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("raka@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Aktif (DB): <b>raka@orcapedia.id</b> / <code>OrcaBelajar1!</code></button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("admin@orcapedia.id"); setPassword("OrcaAdmin1!"); }}>Admin (DB): <b>admin@orcapedia.id</b> / <code>OrcaAdmin1!</code></button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("pending@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Menunggu Verifikasi (DB): <b>pending@orcapedia.id</b></button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("suspended@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Ditangguhkan (DB): <b>suspended@orcapedia.id</b></button>
-              <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("gagal@orcapedia.id")}>Simulasi Gagal Sistem: <b>gagal@orcapedia.id</b></button>
+              <button
+                type="button"
+                className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left transition hover:border-[#0D9488] hover:bg-[#F9FAFB]"
+                onClick={() => { setIdentifier("raka@orcapedia.id"); setPassword("OrcaBelajar1!"); }}
+              >
+                {isPrototype ? (
+                  <>Aktif (DB): <b>raka@orcapedia.id</b> / <code>OrcaBelajar1!</code></>
+                ) : (
+                  <>Akun Pengguna — <b>Raka Pratama</b> (<code>raka@orcapedia.id</code>)</>
+                )}
+              </button>
+              <button
+                type="button"
+                className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left transition hover:border-[#0D9488] hover:bg-[#F9FAFB]"
+                onClick={() => { setIdentifier("admin@orcapedia.id"); setPassword("OrcaAdmin1!"); }}
+              >
+                {isPrototype ? (
+                  <>Admin (DB): <b>admin@orcapedia.id</b> / <code>OrcaAdmin1!</code></>
+                ) : (
+                  <>Akun Admin — <b>Admin OrcaPedia</b> (<code>admin@orcapedia.id</code>)</>
+                )}
+              </button>
+              {isPrototype && (
+                <>
+                  <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("pending@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Menunggu Verifikasi (DB): <b>pending@orcapedia.id</b></button>
+                  <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => { setIdentifier("suspended@orcapedia.id"); setPassword("OrcaBelajar1!"); }}>Ditangguhkan (DB): <b>suspended@orcapedia.id</b></button>
+                  <button type="button" className="min-h-12 rounded-lg border border-[#E2E8F0] px-3 text-left" onClick={() => setIdentifier("gagal@orcapedia.id")}>Simulasi Gagal Sistem: <b>gagal@orcapedia.id</b></button>
+                </>
+              )}
             </div>
           </details>
           <footer className="mt-10 border-t border-[#E2E8F0] pt-5 text-xs leading-relaxed text-[#475569] lg:hidden">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek. Saat ini berada dalam tahap pengembangan dan mode demo interaktif.
           </footer>
         </div>
       </section>

@@ -17,6 +17,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
   formatIndonesianDate,
   formatRupiah,
@@ -39,6 +40,7 @@ type LibraryViewMode =
   | "loading";
 
 export function MyLibraryPage() {
+  const isPrototype = isPrototypeMode();
   const [purchases, setPurchases] = useState<UserLearningUnitPurchase[]>(
     initialSimulatedPurchases,
   );
@@ -121,7 +123,7 @@ export function MyLibraryPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-[#0D9488]">
-              PB-16 · Kepemilikan Satuan
+              Kepemilikan Satuan
             </p>
             <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               My Library
@@ -130,13 +132,16 @@ export function MyLibraryPage() {
               Materi Level 3 yang Anda beli satuan. Akses Premium dan kredit Plus tidak tampil di sini.
             </p>
           </div>
-          <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
-            <FlaskConical className="h-4 w-4 text-[#F59E0B]" strokeWidth={2} />
-            Data simulasi
-          </span>
+          {isPrototype && (
+            <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
+              <FlaskConical className="h-4 w-4 text-[#F59E0B]" strokeWidth={2} />
+              Data simulasi
+            </span>
+          )}
         </div>
 
         {/* Prototype State Switcher for My Library (WF-16 F1 / §6.3) */}
+        {isPrototype && (
         <section
           aria-label="Simulasi kondisi My Library"
           className="mt-5 rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4"
@@ -170,6 +175,7 @@ export function MyLibraryPage() {
             ))}
           </div>
         </section>
+        )}
 
         {/* Subscription Expired Banner (AC-32 / AF-10 — Teal, reassuring) */}
         {isSubscriptionExpiredBanner && viewMode !== "error" && (
@@ -434,7 +440,7 @@ export function MyLibraryPage() {
                               <strong className="tabular-nums text-[#0F172A]">
                                 {item.sourceOrderId}
                               </strong>{" "}
-                              ke layanan dukungan OrcaPedia (simulasi) untuk informasi pemulihan akses atau kebijakan penanganan.
+                              ke layanan dukungan OrcaPedia untuk informasi pemulihan akses atau kebijakan penanganan.
                             </p>
                           )}
                         </div>
@@ -476,7 +482,7 @@ export function MyLibraryPage() {
             strokeWidth={2}
           />
           <p>
-            My Library hanya menampilkan kepemilikan satuan dari pembelian yang telah terverifikasi server (PB-16). Akses berbasis langganan Premium maupun kredit Plus tidak dicatat sebagai kepemilikan permanen.
+            My Library hanya menampilkan kepemilikan satuan dari pembelian yang telah terverifikasi. Akses berbasis langganan Premium maupun kredit Plus tidak dicatat sebagai kepemilikan permanen.
           </p>
         </div>
       </main>

@@ -23,6 +23,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import { FoundationEditorialPanel } from "@/modules/foundation_learning/components/foundation-editorial-panel";
 import { foundationModules, foundationUnits } from "@/modules/foundation_learning/data/foundation-learning";
 import type { FoundationFormat } from "@/modules/foundation_learning/types/foundation-learning";
@@ -73,7 +75,11 @@ export function FoundationLearningPage({
     (!learningPathOnly || unit.inLearningPath),
   ), [formatFilter, learningPathOnly]);
 
-  const isStaff = scenario === "content-manager" || scenario === "reviewer";
+  const isPrototype = isPrototypeMode();
+  const { isStaff: sessionIsStaff } = useAuthSession();
+  const isStaff = isPrototype
+    ? scenario === "content-manager" || scenario === "reviewer"
+    : sessionIsStaff;
   const banner = scenario === "anonymous"
     ? "Anda bisa membaca seluruh materi Level 1 tanpa akun."
     : scenario === "expired"

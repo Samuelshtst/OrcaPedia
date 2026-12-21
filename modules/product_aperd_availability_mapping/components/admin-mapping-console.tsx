@@ -332,7 +332,7 @@ export function AdminMappingConsole({
                         : "CONFIRMED_NOT_AVAILABLE",
                     reasonCode: "EVIDENCE_VERIFIED",
                     reviewNotes:
-                      "Disetujui berdasarkan bukti; berlaku 90 hari (simulasi).",
+                      "Disetujui berdasarkan bukti; berlaku 90 hari.",
                     primarySourceRefId: d.sources[0]?.sourceRefId ?? null,
                     dataAsOf: d.sources[0]?.dataAsOf ?? null,
                     retrievedAt: "2026-12-19T00:00:00.000Z",

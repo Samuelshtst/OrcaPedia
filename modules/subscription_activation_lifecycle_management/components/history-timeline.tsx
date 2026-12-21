@@ -18,8 +18,8 @@ const EVENT_LABELS: Record<string, string> = {
 };
 
 const SOURCE_LABELS: Record<string, string> = {
-  PB02_EVENT: "Aktivasi Akun (PB-02)",
-  PB17_COMMAND: "Pemenuhan Pesanan (PB-17)",
+  PB02_EVENT: "Aktivasi Akun",
+  PB17_COMMAND: "Pemenuhan Pesanan",
   LIFECYCLE_WORKER: "Sistem Masa Berlaku",
   ADMIN: "Administrator Berwenang",
   RECONCILIATION: "Rekonsiliasi Sistem",

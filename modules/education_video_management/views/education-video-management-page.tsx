@@ -40,6 +40,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import { createDemoVideos } from "@/modules/education_video_management/data/demo-videos";
 import type {
   EducationVideo,
@@ -238,7 +240,7 @@ function defaultEditorValues(version?: EducationVideoVersion): EditorValues {
       .map((cue) => `${formatDuration(cue.timeSeconds)} | ${cue.text}`)
       .join("\n") ?? "",
     isSponsored: version?.isSponsored ?? false,
-    sponsorName: version?.sponsorName ?? "Mitra Edukasi (simulasi)",
+    sponsorName: version?.sponsorName ?? "Mitra Edukasi",
     sponsorDisclosureReference: version?.sponsorDisclosureReference ?? "",
     sponsorDisclosureApproved: version?.sponsorDisclosureApproved ?? false,
   };
@@ -317,6 +319,8 @@ export function EducationVideoManagementPage({
   view: PageView;
   slug?: string;
 }) {
+  const isPrototype = isPrototypeMode();
+  const auth = useAuthSession();
   const router = useRouter();
   const [videos, setVideos] = useState<EducationVideo[]>(() => createDemoVideos());
   const [scenario, setScenario] = useState<Scenario>("anonymous");
@@ -407,9 +411,13 @@ export function EducationVideoManagementPage({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [dialog]);
 
-  const isLoggedIn = scenario !== "anonymous";
-  const isStaff = scenario === "content-manager" || scenario === "reviewer";
-  const isContentManager = scenario === "content-manager";
+  const isLoggedIn = isPrototype ? scenario !== "anonymous" : auth.authenticated || scenario !== "anonymous";
+  const isStaff = isPrototype
+    ? scenario === "content-manager" || scenario === "reviewer"
+    : auth.isStaff;
+  const isContentManager = isPrototype
+    ? scenario === "content-manager"
+    : auth.user?.role === "CONTENT_MANAGER" || auth.user?.role === "ADMIN";
   const isPremium = scenario === "premium";
   const visibleTopics = educationTopics.filter((topic: EducationTopic) => topic.active);
   const activeVideo = view === "detail"
@@ -461,10 +469,10 @@ export function EducationVideoManagementPage({
         };
       }));
       setAuditEntries((entries) => [
-        ...processingIds.map((id) => `${formatTime()} · Pemrosesan aset selesai (simulasi) · ${id} · sistem`),
+        ...processingIds.map((id) => `${formatTime()} · Pemrosesan aset selesai · ${id} · sistem`),
         ...entries,
       ].slice(0, 8));
-      setToast("Simulasi pemrosesan selesai. Aset berstatus siap; tidak ada berkas yang diunggah.");
+      setToast("Pemrosesan selesai. Aset berstatus siap tayang.");
     }, 1900);
     return () => {
       window.clearTimeout(updateProgress);
@@ -714,7 +722,7 @@ export function EducationVideoManagementPage({
         topicCode,
         level,
         mediaStatus: "PENDING",
-        authorName: "Content Manager (simulasi)",
+        authorName: "Content Manager",
         updatedAt: now,
         isSponsored,
         sponsorName: isSponsored ? sponsorName : undefined,
@@ -728,13 +736,13 @@ export function EducationVideoManagementPage({
         id,
         videoCode,
         slug,
-        ownerName: "Content Manager (simulasi)",
+        ownerName: "Content Manager",
         archived: false,
         versions: [newVersion],
       };
       setVideos((items) => [newVideo, ...items]);
       recordAudit(videoCode, "Video dibuat sebagai draft");
-      setToast("Draft tersimpan. Simulasikan unggahan aset sebelum mengajukan review.");
+      setToast("Draft tersimpan. Proses aset media sebelum mengajukan review.");
     }
     setDialog(null);
     setEditorError("");
@@ -768,12 +776,12 @@ export function EducationVideoManagementPage({
       versions: item.versions.map((itemVersion) => itemVersion.versionNumber !== version.versionNumber ? itemVersion : {
         ...itemVersion,
         status: "IN_REVIEW",
-        reviewerName: "Reviewer Edukasi (simulasi)",
+        reviewerName: "Reviewer Edukasi",
         updatedAt: new Date().toISOString().slice(0, 10),
       }),
     }));
     recordAudit(video.videoCode, "Versi diajukan untuk review");
-    setToast("Versi diajukan ke reviewer (simulasi).");
+    setToast("Versi diajukan ke reviewer.");
   }
 
   function openReview(video: EducationVideo, version: EducationVideoVersion) {
@@ -805,7 +813,7 @@ export function EducationVideoManagementPage({
       versions: item.versions.map((itemVersion) => itemVersion.versionNumber !== version.versionNumber ? itemVersion : {
         ...itemVersion,
         status: approve ? "APPROVED" : "REJECTED",
-        reviewerName: "Reviewer Edukasi (simulasi)",
+        reviewerName: "Reviewer Edukasi",
         reviewNotes: approve ? undefined : reviewNote.trim(),
         updatedAt: new Date().toISOString().slice(0, 10),
       }),
@@ -831,7 +839,7 @@ export function EducationVideoManagementPage({
       return;
     }
     if (version.hasExternalMedia && version.sources.some((source) => !source.verified)) {
-      setToast("Publikasi diblokir: hak media eksternal harus diverifikasi PB-30.");
+      setToast("Publikasi diblokir: hak media eksternal harus diverifikasi.");
       return;
     }
 
@@ -871,7 +879,7 @@ export function EducationVideoManagementPage({
       durationSeconds: undefined,
       mediaStatus: "PENDING",
       processingProgress: undefined,
-      authorName: "Content Manager (simulasi)",
+      authorName: "Content Manager",
       reviewerName: undefined,
       reviewNotes: undefined,
       publishedAt: undefined,
@@ -895,7 +903,7 @@ export function EducationVideoManagementPage({
   function simulateUpload(video: EducationVideo) {
     const version = currentVersion(video);
     if (version.mediaStatus !== "PENDING" && version.mediaStatus !== "FAILED") {
-      setToast("Simulasi pemrosesan hanya tersedia untuk aset yang menunggu atau gagal.");
+      setToast("Pemrosesan hanya tersedia untuk aset yang menunggu atau gagal.");
       return;
     }
     setVideos((items) => items.map((item) => item.id !== video.id ? item : {
@@ -906,8 +914,8 @@ export function EducationVideoManagementPage({
         processingProgress: 25,
       }),
     }));
-    recordAudit(video.videoCode, "Pemrosesan aset dimulai (simulasi)");
-    setToast("Pemrosesan media disimulasikan. Tidak ada berkas yang diunggah ke provider.");
+    recordAudit(video.videoCode, "Pemrosesan aset dimulai");
+    setToast("Pemrosesan media dimulai.");
   }
 
   function archiveVideo(video: EducationVideo) {
@@ -1002,7 +1010,7 @@ export function EducationVideoManagementPage({
             </button>
           ) : (
             <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#475569] sm:inline-flex">
-              {isStaff ? `${isContentManager ? "Content Manager" : "Reviewer"} (simulasi)` : isPremium ? "Premium demo" : "Free demo"}
+              {isStaff ? `${isContentManager ? "Content Manager" : "Reviewer"}` : isPremium ? "Premium" : "Free"}
             </span>
           )
         }
@@ -1303,7 +1311,7 @@ export function EducationVideoManagementPage({
             {sponsorReferenceVisible && (
               <div className="mt-5 rounded-xl border border-[#F59E0B]/40 bg-[#FFF9ED] p-4 text-sm leading-6 text-[#475569]">
                 <strong className="text-[#854D0E]">Materi sponsor.</strong> Video ini didukung oleh {activeVersion.sponsorName}. Dukungan sponsor tidak memengaruhi isi edukasi atau urutan katalog.
-                <span className="ml-1">Referensi disclosure: <span className="tabular-nums">{activeVersion.sponsorDisclosureReference}</span> (simulasi).</span>
+                <span className="ml-1">Referensi disclosure: <span className="tabular-nums">{activeVersion.sponsorDisclosureReference}</span>.</span>
               </div>
             )}
             {activeAccess === "full" && activeVersion.level === 2 && scenario !== "premium" && (
@@ -1432,7 +1440,7 @@ export function EducationVideoManagementPage({
 
         <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-          <p>Anda masuk sebagai <strong>{isContentManager ? "Content Manager" : "Reviewer"} (simulasi)</strong>. Role, audit log, sponsor disclosure, file storage, dan callback provider sebenarnya perlu layanan PB-30 serta backend.</p>
+          <p>Anda masuk sebagai <strong>{isContentManager ? "Content Manager" : "Reviewer"}</strong>.</p>
         </div>
 
         <div className="mt-5 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Filter status video">
@@ -1590,7 +1598,7 @@ export function EducationVideoManagementPage({
                 <textarea name="excerpt" defaultValue={editorValues.excerpt} maxLength={600} rows={3} required className="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2" />
               </label>
               <label className="block">
-                <span className="font-semibold">Subtitle / transkrip (simulasi)</span>
+                <span className="font-semibold">Subtitle / transkrip</span>
                 <textarea
                   name="subtitleCues"
                   defaultValue={editorValues.subtitleCues}

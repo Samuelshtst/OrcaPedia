@@ -25,6 +25,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type {
   BenefitLimitUnit,
   BenefitCode,
@@ -575,10 +576,12 @@ export function SubscriptionPackageManagementPage({
           <div className="pointer-events-none absolute -right-2 -top-14 h-48 w-48 rounded-full border border-[#0D9488]/10" />
           <div className="relative">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#F59E0B]/20 px-3 text-xs font-bold text-[#78350F]">
-                <FlaskConical className="h-4 w-4" strokeWidth={2} />
-                DATA SIMULASI
-              </span>
+              {isPrototypeMode() && (
+                <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#F59E0B]/20 px-3 text-xs font-bold text-[#78350F]">
+                  <FlaskConical className="h-4 w-4" strokeWidth={2} />
+                  DATA SIMULASI
+                </span>
+              )}
               <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3 text-xs font-medium tabular-nums text-[#475569]">
                 <BadgeCheck className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
                 Katalog versi {catalogVersion}, efektif{" "}
@@ -600,13 +603,13 @@ export function SubscriptionPackageManagementPage({
               <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
               <span>
                 Pembayaran pada halaman ini hanya untuk layanan belajar OrcaPedia,
-                bukan pembelian unit penyertaan reksa dana. Katalog ini adalah
-                simulasi dan belum terhubung ke layanan produksi.
+                bukan pembelian unit penyertaan reksa dana.
               </span>
             </p>
           </div>
         </section>
 
+        {isPrototypeMode() && (
         <section
           aria-label="Kontrol skenario simulasi"
           className="mt-4 grid gap-3 rounded-2xl border border-[#F59E0B]/40 bg-[#FFF9ED] p-4 md:grid-cols-[1fr_1fr_auto] md:items-center"
@@ -651,6 +654,7 @@ export function SubscriptionPackageManagementPage({
                 : "Harga, versi, dan checkout pada halaman ini berjalan dalam mode simulasi."}
             </p>
         </section>
+        )}
 
         {catalogScenario === "paid-unavailable" && (
           <div
@@ -1043,7 +1047,7 @@ export function SubscriptionPackageManagementPage({
               <>
                 <p className="mt-4 text-sm leading-6 text-[#475569]">
                   Harga paket {getPlan(dialog.code).name} berubah pada katalog
-                  simulasi ini. Tinjau harga terbaru sebelum melanjutkan.
+                  penawaran terbaru. Tinjau harga terbaru sebelum melanjutkan.
                 </p>
                 <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-[#E2E8F0] bg-[#F9FAFB] p-4">
                   <div>
@@ -1082,8 +1086,7 @@ export function SubscriptionPackageManagementPage({
               <>
                 <p className="mt-4 text-sm leading-6 text-[#475569]">
                   Perubahan ke paket {getPlan(dialog.code).name} berlaku pada
-                  akhir periode berjalan. Penjadwalan downgrade dikelola PB-20
-                  dan belum tersedia pada prototipe ini; tidak ada perubahan
+                  akhir periode berjalan. Penjadwalan downgrade belum tersedia saat ini; tidak ada perubahan
                   paket yang dibuat.
                 </p>
                 <div className="mt-5 flex justify-end">
@@ -1102,7 +1105,7 @@ export function SubscriptionPackageManagementPage({
                   <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
                   <p className="text-sm leading-6">
                     Pilihan {getPlan(dialog.code).name} disiapkan untuk alur
-                    PB-17 menggunakan referensi versi{" "}
+                    Halaman checkout menggunakan referensi versi{" "}
                     <code className="break-all text-xs">
                       {dialog.packageVersionId}
                     </code>
@@ -1111,7 +1114,7 @@ export function SubscriptionPackageManagementPage({
                 </div>
                 <p className="mt-3 text-sm leading-6 text-[#475569]">
                   Belum ada order, pembayaran, atau hak akses yang dibuat.
-                  Lanjutkan ke halaman Checkout (PB-17) untuk meninjau ringkasan
+                  Lanjutkan ke halaman Checkout untuk meninjau ringkasan
                   order dan mengonfirmasi transaksi.
                 </p>
                 <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

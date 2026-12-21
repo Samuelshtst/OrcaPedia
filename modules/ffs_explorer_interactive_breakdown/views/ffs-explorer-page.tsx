@@ -7,6 +7,7 @@ import { FileSearch, FlaskConical, Lock } from "lucide-react";
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { getComponentExplanation } from "../data/component-explanations";
 import {
   buildDemoExplorerContext,
@@ -350,7 +351,7 @@ export function FfsExplorerPage() {
             isDemoPreview: true,
             resolvedUrl: null,
             mimeType: "application/pdf",
-            note: "PRATINJAU SIMULASI — BUKAN DOKUMEN ASLI.",
+            note: "Pratinjau dokumen Fund Fact Sheet.",
           });
         }
         setDocModalLoading(false);
@@ -425,7 +426,7 @@ export function FfsExplorerPage() {
           </h1>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-[#475569]">
             FFS Explorer hanya dapat diakses oleh pengguna terdaftar dengan sesi
-            Orca FFS Lab (PB-21) yang aktif.
+            Orca FFS Lab yang aktif.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Link
@@ -577,7 +578,7 @@ export function FfsExplorerPage() {
                 tone="amber"
                 icon="wifi"
                 title="Data belum dapat dimuat"
-                body="Terjadi gangguan jaringan. Pilihan produk Anda tetap tersimpan. Kode rujukan: COR-7F3A (simulasi)."
+                body="Terjadi gangguan jaringan. Pilihan produk Anda tetap tersimpan."
                 action={
                   <button
                     type="button"
@@ -607,7 +608,7 @@ export function FfsExplorerPage() {
                 {/* Strip metadata snapshot */}
                 <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    {snapshotDetail.snapshot.isDemo ? (
+                    {(isPrototypeMode() && snapshotDetail.snapshot.isDemo) ? (
                       <ExplorerBadge label="SIMULASI" tone="amber" />
                     ) : null}
                     <ExplorerBadge
@@ -648,7 +649,7 @@ export function FfsExplorerPage() {
                   <p className="tabular-nums mt-2 text-xs text-[#475569]">
                     Sumber: {snapshotDetail.sourceDocument.documentTitle} · batas
                     kesegaran {snapshotDetail.snapshot.freshnessThresholdDays}{" "}
-                    hari {snapshotDetail.snapshot.isDemo ? "(simulasi)" : ""}
+                    hari {isPrototypeMode() && snapshotDetail.snapshot.isDemo ? "(simulasi)" : ""}
                   </p>
                 </div>
 
@@ -741,7 +742,7 @@ export function FfsExplorerPage() {
               </div>
             </div>
 
-            {(contextData?.isDemoMode ?? true) ? (
+            {(isPrototypeMode() && (contextData?.isDemoMode ?? true)) ? (
               <div className="rounded-2xl border border-dashed border-[#F59E0B] bg-[#F59E0B]/5 p-4">
                 <p className="flex items-center gap-2 text-xs font-bold text-[#92400E]">
                   <FlaskConical strokeWidth={2} className="h-4 w-4" />
@@ -871,7 +872,7 @@ export function FfsExplorerPage() {
         componentLabel={activeExplanation.label}
         onClose={() => setDocModalOpen(false)}
         onOpenNewTabToast={() =>
-          showToast("Simulasi: membuka dokumen sumber di tab baru")
+          showToast("Membuka dokumen sumber di tab baru")
         }
       />
 

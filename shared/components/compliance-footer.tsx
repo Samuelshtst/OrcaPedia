@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { isLiveLikeDemoMode } from "@/shared/lib/app-mode";
 import type { LayoutMaxWidth } from "./site-header";
 
 const MAX_W_CLASS: Record<LayoutMaxWidth, string> = {
@@ -23,6 +24,8 @@ export function ComplianceFooter({
   bottomClearanceClass = "",
   className = "mt-12",
 }: ComplianceFooterProps) {
+  const showDemoFootnote = isLiveLikeDemoMode();
+
   return (
     <footer className={`${className} bg-[#0F172A] text-[#CBD5E1]`.trim()}>
       <div
@@ -43,6 +46,13 @@ export function ComplianceFooter({
             berizin OJK. Kinerja masa lalu tidak menjamin kinerja masa depan.
           </p>
           {extraNote ? <div>{extraNote}</div> : null}
+          {showDemoFootnote ? (
+            <p className="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-[#94A3B8]">
+              Catatan: Platform OrcaPedia saat ini berada dalam tahap pengembangan
+              dan mode demo interaktif. Data produk, transaksi layanan, dan rujukan
+              APERD ditampilkan untuk keperluan demonstrasi.
+            </p>
+          ) : null}
         </div>
       </div>
     </footer>

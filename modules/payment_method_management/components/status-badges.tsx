@@ -1,6 +1,7 @@
 "use client";
 
 import { ShieldCheck } from "lucide-react";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type { PaymentMethodLifecycleStatus } from "../types/payment-method";
 import { formatRupiah } from "../data/payment-method-catalog";
 
@@ -37,6 +38,9 @@ export function StatusBadge({
 }
 
 export function DemoBadge({ compact = false }: { compact?: boolean }) {
+  if (!isPrototypeMode()) {
+    return null;
+  }
   return (
     <span
       className={`inline-flex items-center rounded bg-[#F59E0B] font-heading font-bold text-[#0F172A] ${

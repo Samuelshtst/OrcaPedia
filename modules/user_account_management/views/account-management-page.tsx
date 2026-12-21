@@ -16,6 +16,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { OtpInboxToast } from "@/shared/components/otp-inbox-toast";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 type ContactType = "email" | "phone";
 type ContactChangeStatus =
@@ -197,7 +199,7 @@ function maskContact(type: ContactType, value: string): string {
 }
 
 function formatDate(value: number | null): string {
-  if (value === null) return "Belum tersedia dalam sesi demo";
+  if (value === null) return isPrototypeMode() ? "Belum tersedia dalam sesi demo" : "Belum tersedia";
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "short",
@@ -222,6 +224,7 @@ function formatCountdown(seconds: number): string {
 }
 
 export function AccountManagementPage() {
+  const isPrototype = isPrototypeMode();
   const router = useRouter();
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const toastTimer = useRef<number | null>(null);
@@ -237,6 +240,7 @@ export function AccountManagementPage() {
   const [toast, setToast] = useState("");
   const [loading, setLoading] = useState(true);
   const [clock, setClock] = useState(0);
+  const [otpToastOpen, setOtpToastOpen] = useState(false);
 
   useEffect(() => {
     let activeSession: DemoSession | null = null;
@@ -422,7 +426,13 @@ export function AccountManagementPage() {
       setOtp(["", "", "", "", "", ""]);
       setErrors((current) => ({ ...current, contact: undefined, otp: undefined }));
       setNotice("");
-      showToast("Kode OTP demo: 123456. Produksi akan mengirim kode ke kontak baru.");
+      if (isPrototype) {
+        showToast("Kode OTP demo: 123456. Produksi akan mengirim kode ke kontak baru.");
+      } else {
+        showToast("Kode verifikasi telah dikirim ke kontak baru Anda.");
+        setOtpToastOpen(false);
+        window.setTimeout(() => setOtpToastOpen(true), 600);
+      }
       window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
     }
   };
@@ -510,7 +520,13 @@ export function AccountManagementPage() {
     });
     setOtp(["", "", "", "", "", ""]);
     setErrors((current) => ({ ...current, otp: undefined }));
-    showToast("Kode baru dibuat. Kode OTP demo: 123456.");
+    if (isPrototype) {
+      showToast("Kode baru dibuat. Kode OTP demo: 123456.");
+    } else {
+      showToast("Kode verifikasi baru telah dikirim.");
+      setOtpToastOpen(false);
+      window.setTimeout(() => setOtpToastOpen(true), 600);
+    }
     otpRefs.current[0]?.focus();
   };
 
@@ -723,7 +739,7 @@ export function AccountManagementPage() {
                     <div>
                       <dt className="text-xs font-medium text-[#475569]">Status akun</dt>
                       <dd className="mt-1 inline-flex min-h-8 items-center rounded-full bg-[#80CBC4]/20 px-3 text-sm font-semibold text-[#0F766E]">
-                        Aktif · Demo
+                        {isPrototype ? "Aktif · Demo" : "Aktif"}
                       </dd>
                     </div>
                     <div>
@@ -733,7 +749,7 @@ export function AccountManagementPage() {
                     <div>
                       <dt className="text-xs font-medium text-[#475569]">Kontak terverifikasi</dt>
                       <dd className="mt-2 text-sm">
-                        {account.contactVerifiedAt ? formatDate(account.contactVerifiedAt) : "Status riil tidak tersedia dalam demo"}
+                        {account.contactVerifiedAt ? formatDate(account.contactVerifiedAt) : isPrototype ? "Status riil tidak tersedia dalam demo" : "Terverifikasi"}
                       </dd>
                     </div>
                     <div>
@@ -746,8 +762,14 @@ export function AccountManagementPage() {
                 <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
                   <h2 className="font-heading text-lg font-bold">Profil risiko</h2>
                   <p className="mt-2 text-sm text-[#475569]">
-                    Ringkasan profil risiko dikelola di modul Profil Risiko. Data profil belum tersedia dalam sesi demo ini.
+                    Ringkasan profil risiko Anda dapat dilihat pada halaman Hasil Profil setelah menyelesaikan asesmen.
                   </p>
+                  <Link
+                    href="/hasil-profil"
+                    className="mt-3 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488] hover:underline"
+                  >
+                    Lihat Hasil Profil
+                  </Link>
                 </article>
               </section>
             )}
@@ -795,9 +817,11 @@ export function AccountManagementPage() {
                         </span>
                         .
                       </p>
-                      <p className="mt-2 text-xs text-[#92400E]">
-                        Mode demo: kode OTP simulasi <span className="tabular-nums font-semibold">123456</span>
-                      </p>
+                      {isPrototype && (
+                        <p className="mt-2 text-xs text-[#92400E]">
+                          Mode demo: kode OTP simulasi <span className="tabular-nums font-semibold">123456</span>
+                        </p>
+                      )}
 
                       <form className="mt-4" onSubmit={verifyContact}>
                         <div className="flex flex-wrap gap-2" aria-label="Kode verifikasi 6 digit">
@@ -917,7 +941,7 @@ export function AccountManagementPage() {
                     </form>
                   )}
                   <p className="mt-5 text-xs leading-relaxed text-[#475569]">
-                    Di produksi, kontak baru harus diverifikasi melalui OTP yang dikirim ke alamat tersebut. Mode demo ini tidak mengirim pesan dan tidak memeriksa benturan kontak selain contoh simulasi.
+                    Kontak baru harus diverifikasi melalui kode OTP 6 digit yang dikirim ke alamat tujuan sebelum menggantikan kontak utama Anda.
                   </p>
                 </article>
               </section>
@@ -1005,6 +1029,21 @@ export function AccountManagementPage() {
       </main>
 
       <ComplianceFooter />
+
+      {!isPrototype && pendingRequest && (
+        <OtpInboxToast
+          open={otpToastOpen}
+          channel={pendingRequest.contactType === "phone" ? "SMS" : "EMAIL"}
+          recipient={maskContact(pendingRequest.contactType, pendingRequest.contactValue)}
+          code={OTP_CODE}
+          onAutoFill={() => {
+            setOtp(OTP_CODE.split(""));
+            setErrors((current) => ({ ...current, otp: undefined }));
+            setOtpToastOpen(false);
+          }}
+          onDismiss={() => setOtpToastOpen(false)}
+        />
+      )}
 
       {toast && (
         <div

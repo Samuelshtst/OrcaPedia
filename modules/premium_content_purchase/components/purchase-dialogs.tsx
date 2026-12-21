@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { AdvancedLearningUnit } from "@/modules/advanced_learning/types/advanced-learning";
 import { formatRupiah } from "../data/premium-content-purchase";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type {
   CreatePurchaseIntentPayload,
   ReadPurchaseOfferResponse,
@@ -155,7 +156,7 @@ export function PurchaseDialogs({
               <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Penawaran</dt>
                 <dd className="text-right font-semibold text-[#0F172A]">
-                  v{dialog.offer.offerVersionNumber} (simulasi)
+                  v{dialog.offer.offerVersionNumber}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-3">
@@ -251,7 +252,7 @@ export function PurchaseDialogs({
                 </span>
               </div>
               <p className="mt-1 text-xs text-[#92400E]">
-                Versi penawaran lama tidak lagi berlaku. Konfirmasi ulang diperlukan sebelum purchase intent diteruskan ke PB-17.
+                Versi penawaran lama tidak lagi berlaku. Konfirmasi ulang diperlukan sebelum melanjutkan ke halaman checkout.
               </p>
             </div>
 
@@ -281,7 +282,7 @@ export function PurchaseDialogs({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">
-                  Handoff ke Checkout (Simulasi PB-17/18/19)
+                  Lanjutkan ke Checkout
                 </p>
                 <h2
                   id="pb16-dialog-title"
@@ -305,7 +306,7 @@ export function PurchaseDialogs({
             </p>
 
             <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3 text-xs text-[#475569]">
-              <p className="font-semibold text-[#0F172A]">Purchase Intent (PB-16 → PB-17)</p>
+              <p className="font-semibold text-[#0F172A]">Ringkasan Pembelian Satuan</p>
               <dl className="mt-2 space-y-1">
                 <div className="flex justify-between gap-2">
                   <dt>Order ref</dt>
@@ -333,42 +334,61 @@ export function PurchaseDialogs({
             </div>
 
             <div className="mt-4 space-y-2">
-              <p className="text-xs font-semibold text-[#0F172A]">
-                Pilih hasil simulasi verifikasi PB-19:
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  onSimulateVerifySuccess(
-                    dialog.orderId,
-                    dialog.orderItemId,
-                    dialog.offer,
-                  )
-                }
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]"
-              >
-                <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-                Simulasi Pembayaran Terverifikasi Sukses
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onSimulatePending(dialog.orderId, dialog.orderItemId, dialog.offer)
-                }
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-4 text-sm font-semibold text-[#92400E] hover:bg-[#FEF3C7]"
-              >
-                <Clock3 className="h-4 w-4" strokeWidth={2} />
-                Simulasi Status Pending
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onSimulateFailure("Gagal / Kedaluwarsa / Dibatalkan", dialog.offer)
-                }
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-              >
-                Simulasi Gagal / Kedaluwarsa / Batal
-              </button>
+              {isPrototypeMode() ? (
+                <>
+                  <p className="text-xs font-semibold text-[#0F172A]">
+                    Konfirmasi hasil pembayaran:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSimulateVerifySuccess(
+                        dialog.orderId,
+                        dialog.orderItemId,
+                        dialog.offer,
+                      )
+                    }
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                  >
+                    <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+                    Simulasi Pembayaran Terverifikasi Sukses
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSimulatePending(dialog.orderId, dialog.orderItemId, dialog.offer)
+                    }
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-4 text-sm font-semibold text-[#92400E] hover:bg-[#FEF3C7]"
+                  >
+                    <Clock3 className="h-4 w-4" strokeWidth={2} />
+                    Simulasi Status Pending
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSimulateFailure("Gagal / Kedaluwarsa / Dibatalkan", dialog.offer)
+                    }
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#475569] hover:bg-[#F9FAFB]"
+                  >
+                    Simulasi Gagal / Kedaluwarsa / Batal
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSimulateVerifySuccess(
+                      dialog.orderId,
+                      dialog.orderItemId,
+                      dialog.offer,
+                    )
+                  }
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
+                >
+                  <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+                  Saya Sudah Bayar · Konfirmasi Pembayaran
+                </button>
+              )}
               <Link
                 href="/checkout"
                 onClick={() => {
@@ -389,7 +409,7 @@ export function PurchaseDialogs({
                 }}
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0D9488] bg-[#F0FDFA] px-4 text-sm font-semibold text-[#0D9488] hover:bg-[#CCFBF1]"
               >
-                Lanjutkan di Halaman Checkout (PB-17)
+                Lanjutkan di Halaman Checkout
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </Link>
             </div>
@@ -406,7 +426,7 @@ export function PurchaseDialogs({
               Memverifikasi pembayaran…
             </h2>
             <p className="mt-1 text-sm text-[#475569]">
-              Mencocokkan referensi order {dialog.orderId}, nominal, mata uang, dan idempotency event dari PB-19.
+              Mencocokkan referensi order {dialog.orderId}, nominal, mata uang, dan status verifikasi pembayaran.
             </p>
             <div className="mt-5 space-y-3" aria-hidden="true">
               <div className="h-4 w-3/4 animate-pulse rounded-lg bg-[#E2E8F0]" />
@@ -479,13 +499,15 @@ export function PurchaseDialogs({
                 <Library className="h-4 w-4" strokeWidth={2} />
                 Buka My Library
               </Link>
-              <button
-                type="button"
-                onClick={() => onReplayDuplicateEvent(dialog.purchase)}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold text-[#475569] hover:bg-[#F9FAFB]"
-              >
-                Uji duplicate payment event (idempotency AF-14)
-              </button>
+              {isPrototypeMode() && (
+                <button
+                  type="button"
+                  onClick={() => onReplayDuplicateEvent(dialog.purchase)}
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold text-[#475569] hover:bg-[#F9FAFB]"
+                >
+                  Uji duplicate payment event (idempotency AF-14)
+                </button>
+              )}
             </div>
           </>
         )}
@@ -573,7 +595,7 @@ export function PurchaseDialogs({
             </div>
 
             <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-3 text-xs leading-5 text-[#475569]">
-              Redeem kredit ditangani oleh layanan langganan (PB-20). Akses ini bersifat{" "}
+              Redeem kredit ditangani oleh layanan langganan Anda. Akses ini bersifat{" "}
               <strong className="text-[#0F172A]">subscription-derived</strong>, bukan pembelian satuan permanen dan tidak muncul di My Library.
             </div>
 

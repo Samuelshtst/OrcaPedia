@@ -26,9 +26,8 @@ export function SectionB2b({ data }: { data: B2bOverviewDTO }) {
             Modul B2B belum diaktifkan
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-[#475569]">
-            Program kemitraan edukasi dijadwalkan untuk Phase 3. Tidak ada operasi program yang
-            dapat dijalankan sebelum fase dan konfigurasinya disetujui. Gunakan toggle{" "}
-            <strong>Fase B2B aktif (sim)</strong> di header untuk melihat pratinjau simulasi.
+            Program kemitraan edukasi dijadwalkan untuk fase berikutnya. Tidak ada operasi program yang
+            dapat dijalankan sebelum fase dan konfigurasinya disetujui.
           </p>
         </div>
       </div>
@@ -41,7 +40,7 @@ export function SectionB2b({ data }: { data: B2bOverviewDTO }) {
         <div>
           <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">Kemitraan B2B</h1>
           <p className="mt-1 text-sm text-[#475569]">
-            Institusi mitra, perjanjian, program edukasi, dan pelabelan sponsorship (simulasi Phase 3).
+            Institusi mitra, perjanjian, program edukasi, dan pelabelan sponsorship.
           </p>
         </div>
         <DataSourcePill source={data.dataSource} />

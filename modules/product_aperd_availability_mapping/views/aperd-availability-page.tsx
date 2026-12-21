@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import { SiteHeader } from "@/shared/components/site-header";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 import {
@@ -42,7 +44,8 @@ export function AperdAvailabilityPage({
   productId: string;
   backHref?: string;
 }) {
-  const isAuthenticated = useAuthStatus();
+  const isPrototype = isPrototypeMode();
+  const { authenticated: isAuthenticated, isStaff } = useAuthSession();
   const [activeTab, setActiveTab] = useState<"user" | "admin">("user");
   const [prototypeMode, setPrototypeMode] = useState(false);
   const [protoProductIdx, setProtoProductIdx] = useState(0);
@@ -157,7 +160,7 @@ export function AperdAvailabilityPage({
         return;
       }
       showToast(
-        `Kelayakan terkonfirmasi. Handoff referral ke ${item.aperd.shortName} akan diteruskan melalui modul PB-29.`
+        `Kelayakan terkonfirmasi. Anda dapat melanjutkan rujukan ke ${item.aperd.shortName}.`
       );
     } catch {
       showToast("Gagal memeriksa kelayakan handoff saat ini.");
@@ -267,34 +270,36 @@ export function AperdAvailabilityPage({
           },
         ]}
         rightSlot={
-          <div
-            role="group"
-            aria-label="Mode tampilan ketersediaan APERD"
-            className="flex items-center gap-1.5 text-xs font-semibold sm:text-sm"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveTab("user")}
-              className={`min-h-12 rounded-xl px-3 transition ${
-                activeTab === "user"
-                  ? "bg-[#0F172A] text-white"
-                  : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F9FAFB]"
-              }`}
+          isPrototype || isStaff ? (
+            <div
+              role="group"
+              aria-label="Mode tampilan ketersediaan APERD"
+              className="flex items-center gap-1.5 text-xs font-semibold sm:text-sm"
             >
-              Pengguna
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("admin")}
-              className={`min-h-12 rounded-xl px-3 transition ${
-                activeTab === "admin"
-                  ? "bg-[#0F172A] text-white"
-                  : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F9FAFB]"
-              }`}
-            >
-              Admin Console
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("user")}
+                className={`min-h-12 rounded-xl px-3 transition ${
+                  activeTab === "user"
+                    ? "bg-[#0F172A] text-white"
+                    : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F9FAFB]"
+                }`}
+              >
+                Pengguna
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("admin")}
+                className={`min-h-12 rounded-xl px-3 transition ${
+                  activeTab === "admin"
+                    ? "bg-[#0F172A] text-white"
+                    : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F9FAFB]"
+                }`}
+              >
+                Admin Console
+              </button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -350,15 +355,17 @@ export function AperdAvailabilityPage({
               </span>
             </p>
 
-            <div className="mt-3 flex items-start gap-3 rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/10 p-3 text-sm">
-              <span className="shrink-0 rounded bg-[#F59E0B] px-2 py-1 font-heading text-[11px] font-bold text-[#0F172A]">
-                DEMO / SIMULASI
-              </span>
-              <span className="text-[#0F172A]">
-                APERD, ketentuan, dan tanggal di halaman ini bersifat simulasi
-                untuk pratinjau alur PB-27 sebelum kerja sama mitra aktif.
-              </span>
-            </div>
+            {isPrototype && (
+              <div className="mt-3 flex items-start gap-3 rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/10 p-3 text-sm">
+                <span className="shrink-0 rounded bg-[#F59E0B] px-2 py-1 font-heading text-[11px] font-bold text-[#0F172A]">
+                  DEMO / SIMULASI
+                </span>
+                <span className="text-[#0F172A]">
+                  APERD, ketentuan, dan tanggal di halaman ini bersifat simulasi
+                  untuk pratinjau alur sebelum kerja sama mitra aktif.
+                </span>
+              </div>
+            )}
 
             {/* Ringkasan status */}
             {effectiveViewData ? (

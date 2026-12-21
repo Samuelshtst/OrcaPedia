@@ -14,6 +14,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 const SESSION_KEY = "orcapedia-demo-session";
 const ATTEMPT_KEY = "orcapedia-risk-assessment";
@@ -76,6 +77,7 @@ function formatEvaluationTime(value: number) {
 }
 
 export function FinancialReadinessProfileResultPage() {
+  const isPrototype = isPrototypeMode();
   const router = useRouter();
   const [sessionReady, setSessionReady] = useState(false);
   const [userName, setUserName] = useState("Raka");
@@ -212,7 +214,9 @@ export function FinancialReadinessProfileResultPage() {
         {headerNode}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-16">
           <section className="mx-auto max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-6 text-center md:p-10">
-            <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
+            {isPrototype && (
+              <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
+            )}
             <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">Hasil Anda sedang diproses</h1>
             <p className="mt-3 text-sm leading-6 text-[#475569]">Kami menampilkannya setelah semua perhitungan selesai.</p>
             <button type="button" className="mt-7 min-h-12 rounded-xl border border-[#E2E8F0] px-5 font-semibold" onClick={() => window.location.reload()}>
@@ -243,7 +247,9 @@ export function FinancialReadinessProfileResultPage() {
 
         <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">Data Simulasi</span>
+            {isPrototype && (
+              <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">Data Simulasi</span>
+            )}
             <h1 className="mt-3 font-heading text-[28px] font-bold leading-tight md:text-4xl">Hasil Profil & Kesiapan Finansial</h1>
             <p className="mt-2 text-sm tabular-nums text-[#475569]">Dievaluasi {formatEvaluationTime(attempt.submittedAt)} WIB</p>
           </div>

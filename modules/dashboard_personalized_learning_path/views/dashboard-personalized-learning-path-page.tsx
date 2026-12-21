@@ -22,6 +22,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 
 type Scenario = "free" | "notready" | "noassess" | "quota0" | "premium" | "partial";
 
@@ -71,6 +73,8 @@ function formatFreshness(value: number) {
 }
 
 export function DashboardPersonalizedLearningPathPage() {
+  const isPrototype = isPrototypeMode();
+  const { isStaff } = useAuthSession();
   const router = useRouter();
   const [sessionReady, setSessionReady] = useState(false);
   const [userName, setUserName] = useState("Raka");
@@ -217,13 +221,23 @@ export function DashboardPersonalizedLearningPathPage() {
             <button
               key={item.label}
               type="button"
-              onClick={() => item.href === "/dashboard" ? router.push(item.href) : router.push(item.href)}
+              onClick={() => router.push(item.href)}
               className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium ${item.active ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5"}`}
             >
               <item.icon className="h-5 w-5" />
               {item.label}
             </button>
           ))}
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => router.push("/admin")}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#80CBC4] hover:bg-white/5"
+            >
+              <ShieldCheck className="h-5 w-5" />
+              Konsol Admin
+            </button>
+          )}
         </nav>
         <div className="mt-auto">
           <p className="border-t border-white/10 pt-4 text-xs leading-5 text-slate-300">
@@ -265,22 +279,24 @@ export function DashboardPersonalizedLearningPathPage() {
               {scenario === "notready" ? "Belajar pelan-pelan adalah langkah yang baik. Mulai dari fondasinya." : scenario === "noassess" ? "Selesaikan asesmen kapan pun Anda siap. Jalur umum sudah menunggu Anda." : "Lanjutkan perjalanan belajar Anda hari ini."}
             </p>
           </div>
-          <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold">
-            <span className="rounded-full bg-[#F59E0B]/15 px-2 py-1 text-[#92400E]">DATA SIMULASI</span>
-            <select
-              value={scenario}
-              onChange={(event) => selectScenario(event.target.value as Scenario)}
-              className="min-h-12 border-0 bg-transparent text-sm text-[#0F172A] outline-none"
-              aria-label="Skenario pengguna"
-            >
-              <option value="free">Free, profil lengkap</option>
-              <option value="notready">Belum Siap Berinvestasi</option>
-              <option value="noassess">Belum mengisi asesmen</option>
-              <option value="quota0">Kuota Level 2 habis</option>
-              <option value="premium">Subscriber Premium</option>
-              <option value="partial">Layanan sebagian gagal</option>
-            </select>
-          </label>
+          {isPrototype && (
+            <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold">
+              <span className="rounded-full bg-[#F59E0B]/15 px-2 py-1 text-[#92400E]">DATA SIMULASI</span>
+              <select
+                value={scenario}
+                onChange={(event) => selectScenario(event.target.value as Scenario)}
+                className="min-h-12 border-0 bg-transparent text-sm text-[#0F172A] outline-none"
+                aria-label="Skenario pengguna"
+              >
+                <option value="free">Free, profil lengkap</option>
+                <option value="notready">Belum Siap Berinvestasi</option>
+                <option value="noassess">Belum mengisi asesmen</option>
+                <option value="quota0">Kuota Level 2 habis</option>
+                <option value="premium">Subscriber Premium</option>
+                <option value="partial">Layanan sebagian gagal</option>
+              </select>
+            </label>
+          )}
         </section>
 
         {scenario === "partial" && (

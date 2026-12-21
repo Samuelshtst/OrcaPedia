@@ -85,7 +85,7 @@ export function OrderStatusBadgePB19({ status }: { status: string }) {
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-[#0D9488] ring-1 ring-teal-200">
           <CheckCircle2 className="h-3 w-3 shrink-0" strokeWidth={2} />
-          Diproses sistem (PB-17)
+          Sedang diproses
         </span>
       );
     case "COMPLETED":

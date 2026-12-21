@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
   formatDateTime,
   formatRupiah,
@@ -249,9 +250,11 @@ export function InvoiceReceiptModal({
         >
           <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
             <BrandLogo asLink={false} />
-            <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
-              MODE DEMO / SIMULASI
-            </span>
+            {isPrototypeMode() && (
+              <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                MODE DEMO / SIMULASI
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
@@ -283,7 +286,7 @@ export function InvoiceReceiptModal({
               </p>
               <p className="font-medium tabular-nums text-[#0F172A]">
                 {isReceipt
-                  ? order.paymentSummary.paymentMethodLabel ?? "Simulasi PB-19"
+                  ? order.paymentSummary.paymentMethodLabel ?? "Metode Pembayaran"
                   : formatDateTime(order.header.invoiceDueAt)}
               </p>
             </div>
@@ -324,7 +327,7 @@ export function InvoiceReceiptModal({
           <div className="space-y-1 text-xs text-[#475569]">
             <p>
               Status Order: <strong>{order.header.orderStatus}</strong> · Status
-              Pembayaran (PB-19):{" "}
+              Pembayaran:{" "}
               <strong>{order.paymentSummary.paymentStatus}</strong>
             </p>
             {isReceipt && order.paymentSummary.paymentReference && (

@@ -5,6 +5,7 @@ import type {
   MutualFundCategoryCode,
 } from "@prisma/client";
 import { CATEGORY_SHORT_LABELS } from "../types/catalogue";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 export function formatCatalogueDate(iso: string | null | undefined): string {
   if (!iso) return "Belum tercatat";
@@ -27,6 +28,7 @@ export function CategoryBadge({ code }: { code: MutualFundCategoryCode }) {
 
 export function DataModeBadge({ mode }: { mode: CatalogueDataMode }) {
   if (mode === "DEMO") {
+    if (!isPrototypeMode()) return null;
     return (
       <span className="inline-flex items-center rounded-md bg-[#F59E0B]/20 px-2.5 py-1 text-[11px] font-semibold text-[#92400E]">
         DEMO / SIMULASI

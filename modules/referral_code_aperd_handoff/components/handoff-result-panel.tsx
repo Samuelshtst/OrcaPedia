@@ -40,7 +40,9 @@ export function HandoffResultPanel({
               Tautan ke {session.aperd.shortName} telah diterbitkan
             </h2>
             <p className="mt-1 text-sm text-[#475569]">
-              (Simulasi — tidak ada perpindahan nyata ke situs eksternal.)
+              Tautan rujukan Anda ke {session.aperd.shortName} telah disiapkan.
+              Anda dapat melanjutkan proses registrasi, KYC, dan transaksi secara
+              langsung melalui layanan resmi mitra APERD.
             </p>
           </div>
         </div>

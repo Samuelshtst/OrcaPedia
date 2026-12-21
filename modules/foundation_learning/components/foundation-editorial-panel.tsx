@@ -322,19 +322,19 @@ export function FoundationEditorialPanel() {
 
     if (candidate.level !== "LEVEL_1") {
       setMediaError(
-        `Validasi DT-11: "${candidate.title}" berlevel ${candidate.level} dan tidak boleh dimasukkan ke unit Level 1 Foundation.`
+        `Validasi: "${candidate.title}" berlevel ${candidate.level} dan tidak boleh dimasukkan ke unit Level 1 Foundation.`
       );
       return;
     }
     if (!candidate.published) {
       setMediaError(
-        `Validasi DT-11: "${candidate.title}" belum berstatus Tayang (PUBLISHED).`
+        `Validasi: "${candidate.title}" belum berstatus Tayang (PUBLISHED).`
       );
       return;
     }
     if (!candidate.mediaReady) {
       setMediaError(
-        `Validasi DT-10/DT-11: Aset video "${candidate.title}" masih diproses dan belum berstatus READY.`
+        `Validasi: Aset video "${candidate.title}" masih diproses dan belum berstatus READY.`
       );
       return;
     }
@@ -523,7 +523,7 @@ export function FoundationEditorialPanel() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-1 text-sm font-semibold text-[#0D9488]">
-            PB-11 · Kurikulum Kanonis Level 1
+            Kurikulum Kanonis Level 1
           </p>
           <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Kurikulum & Editorial Foundation
@@ -710,7 +710,7 @@ export function FoundationEditorialPanel() {
       {/* Log Audit */}
       <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-5">
         <h2 className="font-heading text-base font-bold text-[#0F172A]">
-          Audit terbaru (PB-11 / PB-30)
+          Audit terbaru
         </h2>
         <ul className="mt-3 space-y-2 text-sm text-[#475569]">
           {auditLogs.map((log) => (

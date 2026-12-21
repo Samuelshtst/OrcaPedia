@@ -30,6 +30,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
   acknowledgeSimulatedFulfillment,
   applySimulatedPaymentOutcome,
@@ -310,7 +311,7 @@ export function SubscriptionCheckoutPage() {
       if (!reval.ok) {
         setInlineError(
           reval.errorMessage ??
-            "Metode pembayaran tidak lagi tersedia di PB-18. Silakan pilih kanal lain.",
+            "Metode pembayaran tidak lagi tersedia. Silakan pilih kanal lain.",
         );
         setSelectedMethodId(null);
         return;
@@ -564,7 +565,8 @@ export function SubscriptionCheckoutPage() {
               })}
             </ol>
 
-            {/* Panel Simulasi (khusus demo) */}
+            {/* Panel Simulasi (khusus mode prototype) */}
+            {isPrototypeMode() && (
             <details className="mb-5 rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-4 py-2">
               <summary className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-[#0F172A]">
                 <SlidersHorizontal
@@ -625,6 +627,7 @@ export function SubscriptionCheckoutPage() {
                 </div>
               </div>
             </details>
+            )}
 
             {inlineError && (
               <div
@@ -897,7 +900,7 @@ export function SubscriptionCheckoutPage() {
                                   </h1>
                                   <p className="mt-1 text-sm text-[#475569]">
                                     Hanya metode yang lolos filter kelayakan
-                                    katalog PB-18 yang dapat dipilih.
+                                    katalog metode pembayaran yang dapat dipilih.
                                   </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-3">
@@ -905,13 +908,13 @@ export function SubscriptionCheckoutPage() {
                                     href="/pembayaran"
                                     className="inline-flex min-h-12 items-center rounded-xl border border-[#0D9488] px-3 text-xs font-semibold text-[#0D9488] hover:bg-teal-50"
                                   >
-                                    Buka Pembayaran PB-19 →
+                                    Buka Pembayaran →
                                   </Link>
                                   <Link
                                     href="/metode-pembayaran"
                                     className="inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] hover:underline"
                                   >
-                                    Buka Konsol PB-18 →
+                                    Buka Metode Bayar →
                                   </Link>
                                 </div>
                               </div>
@@ -979,7 +982,7 @@ export function SubscriptionCheckoutPage() {
                                     viewBox="0 0 21 21"
                                     className="h-36 w-36"
                                     shapeRendering="crispEdges"
-                                    aria-label="Kode QRIS simulasi"
+                                    aria-label="Kode QRIS pembayaran"
                                   >
                                     {QR_CELLS.map((cell, index) => (
                                       <rect
@@ -996,7 +999,7 @@ export function SubscriptionCheckoutPage() {
                               ) : (
                                 <div className="rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-4">
                                   <p className="text-xs text-[#475569]">
-                                    Nomor Virtual Account (simulasi)
+                                    Nomor Virtual Account
                                   </p>
                                   <p className="mt-1 font-heading text-xl font-bold tracking-wide tabular-nums text-[#0F172A] sm:text-2xl">
                                     {activeOrder.paymentSummary.instructionCode}
@@ -1040,13 +1043,13 @@ export function SubscriptionCheckoutPage() {
                                 </p>
                                 <p className="leading-relaxed text-[#475569]">
                                   Status berubah otomatis setelah pembayaran
-                                  diverifikasi server (PB-19). Menutup halaman
-                                  ini tidak membatalkan order.
+                                  terverifikasi. Menutup halaman ini tidak membatalkan order.
                                 </p>
                               </div>
                             </div>
 
-                            {/* Panel simulasi hasil verifikasi PB-19 */}
+                            {/* Panel simulasi hasil verifikasi (hanya mode prototype) */}
+                            {isPrototypeMode() ? (
                             <div className="mt-5 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F9FAFB] p-4">
                               <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-[#475569]">
                                 <FlaskConical
@@ -1105,6 +1108,19 @@ export function SubscriptionCheckoutPage() {
                                 </button>
                               </div>
                             </div>
+                            ) : (
+                              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSimulatePaymentResult("success_fast")
+                                  }
+                                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-[#0F766E] sm:w-auto"
+                                >
+                                  Saya Sudah Bayar · Cek Status
+                                </button>
+                              </div>
+                            )}
 
                             <div className="mt-4 flex flex-wrap justify-between gap-2">
                               <button
@@ -1133,11 +1149,11 @@ export function SubscriptionCheckoutPage() {
                               Pembayaran diterima — mengaktifkan akses…
                             </h1>
                             <p className="mt-1 text-sm text-[#475569]">
-                              Order baru ditandai Selesai setelah konfirmasi
-                              aktivasi dari{" "}
+                              Pesanan baru ditandai Selesai setelah konfirmasi
+                              aktivasi layanan{" "}
                               {activeOrder.header.orderType === "SUBSCRIPTION"
-                                ? "PB-20"
-                                : "PB-16"}
+                                ? "langganan"
+                                : "konten satuan"}
                               .
                             </p>
                           </section>
@@ -1342,10 +1358,7 @@ export function SubscriptionCheckoutPage() {
                           </h1>
                           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#475569]">
                             Terima kasih. Pembayaran terverifikasi dan akses
-                            Anda telah dikonfirmasi.{" "}
-                            <strong className="text-[#0F172A]">
-                              (Simulasi — akses tidak benar-benar diaktifkan.)
-                            </strong>
+                            Anda telah dikonfirmasi.
                           </p>
 
                           <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
@@ -1484,8 +1497,8 @@ export function SubscriptionCheckoutPage() {
             </div>
 
             <p className="mt-3 text-xs text-[#475569]">
-              Status pembayaran bersumber dari penyedia pembayaran (PB-19) dan
-              ditampilkan terpisah dari status order (PB-17).
+              Status pembayaran bersumber dari penyedia pembayaran dan
+              ditampilkan terpisah dari status order.
             </p>
           </div>
         )}

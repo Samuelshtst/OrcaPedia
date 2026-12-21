@@ -24,7 +24,7 @@ export function ProductCard({
   );
   const sourceLabel =
     product.dataMode === "DEMO"
-      ? `${product.sourceSummary.sourceName} (simulasi)`
+      ? `${product.sourceSummary.sourceName}`
       : product.sourceSummary.sourceName;
 
   return (

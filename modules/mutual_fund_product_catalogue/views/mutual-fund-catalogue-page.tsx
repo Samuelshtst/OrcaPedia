@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
 import {
   CATEGORY_LABELS,
@@ -483,7 +484,7 @@ export function MutualFundCataloguePage() {
             menyajikan informasi — kami tidak menjual reksa dana.
           </p>
 
-          {dataMode === "DEMO" && (
+          {isPrototypeMode() && dataMode === "DEMO" && (
             <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/10 p-3.5 text-sm">
               <span className="font-heading shrink-0 rounded bg-[#F59E0B] px-2 py-0.5 text-xs font-bold text-[#0F172A]">
                 DEMO / SIMULASI
@@ -756,9 +757,9 @@ export function MutualFundCataloguePage() {
                 Saring sesuai profil risiko (bersifat edukatif)
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
-                Fitur penyaringan berbasis profil risiko ditangani terpisah pada
-                PB-26. Katalog PB-24 tidak menilai kecocokan produk secara
-                personal.
+                Fitur penyaringan berbasis profil risiko membantu Anda
+                meninjau karakteristik produk secara edukatif. Katalog ini tidak
+                menilai kecocokan produk secara personal.
               </p>
               <Link
                 href="/katalog/filter-risiko"

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
 import {
   CATEGORY_SHORT_LABELS,
@@ -385,11 +386,13 @@ export function RiskBasedFilterPage() {
           <h1 className="font-heading text-[28px] font-bold leading-tight text-[#0F172A] md:text-4xl">
             Saring Katalog Sesuai Profil Risiko
           </h1>
-          <span className="font-heading rounded-md bg-[#F59E0B]/20 px-2.5 py-1 text-xs font-bold text-[#92400E]">
-            {usePrototype || data?.dataMode === "DEMO"
-              ? "DEMO / SIMULASI"
-              : "TERVERIFIKASI"}
-          </span>
+          {(isPrototypeMode() || data?.dataMode !== "DEMO") && (
+            <span className="font-heading rounded-md bg-[#F59E0B]/20 px-2.5 py-1 text-xs font-bold text-[#92400E]">
+              {usePrototype || data?.dataMode === "DEMO"
+                ? "DEMO / SIMULASI"
+                : "TERVERIFIKASI"}
+            </span>
+          )}
         </div>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#475569] md:text-base">
           Persempit pilihan berdasarkan profil risiko, tujuan, dan jangka waktu
@@ -561,7 +564,7 @@ export function RiskBasedFilterPage() {
                       }
                       onPrototypeDetail={(name) =>
                         showToast(
-                          `Simulasi: membuka Detail Produk "${name}" (PB-25) — tidak diblokir oleh peringatan.`
+                          `Membuka Detail Produk "${name}".`
                         )
                       }
                     />
@@ -595,7 +598,7 @@ export function RiskBasedFilterPage() {
                       }
                       onPrototypeDetail={(name) =>
                         showToast(
-                          `Simulasi: membuka Detail Produk "${name}" (PB-25) — tidak diblokir oleh peringatan.`
+                          `Membuka Detail Produk "${name}".`
                         )
                       }
                     />

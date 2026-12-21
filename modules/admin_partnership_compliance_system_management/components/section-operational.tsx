@@ -22,7 +22,7 @@ export function SectionOperational({
             Operasional (Hanya Baca)
           </h1>
           <p className="mt-1 text-sm text-[#475569]">
-            Data berasal dari modul pemilik (PB-15–PB-20, PB-24–PB-28). PB-30 tidak menyimpan salinan
+            Data berasal dari masing-masing layanan sumber. Konsol ini tidak menyimpan salinan
             dan tidak mengubah ledger secara langsung.
           </p>
         </div>
@@ -33,7 +33,7 @@ export function SectionOperational({
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-base font-bold text-[#0F172A]">
-            Pembayaran & Order (PB-17 / PB-19)
+            Pembayaran & Order
           </h2>
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
             <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} />
@@ -76,7 +76,7 @@ export function SectionOperational({
                         Paksa Success (Uji)
                       </button>
                     ) : (
-                      <span className="text-xs text-slate-400">Terverifikasi PB-19</span>
+                      <span className="text-xs text-slate-400">Terverifikasi sistem</span>
                     )}
                   </td>
                 </tr>
@@ -89,7 +89,7 @@ export function SectionOperational({
       {/* Availability APERD */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
         <h2 className="font-heading text-base font-bold text-[#0F172A]">
-          Ketersediaan Produk & APERD (PB-27)
+          Ketersediaan Produk & APERD
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
@@ -121,7 +121,7 @@ export function SectionOperational({
                         Terbitkan Tanpa Bukti (Uji)
                       </button>
                     ) : (
-                      <span className="text-xs text-slate-400">Terverifikasi PB-27</span>
+                      <span className="text-xs text-slate-400">Terverifikasi mitra</span>
                     )}
                   </td>
                 </tr>
@@ -134,7 +134,7 @@ export function SectionOperational({
       {/* Langganan & Kuota */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
         <h2 className="font-heading text-base font-bold text-[#0F172A]">
-          Langganan & Kuota (PB-20)
+          Langganan & Kuota
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] text-left text-sm">
@@ -164,7 +164,7 @@ export function SectionOperational({
                       onClick={() => onGuardAction("QUOTA_FORWARD_PB20", s.subscriptionNumber)}
                       className="min-h-[48px] inline-flex items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:bg-slate-50"
                     >
-                      Teruskan ke PB-20
+                      Teruskan ke Langganan
                       <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
                     </button>
                   </td>

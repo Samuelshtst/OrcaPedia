@@ -261,7 +261,7 @@ export function AccessGatePanel({
         Mulai workspace baru
       </h2>
       <p className="mt-1 text-sm text-[#475569]">
-        Pilih satu produk FFS (data simulasi). Satu workspace = satu produk ={" "}
+        Pilih satu produk FFS. Satu workspace = satu produk ={" "}
         {isLimited ? "1 sesi" : "1 sesi tercatat, tanpa kuota paket"}.
       </p>
 
@@ -301,7 +301,7 @@ export function AccessGatePanel({
                 Risiko {product.riskProfile} · AUM {product.aumDisplay}
               </span>
               <span className="mt-0.5 block text-[11px] text-[#475569]">
-                FFS per {product.ffsAsOf} · simulasi
+                FFS per {product.ffsAsOf}
               </span>
             </label>
           );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, FlaskConical, RotateCcw } from "lucide-react";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import type {
   PurchaseSystemCondition,
   UserPackageScenario,
@@ -42,6 +43,10 @@ export function PrototypeScenarioBar({
   onResetDemo,
 }: PrototypeScenarioBarProps) {
   const [expanded, setExpanded] = useState(false);
+
+  if (!isPrototypeMode()) {
+    return null;
+  }
 
   return (
     <section
