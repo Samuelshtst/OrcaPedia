@@ -45,4 +45,5 @@ export const simulateProviderEventSchema = z.object({
     "PROVIDER_OUTAGE",
     "REDIRECT_RETURN_UNCONFIRMED",
   ]),
+  skipAutoFulfill: z.boolean().optional(),
 });

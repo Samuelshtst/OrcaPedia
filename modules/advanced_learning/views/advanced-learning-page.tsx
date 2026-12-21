@@ -97,11 +97,110 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
   const articleSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setPurchases(loadPurchasesFromStorage());
     setPendingOrders(loadPendingOrdersFromStorage());
     setPlusCreditsRemaining(loadPlusCreditsFromStorage());
     setPlusUnlockedUnits(loadPlusUnlockedUnitsFromStorage());
-    setScenario(loadScenarioFromStorage());
+
+    const syncFromDb = async () => {
+      try {
+        const [sessionRes, l3Res, libRes] = await Promise.all([
+          fetch("/api/auth/session", { cache: "no-store" }),
+          fetch("/api/level-3", { cache: "no-store" }),
+          fetch("/api/my-library", { cache: "no-store" }),
+        ]);
+
+        if (cancelled) return;
+
+        if (sessionRes.ok) {
+          const sData = (await sessionRes.json()) as { authenticated?: boolean };
+          if (!sData?.authenticated) {
+            setScenario("visitor");
+            return;
+          }
+        }
+
+        if (l3Res.ok) {
+          const l3Data = (await l3Res.json()) as {
+            ok?: boolean;
+            subscription?: {
+              packageCode?: string;
+              isPaidActive?: boolean;
+              effectiveStatus?: string;
+              plusCreditsRemaining?: number | null;
+              redeemedUnitCodes?: string[];
+            } | null;
+          };
+          if (!cancelled && l3Data?.ok && l3Data.subscription) {
+            const sub = l3Data.subscription;
+            let mapped: UserPackageScenario = "FREE";
+            if (sub.effectiveStatus === "EXPIRED") {
+              mapped = "EXPIRED";
+            } else if (sub.isPaidActive && sub.packageCode === "PREMIUM") {
+              mapped = "PREMIUM_ACTIVE";
+            } else if (sub.isPaidActive && sub.packageCode === "PLUS") {
+              const credits = sub.plusCreditsRemaining ?? 0;
+              mapped = credits > 0 ? "PLUS_WITH_CREDITS" : "PLUS_NO_CREDITS";
+              setPlusCreditsRemaining(credits);
+            } else if (sub.isPaidActive && sub.packageCode === "BASIC") {
+              mapped = "BASIC_ACTIVE";
+            }
+            setScenario(mapped);
+            if (Array.isArray(sub.redeemedUnitCodes) && sub.redeemedUnitCodes.length > 0) {
+              setPlusUnlockedUnits(sub.redeemedUnitCodes);
+            }
+          }
+        }
+
+        if (libRes.ok) {
+          const libData = (await libRes.json()) as {
+            ok?: boolean;
+            items?: Array<{
+              id: string;
+              learningUnitId: string;
+              unitCode: string;
+              slug: string;
+              title: string;
+              entitlementStatus: "ACTIVE" | "SUSPENDED" | "REVOKED";
+              purchasedAt: string;
+              priceAmount: number;
+              orderNumber: string;
+              paymentReference: string;
+            }>;
+          };
+          if (!cancelled && libData?.ok && Array.isArray(libData.items) && libData.items.length > 0) {
+            const mappedPurchases: UserLearningUnitPurchase[] = libData.items.map((item) => ({
+              id: item.id,
+              userId: DEMO_USER_ID,
+              learningUnitId: item.slug || item.learningUnitId,
+              unitTitle: item.title,
+              unitSlug: item.slug,
+              purchaseOfferVersionId: item.id,
+              sourceOrderId: item.orderNumber,
+              sourceOrderItemId: `${item.orderNumber}-ITEM-1`,
+              verifiedPaymentEventId: item.id,
+              paymentReference: item.paymentReference,
+              pricePaid: item.priceAmount,
+              entitlementStatus: item.entitlementStatus,
+              contentAvailability: "AVAILABLE",
+              purchasedAt: item.purchasedAt,
+              latestPublishedVersionLabel: "Versi terbaru",
+            }));
+            setPurchases(mappedPurchases);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setScenario(loadScenarioFromStorage());
+        }
+      }
+    };
+
+    void syncFromDb();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const selectedUnit = unitSlug

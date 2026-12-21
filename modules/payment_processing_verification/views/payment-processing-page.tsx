@@ -802,6 +802,7 @@ export function PaymentProcessingPage() {
                 /* S4 Hasil & Receipt */
                 <ResultAndReceiptPanel
                   attempt={latestAttempt}
+                  orderStatus={context.order.orderStatus}
                   isDemoMode={isPrototype && context.isDemoMode}
                   onRetryNewMethod={() => {
                     setForceMethodSelect(true);

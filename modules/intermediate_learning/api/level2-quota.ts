@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const LEVEL2_QUOTA_LIMIT = 3;
 const LEVEL2_COOLDOWN_MS = 5 * 60 * 60 * 1000; // 5 jam mulai setelah unit ke-3 (DEC-12-01)
@@ -25,17 +26,8 @@ async function expireStaleWindows(userId: string, now: Date) {
 }
 
 async function hasActivePaidSubscription(userId: string): Promise<boolean> {
-  const paidOrder = await prisma.order.findFirst({
-    where: {
-      userId,
-      orderType: "SUBSCRIPTION",
-      orderStatus: "COMPLETED",
-    },
-    orderBy: { completedAt: "desc" },
-    include: { item: true },
-  });
-  const code = paidOrder?.item?.packageCodeSnapshot;
-  return code === "BASIC" || code === "PLUS" || code === "PREMIUM";
+  const subSnap = await getActiveSubscriptionSnapshot({ userId });
+  return subSnap.level2Unlimited;
 }
 
 export async function handleGetLevel2Quota() {
@@ -47,7 +39,8 @@ export async function handleGetLevel2Quota() {
   const now = new Date();
   await expireStaleWindows(ctx.user.id, now);
 
-  const unlimited = await hasActivePaidSubscription(ctx.user.id);
+  const subSnap = await getActiveSubscriptionSnapshot({ userId: ctx.user.id, now });
+  const unlimited = subSnap.level2Unlimited;
   const activeWindow = await prisma.learningLevel2QuotaWindow.findFirst({
     where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
     include: {
@@ -65,6 +58,9 @@ export async function handleGetLevel2Quota() {
     ok: true,
     serverNow: now.toISOString(),
     accessPath: unlimited ? "SUBSCRIPTION_UNLIMITED" : "FREE_QUOTA",
+    packageCode: subSnap.effectivePackageCode,
+    packageName: subSnap.packageName,
+    isPaidActive: subSnap.isPaidActive,
     limit,
     used: consumedUnitIds.length,
     remaining: unlimited ? null : Math.max(0, limit - consumedUnitIds.length),

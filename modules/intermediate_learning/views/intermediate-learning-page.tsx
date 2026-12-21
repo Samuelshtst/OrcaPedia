@@ -140,63 +140,142 @@ export function IntermediateLearningPage() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    let rawSession: string | null;
-    try {
-      rawSession = window.sessionStorage.getItem(SESSION_KEY);
-    } catch {
-      router.replace("/masuk?reason=required");
-      return;
-    }
+    let cancelled = false;
 
-    if (!rawSession) {
-      router.replace("/masuk?reason=required");
-      return;
-    }
+    const applyLocalFallback = () => {
+      let rawSession: string | null;
+      try {
+        rawSession = window.sessionStorage.getItem(SESSION_KEY);
+      } catch {
+        router.replace("/masuk?reason=required");
+        return;
+      }
 
-    let session: { name?: unknown; expiresAt?: unknown };
-    try {
-      session = JSON.parse(rawSession) as { name?: unknown; expiresAt?: unknown };
-    } catch {
-      window.sessionStorage.removeItem(SESSION_KEY);
-      router.replace("/masuk?reason=required");
-      return;
-    }
+      if (!rawSession) {
+        router.replace("/masuk?reason=required");
+        return;
+      }
 
-    if (typeof session.expiresAt !== "number" || session.expiresAt <= Date.now()) {
-      window.sessionStorage.removeItem(SESSION_KEY);
-      router.replace("/masuk?reason=ended");
-      return;
-    }
+      let session: { name?: unknown; expiresAt?: unknown };
+      try {
+        session = JSON.parse(rawSession) as { name?: unknown; expiresAt?: unknown };
+      } catch {
+        window.sessionStorage.removeItem(SESSION_KEY);
+        router.replace("/masuk?reason=required");
+        return;
+      }
 
-    if (typeof session.name === "string" && session.name.trim()) {
-      setUserName(session.name.trim());
-    }
-    setSessionExpiresAt(session.expiresAt);
-    setNow(Date.now());
+      if (typeof session.expiresAt !== "number" || session.expiresAt <= Date.now()) {
+        window.sessionStorage.removeItem(SESSION_KEY);
+        router.replace("/masuk?reason=ended");
+        return;
+      }
 
-    const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
-    if (savedScenario === "premium") setPlan("PREMIUM");
-
-    try {
-      const savedQuota = window.sessionStorage.getItem(QUOTA_KEY);
-      if (savedQuota !== null) {
-        const parsed: unknown = JSON.parse(savedQuota);
-        if (!isQuotaState(parsed)) {
-          setQuotaError("Status kuota simulasi tidak valid. Pulihkan status demo untuk melanjutkan.");
-        } else {
-          const currentQuota = currentLevel2Quota(parsed, Date.now());
-          setQuota(currentQuota);
-          if (currentQuota !== parsed) {
-            window.sessionStorage.setItem(QUOTA_KEY, JSON.stringify(currentQuota));
+      if (typeof session.name === "string" && session.name.trim()) {
+        setUserName(session.name.trim());
+      }
+      setSessionExpiresAt(session.expiresAt);
+      setNow(Date.now());
+      try {
+        const savedQuota = window.sessionStorage.getItem(QUOTA_KEY);
+        if (savedQuota !== null) {
+          const parsed: unknown = JSON.parse(savedQuota);
+          if (isQuotaState(parsed)) {
+            const currentQuota = currentLevel2Quota(parsed, Date.now());
+            setQuota(currentQuota);
           }
         }
+      } catch {
+        // ignore
       }
-    } catch {
-      setQuotaError("Status kuota simulasi tidak dapat dibaca. Coba pulihkan status demo.");
-    }
+      setQuotaReady(true);
+      setSessionReady(true);
+    };
 
-    setQuotaReady(true);
-    setSessionReady(true);
+    const syncFromDb = async () => {
+      try {
+        const [sessionRes, quotaRes] = await Promise.all([
+          fetch("/api/auth/session", { cache: "no-store" }),
+          fetch("/api/level-2/quota", { cache: "no-store" }),
+        ]);
+
+        if (cancelled) return;
+
+        if (sessionRes.ok) {
+          const data = (await sessionRes.json()) as {
+            authenticated?: boolean;
+            expiresAt?: string;
+            user?: { fullName?: string; contactValue?: string };
+          };
+          if (data?.authenticated && data.user) {
+            const fullName = data.user.fullName?.trim() || "Pengguna";
+            const expMs = data.expiresAt
+              ? new Date(data.expiresAt).getTime()
+              : Date.now() + 30 * 60 * 1000;
+            setUserName(fullName);
+            setSessionExpiresAt(expMs);
+            setNow(Date.now());
+            try {
+              window.sessionStorage.setItem(
+                SESSION_KEY,
+                JSON.stringify({
+                  name: fullName,
+                  identifier: data.user.contactValue ?? "",
+                  expiresAt: expMs,
+                }),
+              );
+            } catch {
+              // ignore
+            }
+
+            if (quotaRes.ok) {
+              const qData = (await quotaRes.json()) as {
+                ok?: boolean;
+                packageCode?: string;
+                consumedUnitIds?: string[];
+                windowExpiresAt?: string | null;
+              };
+              if (!cancelled && qData?.ok) {
+                if (qData.packageCode && isPlan(qData.packageCode)) {
+                  setPlan(qData.packageCode);
+                }
+                const serverIds = Array.isArray(qData.consumedUnitIds)
+                  ? qData.consumedUnitIds.filter((id) =>
+                      intermediateLearningUnits.some((unit) => unit.id === id),
+                    )
+                  : [];
+                const resetAt = qData.windowExpiresAt
+                  ? new Date(qData.windowExpiresAt).getTime()
+                  : null;
+                setQuota({
+                  consumedUnitIds: serverIds,
+                  resetAt:
+                    serverIds.length >= LEVEL2_QUOTA_LIMIT ? resetAt : null,
+                });
+              }
+            }
+
+            setQuotaReady(true);
+            setSessionReady(true);
+            return;
+          }
+
+          if (data?.authenticated === false) {
+            router.replace("/masuk?reason=required");
+            return;
+          }
+        }
+      } catch {
+        // Fallback ke sessionStorage lokal bila jaringan gagal
+      }
+
+      if (!cancelled) applyLocalFallback();
+    };
+
+    void syncFromDb();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   useEffect(() => {
