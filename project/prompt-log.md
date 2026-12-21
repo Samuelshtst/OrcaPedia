@@ -570,3 +570,26 @@
   - `npx prisma generate --schema db/schema.prisma`: lulus (`EXIT: 0`, Prisma Client v6.19.3).
   - `npx tsc --noEmit`: lulus tanpa galat (`EXIT: 0`).
   - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT: 0`, `102/102` halaman statis & seluruh route API terkompilasi). Catatan: percobaan pertama di sandbox gagal karena pembatasan NTFS junction Windows (`os error 5`), rerun di luar sandbox berhasil penuh.
+
+## 2026-12-21 — Penyelarasan Penyimpanan Langganan ke Single Source of Truth (PB-20)
+
+- **Prompt pengguna:** `/grill-me Cek inkonsistensi penyimpanan subscription/langganan. Karena ketika saya baru berlangganan dan masuk ke ffs lab kembali jadi free, begitu juga jika kembali ke dashboard. Cek di lokal dahulu alurnya`
+- **Akar masalah yang ditemukan:**
+  1. `/paket` memakai katalog statis hardcoded (`15000000-...`) bukan UUID `SubscriptionPackageVersion` dari DB.
+  2. `/checkout` berjalan murni di `sessionStorage` (`orcapedia-pb17-orders-v1`) dan tidak pernah memanggil API DB (`/api/orders`, `/api/payments/*`, `/api/subscriptions/fulfill`).
+  3. `/pembayaran` (`payments.ts`) berhenti di `PAYMENT_CONFIRMED` tanpa auto-fulfill ke PB-20/PB-16, dan `fulfillSubscriptionOrder` menahan `UPGRADE` ke `REVIEW_REQUIRED`.
+  4. UI `/dashboard`, `/belajar/level-2`, dan `/belajar/level-3` masih membaca state lokal/`sessionStorage`; sementara backend pembaca (`dashboard.ts`, `level2-quota.ts`, `level3.ts`) mengecek `Order.COMPLETED` alih-alih `UserSubscription` aktif (PB-20), dan `payments.ts` meng-hardcode `tierLabel: "Free Tier"`.
+- **Perubahan yang dilakukan:**
+  - `modules/subscription_activation_lifecycle_management/lib/lifecycle-engine.ts`: menambahkan helper terpusat `getActiveSubscriptionSnapshot` (PB-20 single source of truth), mengizinkan aktivasi `UPGRADE` secara default (`approvedUpgradePolicy === false` tetap menahan ke `REVIEW_REQUIRED`), serta menutup periode aktif/terjadwal lama secara atomik saat paket diganti.
+  - `modules/premium_content_purchase/api/purchases.ts`: mengekstrak `fulfillContentPurchaseOrder` yang juga menutup order menjadi `COMPLETED` secara atomik.
+  - `modules/payment_processing_verification/`: menambahkan `skipAutoFulfill` opsional di skema simulasi, auto-dispatch ke PB-20 (`SUBSCRIPTION`) / PB-16 (`CONTENT_PURCHASE`) setelah verifikasi pembayaran sukses di `payments.ts`, mengganti `tierLabel` dengan snapshot PB-20, dan memperbarui copy/CTA `result-and-receipt-panel.tsx` serta `payment-processing-page.tsx`.
+  - `modules/dashboard_personalized_learning_path/api/dashboard.ts`, `modules/intermediate_learning/api/level2-quota.ts`, `modules/advanced_learning/api/level3.ts`: mengganti pembacaan `Order.COMPLETED` ke `getActiveSubscriptionSnapshot` dan memperkaya payload langganan/kuota/kredit Plus.
+  - `modules/subscription_package_management/views/subscription-package-management-page.tsx`: menyinkronkan harga & UUID versi paket dari `GET /api/packages`, membaca `effectiveStatus` dari `/api/subscriptions`, dan meneruskan `?package=...&packageVersionId=...` ke `/checkout`.
+  - `app/checkout/page.tsx` & `modules/subscription_checkout_order_management/views/subscription-checkout-page.tsx`: membungkus dengan `<Suspense>` dan menyambungkan seluruh alur `/checkout` (sesi, katalog, buat order, metode bayar DB, inisiasi instruksi, konfirmasi/simulasi, aktivasi, batal, dan riwayat order) ke API DB.
+  - `modules/dashboard_personalized_learning_path/views/dashboard-personalized-learning-path-page.tsx`, `modules/intermediate_learning/views/intermediate-learning-page.tsx`, `modules/advanced_learning/views/advanced-learning-page.tsx`: menjadikan API DB sebagai sumber data default (`LIVE_DB`) dengan dropdown skenario khusus mode prototype; memperbaiki pemanggilan `/api/level-3/units` dan tipe `UserLearningUnitPurchase` / `BASIC_EXPIRED`.
+  - Tidak ada perubahan skema tabel (`db/schema.prisma` dikembalikan ke `provider = "postgresql"` setelah uji lokal SQLite sementara; `.env` dan `db/dev.db` sementara sudah dihapus).
+- **Status verifikasi:**
+  - Uji alur lokal E2E di SQLite sementara (`dev.db` + seed, `next dev --webpack -p 3010`): seluruh 27 assertion lulus (`FREE` → `POST /api/orders` `NEW PLUS` → `initiate` → `simulate SUCCESS` auto-fulfill → `/api/subscriptions`, `/api/ffs-lab`, `/api/dashboard`, `/api/level-2/quota`, `/api/level-3/units`, `/api/payments` seluruhnya `PLUS` → `UPGRADE PREMIUM` → seluruhnya `PREMIUM`).
+  - `db/schema.prisma` terverifikasi kembali ke `provider = "postgresql"`, `.env` dan `db/dev.db` terhapus, `npx prisma generate --schema db/schema.prisma` lulus.
+  - `npx tsc --noEmit`: lulus (`EXIT: 0`).
+  - `npx next build --webpack`: lulus (`EXIT: 0`, `102/102` halaman statis & seluruh route API terkompilasi). Catatan: di sandbox, build pertama gagal mengunduh Google Fonts (`ENOTFOUND`); rerun di luar sandbox berhasil penuh.
