@@ -827,3 +827,16 @@
   - Uji loader `readLegalDocument` (`terms`, `privacy`, `faq`, `unknown`): lulus (`LOADER_EXIT:0`).
   - `npx tsc --noEmit`: lulus (`TSC_EXIT:0`).
   - `npm run build` (`BypassSandbox: true`): lulus (`BUILD_EXIT:0`, `91/91` halaman statis; `/api/legal/terms`, `/api/legal/privacy`, `/api/legal/faq` ter-prerender sebagai `●` SSG).
+
+
+## 2026-12-21 — Pembuatan README.md
+
+- **Prompt pengguna:** `Buat readme dengan singkat, padat, jelas, dan informatif`
+- **Perubahan yang dilakukan:** Membuat [README.md](file:///c:/OrcaPedia/README.md) pada root repositori yang merangkum gambaran produk, catatan kepatuhan, 30 fitur utama (PB-01 – PB-30), tech stack dengan versi aktual repo, struktur direktori modular, panduan menjalankan secara lokal (PostgreSQL & SQLite), skrip utama, variabel lingkungan utama, akun demo seed, deployment Vercel + Neon PostgreSQL, serta tautan dokumentasi referensi.
+- **Status verifikasi:** Seluruh tautan relatif di `README.md` terverifikasi ada, `git diff --check` bersih, dan hanya `README.md` serta `project/prompt-log.md` yang berubah (tanpa menyentuh `db/schema.prisma` maupun kode aplikasi).
+
+## 2026-12-21 — Penghapusan Bagian Akun Demo dari README.md
+
+- **Prompt pengguna:** `Hapus bagian akun demo saja dari readme`
+- **Perubahan yang dilakukan:** Menghapus seluruh bagian `## Akun Demo (Hasil \`npm run db:seed\`)` beserta tabel kredensial akun demo dari [README.md](file:///c:/OrcaPedia/README.md) tanpa mengubah bagian lain atau file kode apa pun.
+- **Status verifikasi:** `README.md` terverifikasi tidak lagi memuat kredensial akun demo, `git diff --check` bersih, dan `git status --short` hanya menampilkan `README.md` serta `project/prompt-log.md`.
