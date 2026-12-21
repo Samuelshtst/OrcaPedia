@@ -4,6 +4,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession, hasRole } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const updatePreviewConfigSchema = z.object({
   contentId: z.string().uuid(),
@@ -44,35 +45,51 @@ export async function handleListLevel3Units() {
 
   const ownedSet = new Set<string>();
   let hasPremium = false;
+  let subscriptionSummary: {
+    packageCode: string;
+    packageName: string;
+    isPaidActive: boolean;
+    effectiveStatus: string;
+    plusCreditsRemaining: number | null;
+    periodId: string | null;
+    redeemedUnitCodes: string[];
+  } | null = null;
 
   if (ctx) {
-    const [purchases, latestSubOrder] = await Promise.all([
+    const [purchases, subSnap] = await Promise.all([
       prisma.userLearningUnitPurchase.findMany({
         where: { userId: ctx.user.id, entitlementStatus: "ACTIVE" },
         select: { learningUnitId: true },
       }),
-      prisma.order.findFirst({
-        where: {
-          userId: ctx.user.id,
-          orderType: "SUBSCRIPTION",
-          orderStatus: "COMPLETED",
-        },
-        orderBy: { completedAt: "desc" },
-        include: { item: true },
-      }),
+      getActiveSubscriptionSnapshot({ userId: ctx.user.id }),
     ]);
     purchases.forEach((p) => ownedSet.add(p.learningUnitId));
-    hasPremium = latestSubOrder?.item?.packageCodeSnapshot === "PREMIUM";
+    hasPremium = subSnap.isPaidActive && subSnap.effectivePackageCode === "PREMIUM";
+    subscriptionSummary = {
+      packageCode: subSnap.effectivePackageCode,
+      packageName: subSnap.packageName,
+      isPaidActive: subSnap.isPaidActive,
+      effectiveStatus: subSnap.effectiveStatus,
+      plusCreditsRemaining: subSnap.plusCreditsRemaining,
+      periodId: subSnap.activePeriod?.id ?? null,
+      redeemedUnitCodes: subSnap.redeemedUnitCodes,
+    };
   }
 
   return NextResponse.json({
     ok: true,
+    subscription: subscriptionSummary,
     units: units.map((u) => {
+      const isRedeemedByPlus = Boolean(
+        subscriptionSummary?.redeemedUnitCodes.includes(u.unitCode)
+      );
       const accessMode = ownedSet.has(u.id)
         ? "PURCHASED"
         : hasPremium
           ? "PREMIUM_SUBSCRIPTION"
-          : "PREVIEW_ONLY";
+          : isRedeemedByPlus
+            ? "PLUS_CREDIT"
+            : "PREVIEW_ONLY";
       const offerVer = u.purchaseOffer?.versions[0] ?? null;
 
       return {

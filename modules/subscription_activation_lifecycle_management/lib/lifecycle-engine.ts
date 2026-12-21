@@ -12,11 +12,220 @@ import { recordAuditLog } from "@/shared/lib/audit";
 import { getCheckoutMode } from "@/shared/lib/env";
 import {
   addCalendarMonthsUtc,
+  computeDaysRemaining,
   isWithinPeriodWindow,
 } from "./calendar-month";
 import type { EntitlementEvaluationDTO } from "../types/subscription-lifecycle";
 
 const PLUS_MONTHLY_CREDIT_GRANT = 3;
+const EXPIRING_SOON_DAYS = 7;
+
+export interface ActiveSubscriptionSnapshot {
+  subscriptionId: string;
+  subscriptionNumber: string;
+  packageCode: SubscriptionPackageCode;
+  effectivePackageCode: SubscriptionPackageCode;
+  packageName: string;
+  subscriptionKind: "FREE" | "PAID";
+  subscriptionStatus: SubscriptionStatus;
+  effectiveStatus:
+    | "ACTIVE"
+    | "EXPIRING_SOON"
+    | "EXPIRED"
+    | "SUSPENDED"
+    | "CANCELLED"
+    | "TERMINATED";
+  isPaidActive: boolean;
+  activePeriod: {
+    id: string;
+    startsAt: string;
+    endsAt: string;
+  } | null;
+  level2Unlimited: boolean;
+  level2AccessMode: BenefitAccessMode;
+  level3AccessMode: BenefitAccessMode;
+  ffsLabAccessMode: BenefitAccessMode;
+  ffsLabLimit: number | null;
+  plusCreditsRemaining: number | null;
+  redeemedUnitCodes: string[];
+  environment: SubscriptionEnvironment;
+}
+
+/**
+ * Single source of truth status langganan aktif user (PB-20).
+ * Menjalankan rekonsiliasi expiry ringan, memastikan assignment Free default,
+ * lalu mengevaluasi paket efektif secara fail-closed berdasarkan server timestamp.
+ */
+export async function getActiveSubscriptionSnapshot(params: {
+  userId: string;
+  environment?: SubscriptionEnvironment;
+  now?: Date;
+}): Promise<ActiveSubscriptionSnapshot> {
+  const now = params.now ?? new Date();
+  const environment = params.environment ?? getActiveSubscriptionEnvironment();
+
+  await runExpiryReconciliation({ userId: params.userId, environment, now });
+  await assignFreeSubscription({ userId: params.userId, environment });
+
+  const sub = await prisma.userSubscription.findFirst({
+    where: {
+      userId: params.userId,
+      environment,
+      endedAt: null,
+    },
+    include: {
+      package: true,
+      packageVersion: { include: { benefits: true } },
+      periods: { orderBy: { periodSequence: "desc" } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (!sub) {
+    return {
+      subscriptionId: "",
+      subscriptionNumber: "",
+      packageCode: "FREE",
+      effectivePackageCode: "FREE",
+      packageName: "Free",
+      subscriptionKind: "FREE",
+      subscriptionStatus: "ACTIVE",
+      effectiveStatus: "ACTIVE",
+      isPaidActive: false,
+      activePeriod: null,
+      level2Unlimited: false,
+      level2AccessMode: "LIMITED",
+      level3AccessMode: "PREVIEW_ONLY",
+      ffsLabAccessMode: "NO_ACCESS",
+      ffsLabLimit: null,
+      plusCreditsRemaining: null,
+      redeemedUnitCodes: [],
+      environment,
+    };
+  }
+
+  const activePeriod =
+    sub.subscriptionKind === "PAID"
+      ? sub.periods.find(
+          (p) =>
+            p.periodStatus === "ACTIVE" &&
+            isWithinPeriodWindow(now, p.startsAt, p.endsAt)
+        ) ?? null
+      : null;
+
+  const isPaidActive =
+    sub.subscriptionKind === "PAID" &&
+    sub.subscriptionStatus === "ACTIVE" &&
+    Boolean(activePeriod);
+
+  const effectivePackageCode: SubscriptionPackageCode = isPaidActive
+    ? sub.package.packageCode
+    : "FREE";
+
+  let effectiveStatus: ActiveSubscriptionSnapshot["effectiveStatus"];
+  if (sub.subscriptionKind === "FREE") {
+    effectiveStatus =
+      sub.subscriptionStatus === "SUSPENDED" ? "SUSPENDED" : "ACTIVE";
+  } else if (sub.subscriptionStatus === "SUSPENDED") {
+    effectiveStatus = "SUSPENDED";
+  } else if (sub.subscriptionStatus === "CANCELLED") {
+    effectiveStatus = "CANCELLED";
+  } else if (sub.subscriptionStatus === "TERMINATED") {
+    effectiveStatus = "TERMINATED";
+  } else if (!activePeriod || sub.subscriptionStatus === "EXPIRED") {
+    effectiveStatus = "EXPIRED";
+  } else if (computeDaysRemaining(now, activePeriod.endsAt) <= EXPIRING_SOON_DAYS) {
+    effectiveStatus = "EXPIRING_SOON";
+  } else {
+    effectiveStatus = "ACTIVE";
+  }
+
+  const useSubBenefits = sub.subscriptionKind === "FREE" || isPaidActive;
+  const findBenefit = (code: SubscriptionBenefitCode) =>
+    useSubBenefits
+      ? sub.packageVersion.benefits.find((b) => b.benefitCode === code)
+      : undefined;
+
+  const l2Benefit = findBenefit("LEVEL_2_ACCESS");
+  const l3Benefit = findBenefit("LEVEL_3_ACCESS");
+  const ffsBenefit = findBenefit("FFS_LAB");
+
+  const level2AccessMode: BenefitAccessMode = isPaidActive
+    ? (l2Benefit?.accessMode ?? "FULL")
+    : "LIMITED";
+  const level3AccessMode: BenefitAccessMode = isPaidActive
+    ? (l3Benefit?.accessMode ??
+      (effectivePackageCode === "PREMIUM"
+        ? "FULL"
+        : effectivePackageCode === "PLUS"
+          ? "LIMITED"
+          : effectivePackageCode === "BASIC"
+            ? "PURCHASE_SEPARATELY"
+            : "PREVIEW_ONLY"))
+    : "PREVIEW_ONLY";
+  const ffsLabAccessMode: BenefitAccessMode = isPaidActive
+    ? (ffsBenefit?.accessMode ??
+      (effectivePackageCode === "PREMIUM"
+        ? "FULL"
+        : effectivePackageCode === "PLUS"
+          ? "LIMITED"
+          : "NO_ACCESS"))
+    : "NO_ACCESS";
+  const ffsLabLimit: number | null =
+    isPaidActive && ffsLabAccessMode === "LIMITED"
+      ? ffsBenefit?.limitValue
+        ? Number(ffsBenefit.limitValue)
+        : 3
+      : null;
+
+  let plusCreditsRemaining: number | null = null;
+  let redeemedUnitCodes: string[] = [];
+  if (isPaidActive && effectivePackageCode === "PLUS" && activePeriod) {
+    const ledgerEntries = await prisma.subscriptionBenefitLedger.findMany({
+      where: {
+        subscriptionPeriodId: activePeriod.id,
+        benefitCode: "LEVEL_3_ACCESS",
+      },
+      select: { entryType: true, quantityDelta: true, sourceReference: true },
+    });
+    const balance = ledgerEntries.reduce((acc, e) => acc + e.quantityDelta, 0);
+    plusCreditsRemaining = Math.max(0, balance);
+    redeemedUnitCodes = Array.from(
+      new Set(
+        ledgerEntries
+          .filter((e) => e.entryType === "REDEEM" && e.sourceReference)
+          .map((e) => e.sourceReference as string)
+      )
+    );
+  }
+
+  return {
+    subscriptionId: sub.id,
+    subscriptionNumber: sub.subscriptionNumber,
+    packageCode: sub.package.packageCode,
+    effectivePackageCode,
+    packageName: isPaidActive ? sub.package.packageName : "Free",
+    subscriptionKind: sub.subscriptionKind,
+    subscriptionStatus: sub.subscriptionStatus,
+    effectiveStatus,
+    isPaidActive,
+    activePeriod: activePeriod
+      ? {
+          id: activePeriod.id,
+          startsAt: activePeriod.startsAt.toISOString(),
+          endsAt: activePeriod.endsAt.toISOString(),
+        }
+      : null,
+    level2Unlimited: isPaidActive,
+    level2AccessMode,
+    level3AccessMode,
+    ffsLabAccessMode,
+    ffsLabLimit,
+    plusCreditsRemaining,
+    redeemedUnitCodes,
+    environment,
+  };
+}
 
 export function getActiveSubscriptionEnvironment(): SubscriptionEnvironment {
   return getCheckoutMode() === "LIVE" ? "LIVE" : "DEMO";
@@ -325,8 +534,9 @@ export async function fulfillSubscriptionOrder(params: {
 
   const action = order.subscriptionAction ?? "NEW";
 
-  // Guard kebijakan UPGRADE (FC-20 & WF-20 AC-18)
-  if (action === "UPGRADE" && !params.approvedUpgradePolicy) {
+  // Guard kebijakan UPGRADE: default diizinkan setelah user menyetujui S&K non-prorata di checkout.
+  // Passing approvedUpgradePolicy: false tetap memicu REVIEW_REQUIRED untuk pengujian guard.
+  if (action === "UPGRADE" && params.approvedUpgradePolicy === false) {
     await prisma.$transaction(async (tx) => {
       await tx.order.update({
         where: { id: order.id },
@@ -443,10 +653,20 @@ export async function fulfillSubscriptionOrder(params: {
         },
       });
     } else {
-      // Tutup assignment lama (mis. FREE atau paid lama) dalam transaksi atomik yang sama
+      // Tutup assignment lama (mis. FREE atau paid lama) beserta periode aktif/terjadwalnya dalam transaksi atomik yang sama
       if (currentSub) {
         fromStatus = currentSub.subscriptionStatus;
         fromPackageVersionId = currentSub.packageVersionId;
+        await tx.subscriptionPeriod.updateMany({
+          where: {
+            subscriptionId: currentSub.id,
+            periodStatus: { in: ["ACTIVE", "SCHEDULED"] },
+          },
+          data: {
+            periodStatus: "EXPIRED",
+            expiredAt: now,
+          },
+        });
         await tx.userSubscription.update({
           where: { id: currentSub.id },
           data: {
@@ -456,9 +676,11 @@ export async function fulfillSubscriptionOrder(params: {
                 : "EXPIRED",
             endedAt: now,
             endReasonCode:
-              currentSub.subscriptionKind === "FREE"
-                ? "REPLACED_BY_PAID"
-                : "REPLACED_BY_NEW_PLAN",
+              action === "UPGRADE"
+                ? "REPLACED_BY_UPGRADE"
+                : currentSub.subscriptionKind === "FREE"
+                  ? "REPLACED_BY_PAID"
+                  : "REPLACED_BY_NEW_PLAN",
             rowVersion: { increment: 1 },
           },
         });

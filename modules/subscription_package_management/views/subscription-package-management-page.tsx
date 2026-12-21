@@ -251,6 +251,61 @@ export function SubscriptionPackageManagementPage({
   const [detailCode, setDetailCode] = useState<BenefitCode | null>(null);
   const [catalogVersion, setCatalogVersion] = useState(catalog.versionNumber);
   const [revisedOffer, setRevisedOffer] = useState<RevisedOffer | null>(null);
+  const [dbVersionMap, setDbVersionMap] = useState<
+    Partial<
+      Record<
+        PackageCode,
+        {
+          packageVersionId: string;
+          priceAmount: number;
+          versionNumber: number;
+          effectiveFrom: string;
+        }
+      >
+    >
+  >({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/packages", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            ok?: boolean;
+            packages?: Array<{
+              packageCode: string;
+              version?: {
+                packageVersionId: string;
+                priceAmount: number;
+                versionNumber: number;
+                effectiveFrom: string;
+              };
+            }>;
+          } | null
+        ) => {
+          if (cancelled || !data?.ok || !Array.isArray(data.packages)) return;
+          const nextMap: typeof dbVersionMap = {};
+          for (const pkg of data.packages) {
+            if (isPackageCode(pkg.packageCode) && pkg.version?.packageVersionId) {
+              nextMap[pkg.packageCode] = {
+                packageVersionId: pkg.version.packageVersionId,
+                priceAmount: pkg.version.priceAmount,
+                versionNumber: pkg.version.versionNumber,
+                effectiveFrom: pkg.version.effectiveFrom,
+              };
+            }
+          }
+          setDbVersionMap(nextMap);
+        }
+      )
+      .catch(() => {
+        // Fallback ke katalog statis bila DB katalog sementara tidak dapat dijangkau
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -308,13 +363,24 @@ export function SubscriptionPackageManagementPage({
               if (subRes.ok) {
                 const subData = (await subRes.json()) as {
                   ok?: boolean;
-                  subscription?: { packageCode?: string };
+                  subscription?: {
+                    packageCode?: string;
+                    subscriptionKind?: string;
+                    effectiveStatus?: string;
+                  };
                 };
                 if (
                   subData?.ok &&
-                  isPackageCode(subData.subscription?.packageCode)
+                  subData.subscription &&
+                  isPackageCode(subData.subscription.packageCode)
                 ) {
-                  resolvedPlan = subData.subscription.packageCode;
+                  const isPaidActive =
+                    subData.subscription.subscriptionKind === "PAID" &&
+                    (subData.subscription.effectiveStatus === "ACTIVE" ||
+                      subData.subscription.effectiveStatus === "EXPIRING_SOON");
+                  resolvedPlan = isPaidActive
+                    ? subData.subscription.packageCode
+                    : "FREE";
                 }
               }
             } catch {
@@ -401,6 +467,14 @@ export function SubscriptionPackageManagementPage({
         price: revisedOffer.price,
         versionId: revisedOffer.versionId,
         versionNumber: 2,
+      };
+    }
+    const dbVer = dbVersionMap[plan.code];
+    if (dbVer) {
+      return {
+        price: dbVer.priceAmount,
+        versionId: dbVer.packageVersionId,
+        versionNumber: dbVer.versionNumber,
       };
     }
     return {
@@ -1126,7 +1200,7 @@ export function SubscriptionPackageManagementPage({
                     Tutup
                   </button>
                   <Link
-                    href="/checkout"
+                    href={`/checkout?package=${dialog.code}&packageVersionId=${encodeURIComponent(dialog.packageVersionId)}`}
                     className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
                   >
                     Lanjutkan ke Checkout
@@ -1177,8 +1251,9 @@ export function SubscriptionPackageManagementPage({
                       {!isFree && (
                         <p className="mt-4 rounded-xl bg-[#FFF9ED] p-3 text-xs leading-5 text-[#78350F]">
                           Upgrade berlaku setelah pembayaran terverifikasi,
-                          tanpa prorata otomatis. Checkout belum tersedia;
-                          belum ada pembayaran atau hak akses yang dibuat.
+                          tanpa prorata otomatis. Belum ada order atau
+                          pembayaran yang dibuat hingga Anda mengonfirmasi di
+                          halaman Checkout.
                         </p>
                       )}
                       {dialog.storageError && (

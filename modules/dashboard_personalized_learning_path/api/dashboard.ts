@@ -3,6 +3,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 /**
  * Menetapkan Personalized Learning Path deterministik berbasis template PUBLISHED (DT-08).
@@ -105,7 +106,7 @@ export async function handleGetDashboard() {
 
   const now = new Date();
 
-  const [latestReadiness, activeAssignment, quotaWindow, unitProgressList, completedOrders] =
+  const [latestReadiness, activeAssignment, quotaWindow, unitProgressList, subSnap] =
     await Promise.all([
       prisma.financialReadinessResult.findFirst({
         where: { userId: ctx.user.id },
@@ -147,16 +148,7 @@ export async function handleGetDashboard() {
       prisma.userLearningUnitProgress.findMany({
         where: { userId: ctx.user.id },
       }),
-      prisma.order.findMany({
-        where: {
-          userId: ctx.user.id,
-          orderType: "SUBSCRIPTION",
-          orderStatus: "COMPLETED",
-        },
-        orderBy: { completedAt: "desc" },
-        include: { item: true },
-        take: 1,
-      }),
+      getActiveSubscriptionSnapshot({ userId: ctx.user.id, now }),
     ]);
 
   // Pastikan fallback assignment bila user belum pernah dipetakan
@@ -219,8 +211,7 @@ export async function handleGetDashboard() {
   const overallPercent =
     totalUnits > 0 ? Math.round((completedUnits / totalUnits) * 100) : 0;
 
-  const activePackageCode =
-    completedOrders[0]?.item?.packageCodeSnapshot ?? "FREE";
+  const activePackageCode = subSnap.effectivePackageCode;
 
   const usedSlots = quotaWindow?.consumptions.length ?? 0;
   const quotaLimit = quotaWindow?.quotaLimit ?? 3;
@@ -258,11 +249,21 @@ export async function handleGetDashboard() {
     level2Quota: {
       limit: quotaLimit,
       used: usedSlots,
-      remaining: Math.max(0, quotaLimit - usedSlots),
+      remaining: subSnap.level2Unlimited ? null : Math.max(0, quotaLimit - usedSlots),
+      unlimited: subSnap.level2Unlimited,
       resetAt,
     },
     subscription: {
       activePackageCode,
+      packageName: subSnap.packageName,
+      effectiveStatus: subSnap.effectiveStatus,
+      isPaidActive: subSnap.isPaidActive,
+      periodEndsAt: subSnap.activePeriod?.endsAt ?? null,
+      level2Unlimited: subSnap.level2Unlimited,
+      level3AccessMode: subSnap.level3AccessMode,
+      ffsLabAccessMode: subSnap.ffsLabAccessMode,
+      ffsLabLimit: subSnap.ffsLabLimit,
+      plusCreditsRemaining: subSnap.plusCreditsRemaining,
     },
   });
 }

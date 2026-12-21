@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BookOpenCheck,
@@ -17,6 +18,7 @@ import {
   Info,
   Landmark,
   LockKeyhole,
+  LogIn,
   PartyPopper,
   Plus,
   QrCode,
@@ -26,32 +28,29 @@ import {
   Timer,
   TriangleAlert,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
-  acknowledgeSimulatedFulfillment,
-  applySimulatedPaymentOutcome,
-  cancelSimulatedOrder,
   CHECKOUT_SCENARIOS,
-  createSimulatedOrder,
   formatRupiah,
   formatShortDate,
   formatTimeOnly,
-  initiateSimulatedPayment,
-  loadOrdersFromStorage,
-  PAYMENT_METHOD_CATALOG,
   PB17_TERMS_VERSION,
   resolveHandoffScenario,
-  saveOrdersToStorage,
-  SEED_ORDER_RECORDS,
 } from "../data/subscription-checkout";
 import type {
   CheckoutOfferScenario,
   CheckoutScenarioKey,
+  OrderActorType,
+  OrderReasonCode,
   OrderRecord,
+  OrderStatus,
+  PaymentAttemptStatus,
+  SubscriptionAction,
 } from "../types/subscription-checkout";
 import {
   CancelOrderModal,
@@ -64,14 +63,263 @@ import {
   PaymentStatusBadge,
 } from "../components/order-status-badge";
 import { OrderSummarySidebar } from "../components/order-summary-sidebar";
-import { UserPaymentSelector } from "@/modules/payment_method_management/components/user-payment-selector";
-import {
-  createSeedStore as createPb18SeedStore,
-  evaluateCatalogForOrder,
-  loadPaymentMethodStore,
-  revalidateMethodForPaymentInitiation,
-} from "@/modules/payment_method_management/data/payment-method-catalog";
-import type { PaymentMethodStore } from "@/modules/payment_method_management/types/payment-method";
+import type {
+  PaymentAttemptDTO,
+  PaymentMethodOptionDTO,
+} from "@/modules/payment_processing_verification/types/payment-processing";
+
+type PackageCode = "FREE" | "BASIC" | "PLUS" | "PREMIUM";
+
+interface DbPackageInfo {
+  packageCode: PackageCode;
+  packageName: string;
+  packageDescription: string;
+  packageVersionId: string;
+  versionNumber: number;
+  priceAmount: number;
+  termsSummary: string;
+  benefits: Array<{ benefitCode: string; displayLabel: string }>;
+}
+
+interface DbOrderDTO {
+  id: string;
+  orderNumber: string;
+  invoiceNumber: string;
+  orderType: "SUBSCRIPTION" | "CONTENT_PURCHASE";
+  orderStatus: OrderStatus;
+  subscriptionAction: SubscriptionAction | null;
+  checkoutMode: "SIMULATED" | "LIVE";
+  subtotalAmount: number;
+  discountAmount: number;
+  feeAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  currencyCode: string;
+  termsVersion: string;
+  expiresAt: string;
+  createdAt: string;
+  completedAt: string | null;
+  item: {
+    id: string;
+    itemType: "SUBSCRIPTION_PACKAGE" | "LEVEL_3_LEARNING_UNIT";
+    packageCodeSnapshot: string | null;
+    itemNameSnapshot: string;
+    itemVersionSnapshot: string | null;
+    accessScopeSnapshot: string;
+    unitPriceAmount: number;
+    lineTotalAmount: number;
+  } | null;
+  statusHistory: Array<{
+    id: string;
+    fromStatus: OrderStatus | null;
+    toStatus: OrderStatus;
+    reasonCode: string;
+    actorType: string;
+    note: string | null;
+    createdAt: string;
+  }>;
+}
+
+const PLAN_RANK: Record<PackageCode, number> = {
+  FREE: 0,
+  BASIC: 1,
+  PLUS: 2,
+  PREMIUM: 3,
+};
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "OP";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function mapAttemptStatus(status?: PaymentAttemptDTO["paymentStatus"] | null): PaymentAttemptStatus {
+  if (!status) return "NONE";
+  if (status === "SUCCESS") return "Success";
+  if (status === "FAILED") return "Failed";
+  if (status === "EXPIRED") return "Expired";
+  if (status === "CANCELED") return "Canceled";
+  return "Pending";
+}
+
+function mapDbOrderToRecord(
+  o: DbOrderDTO,
+  userId: string,
+  attempt?: PaymentAttemptDTO | null,
+): OrderRecord {
+  const isSub = o.orderType === "SUBSCRIPTION";
+  const paymentStatus: PaymentAttemptStatus = attempt
+    ? mapAttemptStatus(attempt.paymentStatus)
+    : o.orderStatus === "COMPLETED" ||
+        o.orderStatus === "PAYMENT_CONFIRMED" ||
+        o.orderStatus === "FULFILLMENT_PENDING"
+      ? "Success"
+      : o.orderStatus === "CANCELLED"
+        ? "Canceled"
+        : o.orderStatus === "EXPIRED"
+          ? "Expired"
+          : o.orderStatus === "AWAITING_PAYMENT"
+            ? "Pending"
+            : "NONE";
+
+  return {
+    header: {
+      id: o.id,
+      orderNumber: o.orderNumber,
+      userId,
+      orderType: o.orderType,
+      orderStatus: o.orderStatus,
+      subscriptionAction: o.subscriptionAction,
+      subtotalAmount: o.subtotalAmount,
+      discountAmount: o.discountAmount,
+      feeAmount: o.feeAmount,
+      taxAmount: o.taxAmount,
+      totalAmount: o.totalAmount,
+      currencyCode: "IDR",
+      idempotencyKey: o.id,
+      invoiceNumber: o.invoiceNumber,
+      invoiceIssuedAt: o.createdAt,
+      invoiceDueAt: o.expiresAt,
+      checkoutMode: o.checkoutMode,
+      termsVersion: o.termsVersion,
+      termsAcceptedAt: o.createdAt,
+      expiresAt: o.expiresAt,
+      completedAt: o.completedAt,
+      cancelledAt: null,
+      expiredAt: null,
+      createdAt: o.createdAt,
+      updatedAt: o.completedAt ?? o.createdAt,
+    },
+    item: {
+      id: o.item?.id ?? `${o.id}-item`,
+      orderId: o.id,
+      itemType:
+        o.item?.itemType ??
+        (isSub ? "SUBSCRIPTION_PACKAGE" : "LEVEL_3_LEARNING_UNIT"),
+      packageVersionId: null,
+      purchaseOfferVersionId: null,
+      learningUnitId: null,
+      packageCodeSnapshot: o.item?.packageCodeSnapshot ?? null,
+      itemNameSnapshot:
+        o.item?.itemNameSnapshot ??
+        (isSub ? "Paket Langganan OrcaPedia" : "Materi Level 3 Satuan"),
+      itemDescriptionSnapshot: isSub
+        ? `Langganan · ${o.subscriptionAction ?? "NEW"} · 1 bulan kalender`
+        : "Konten Level 3 · Pembelian satuan",
+      itemVersionSnapshot: o.item?.itemVersionSnapshot ?? "v1",
+      benefitSnapshot: null,
+      accessScopeSnapshot: isSub
+        ? "SUBSCRIPTION_PERIOD"
+        : "LEARNING_UNIT_LIFETIME_PURCHASE",
+      quantity: 1,
+      unitPriceAmount: o.item?.unitPriceAmount ?? o.totalAmount,
+      lineDiscountAmount: 0,
+      lineTotalAmount: o.item?.lineTotalAmount ?? o.totalAmount,
+      currencyCode: "IDR",
+      termsSnapshot: {
+        schemaVersion: "1.0",
+        termsVersion: o.termsVersion,
+        accessType: isSub
+          ? "Langganan Bulanan Manual"
+          : "Pembelian Satuan Learning Unit Level 3",
+        billingInterval: isSub ? "MONTHLY" : "ONE_TIME",
+        manualRenewalOnly: true,
+        educationOnlyDisclaimer:
+          "Pembayaran ini hanya untuk layanan edukasi OrcaPedia, bukan pembelian unit penyertaan reksa dana.",
+      },
+      createdAt: o.createdAt,
+    },
+    history: o.statusHistory.map((h) => ({
+      id: h.id,
+      orderId: o.id,
+      fromStatus: h.fromStatus,
+      toStatus: h.toStatus,
+      reasonCode: h.reasonCode as OrderReasonCode,
+      actorType: h.actorType as OrderActorType,
+      actorReference: null,
+      sourceEventId: null,
+      correlationId: null,
+      note: h.note,
+      createdAt: h.createdAt,
+    })),
+    paymentSummary: {
+      paymentStatus,
+      paymentMethodId: attempt?.paymentMethodId ?? null,
+      paymentMethodLabel: attempt?.paymentMethodNameSnapshot ?? null,
+      paymentReference:
+        attempt?.providerPaymentReference ??
+        attempt?.paymentAttemptNumber ??
+        null,
+      attemptCount: attempt ? 1 : 0,
+      instructionCode: attempt?.currentInstruction?.instructionValue ?? null,
+      instructionExpiresAt: attempt?.expiresAt ?? null,
+      paidAt: attempt?.paidAt ?? o.completedAt,
+    },
+  };
+}
+
+function buildOfferFromDbPackage(
+  pkg: DbPackageInfo,
+  currentPlanCode: PackageCode,
+  currentPlanName: string,
+  isPaidActive: boolean,
+  forcedAction?: SubscriptionAction,
+): CheckoutOfferScenario {
+  const action: SubscriptionAction =
+    forcedAction ??
+    (!isPaidActive || currentPlanCode === "FREE"
+      ? "NEW"
+      : currentPlanCode === pkg.packageCode
+        ? "RENEWAL"
+        : PLAN_RANK[pkg.packageCode] > PLAN_RANK[currentPlanCode]
+          ? "UPGRADE"
+          : "NEW");
+
+  const scenarioKey: CheckoutScenarioKey =
+    action === "RENEWAL" ? "renewal" : action === "UPGRADE" ? "upgrade" : "new";
+
+  const badgeLabel =
+    action === "RENEWAL"
+      ? "Perpanjang Manual"
+      : action === "UPGRADE"
+        ? "Upgrade Segera"
+        : "Langganan Baru";
+
+  const benefitLabels = pkg.benefits
+    .map((b) => b.displayLabel)
+    .filter((l) => l && !l.toLowerCase().includes("tidak termasuk"))
+    .slice(0, 6);
+
+  return {
+    key: scenarioKey,
+    orderType: "SUBSCRIPTION",
+    subscriptionAction: action,
+    itemType: "SUBSCRIPTION_PACKAGE",
+    badgeLabel,
+    name: `Paket ${pkg.packageName}`,
+    subtitle: pkg.packageDescription,
+    priceAmount: pkg.priceAmount,
+    periodLabel: "1 bulan kalender",
+    currentUserPlan: currentPlanName,
+    versionLabel: `PKG-${pkg.packageCode} v${pkg.versionNumber}`,
+    packageVersionId: pkg.packageVersionId,
+    packageCode: pkg.packageCode,
+    purchaseOfferVersionId: null,
+    learningUnitId: null,
+    benefits:
+      benefitLabels.length > 0
+        ? benefitLabels
+        : CHECKOUT_SCENARIOS[scenarioKey].benefits,
+    contextNote:
+      action === "RENEWAL"
+        ? `Perpanjangan manual paket ${pkg.packageName} untuk 1 bulan kalender berikutnya. Sisa masa aktif Anda tidak hilang dan tidak ada auto-debit.`
+        : action === "UPGRADE"
+          ? `Upgrade langsung ke Paket ${pkg.packageName} setelah pembayaran terverifikasi. Tanpa prorata otomatis dan tanpa auto-debit.`
+          : "Masa aktif 1 bulan kalender sejak pembayaran terverifikasi dan aktivasi dikonfirmasi. Perpanjangan dilakukan manual — tidak ada auto-debit.",
+    accessScope: "SUBSCRIPTION_PERIOD",
+  };
+}
 
 type ActiveTab = "checkout" | "history";
 type StepNumber = 1 | 2 | 3;
@@ -127,6 +375,21 @@ function formatCountdown(seconds: number): string {
 }
 
 export function SubscriptionCheckoutPage() {
+  const searchParams = useSearchParams();
+  const isPrototype = isPrototypeMode();
+
+  const [authUser, setAuthUser] = useState<{
+    id: string;
+    fullName: string;
+  } | null>(null);
+  const [unauthenticated, setUnauthenticated] = useState(false);
+  const [currentPlan, setCurrentPlan] = useState<{
+    code: PackageCode;
+    name: string;
+    isPaidActive: boolean;
+  }>({ code: "FREE", name: "Free", isPaidActive: false });
+  const [dbPackages, setDbPackages] = useState<DbPackageInfo[]>([]);
+
   const [activeTab, setActiveTab] = useState<ActiveTab>("checkout");
   const [scenarioKey, setScenarioKey] = useState<CheckoutScenarioKey>("new");
   const [offer, setOffer] = useState<CheckoutOfferScenario>(
@@ -142,14 +405,14 @@ export function SubscriptionCheckoutPage() {
     makeIdempotencyKey("new"),
   );
   const [activeOrder, setActiveOrder] = useState<OrderRecord | null>(null);
-  const [orders, setOrders] = useState<OrderRecord[]>(SEED_ORDER_RECORDS);
+  const [activeAttempt, setActiveAttempt] = useState<PaymentAttemptDTO | null>(null);
+  const [dbMethods, setDbMethods] = useState<PaymentMethodOptionDTO[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [isSkeletonLoading, setIsSkeletonLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState(30 * 60);
   const [copiedVa, setCopiedVa] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
-  const [pb18Store, setPb18Store] = useState<PaymentMethodStore>(() =>
-    createPb18SeedStore("demo"),
-  );
 
   // Modals & drawer
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
@@ -161,25 +424,243 @@ export function SubscriptionCheckoutPage() {
 
   const procTimerRef = useRef<number | null>(null);
 
-  // Muat riwayat tersimpan & cek handoff dari PB-15/PB-16 saat mount
-  useEffect(() => {
-    const stored = loadOrdersFromStorage();
-    setOrders(stored);
-    setPb18Store(loadPaymentMethodStore("demo"));
+  const refreshOrdersFromDb = useCallback(
+    async (userId: string): Promise<OrderRecord[]> => {
+      try {
+        const res = await fetch("/api/orders", { cache: "no-store" });
+        if (!res.ok) return [];
+        const data = (await res.json()) as { ok?: boolean; orders?: DbOrderDTO[] };
+        if (data.ok && Array.isArray(data.orders)) {
+          const mapped = data.orders.map((o) => mapDbOrderToRecord(o, userId));
+          setOrders(mapped);
+          return mapped;
+        }
+      } catch {
+        // biarkan list terakhir
+      }
+      return [];
+    },
+    [],
+  );
 
-    const handoff = resolveHandoffScenario();
-    if (handoff) {
-      setScenarioKey(handoff.key);
-      setOffer(handoff);
-      setIdempotencyKey(makeIdempotencyKey(handoff.key));
+  const refreshPaymentContext = useCallback(async (orderId: string) => {
+    try {
+      const res = await fetch(
+        `/api/payments?orderId=${encodeURIComponent(orderId)}`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        methods?: PaymentMethodOptionDTO[];
+        attempts?: PaymentAttemptDTO[];
+      };
+      if (data.ok) {
+        setDbMethods(data.methods ?? []);
+        const firstEligible = (data.methods ?? []).find((m) => m.eligible);
+        setSelectedMethodId((prev) =>
+          prev && (data.methods ?? []).some((m) => m.id === prev && m.eligible)
+            ? prev
+            : (firstEligible?.id ?? null),
+        );
+        const latest = data.attempts?.[0] ?? null;
+        if (latest) setActiveAttempt(latest);
+        return { methods: data.methods ?? [], latestAttempt: latest };
+      }
+    } catch {
+      // ignore
     }
-
-    const timer = window.setTimeout(() => {
-      setIsSkeletonLoading(false);
-    }, 350);
-
-    return () => window.clearTimeout(timer);
+    return null;
   }, []);
+
+  const refreshSubscription = useCallback(async () => {
+    try {
+      const res = await fetch("/api/subscriptions", { cache: "no-store" });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        subscription?: {
+          packageCode?: PackageCode;
+          packageName?: string;
+          subscriptionKind?: string;
+          effectiveStatus?: string;
+        };
+      };
+      if (data.ok && data.subscription) {
+        const isPaidActive =
+          data.subscription.subscriptionKind === "PAID" &&
+          (data.subscription.effectiveStatus === "ACTIVE" ||
+            data.subscription.effectiveStatus === "EXPIRING_SOON");
+        const plan = {
+          code: (isPaidActive ? data.subscription.packageCode : "FREE") ?? "FREE",
+          name: isPaidActive ? (data.subscription.packageName ?? "Free") : "Free",
+          isPaidActive,
+        };
+        setCurrentPlan(plan);
+        return plan;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }, []);
+
+  // Muat sesi, katalog paket DB, langganan aktif DB, dan riwayat order DB saat mount
+  useEffect(() => {
+    let cancelled = false;
+    const init = async () => {
+      try {
+        const [sessionRes, pkgRes, subRes, ordersRes] = await Promise.all([
+          fetch("/api/auth/session", { cache: "no-store" }),
+          fetch("/api/packages", { cache: "no-store" }),
+          fetch("/api/subscriptions", { cache: "no-store" }),
+          fetch("/api/orders", { cache: "no-store" }),
+        ]);
+
+        if (cancelled) return;
+
+        let userInfo: { id: string; fullName: string } | null = null;
+        if (sessionRes.ok) {
+          const sData = (await sessionRes.json()) as {
+            authenticated?: boolean;
+            user?: { id: string; fullName: string };
+          };
+          if (sData.authenticated && sData.user) {
+            userInfo = sData.user;
+            setAuthUser(sData.user);
+            setUnauthenticated(false);
+          } else {
+            setUnauthenticated(true);
+          }
+        } else if (sessionRes.status === 401) {
+          setUnauthenticated(true);
+        }
+
+        let pkgs: DbPackageInfo[] = [];
+        if (pkgRes.ok) {
+          const pData = (await pkgRes.json()) as {
+            ok?: boolean;
+            packages?: Array<{
+              packageCode: PackageCode;
+              packageName: string;
+              packageDescription: string;
+              version?: {
+                packageVersionId: string;
+                versionNumber: number;
+                priceAmount: number;
+                termsSummary: string;
+                benefits?: Array<{ benefitCode: string; displayLabel: string }>;
+              };
+            }>;
+          };
+          if (pData.ok && Array.isArray(pData.packages)) {
+            pkgs = pData.packages
+              .filter((p) => p.version?.packageVersionId)
+              .map((p) => ({
+                packageCode: p.packageCode,
+                packageName: p.packageName,
+                packageDescription: p.packageDescription,
+                packageVersionId: p.version!.packageVersionId,
+                versionNumber: p.version!.versionNumber,
+                priceAmount: p.version!.priceAmount,
+                termsSummary: p.version!.termsSummary,
+                benefits: p.version!.benefits ?? [],
+              }));
+            setDbPackages(pkgs);
+          }
+        }
+
+        let plan = { code: "FREE" as PackageCode, name: "Free", isPaidActive: false };
+        if (subRes.ok) {
+          const subData = (await subRes.json()) as {
+            ok?: boolean;
+            subscription?: {
+              packageCode?: PackageCode;
+              packageName?: string;
+              subscriptionKind?: string;
+              effectiveStatus?: string;
+            };
+          };
+          if (subData.ok && subData.subscription) {
+            const isPaidActive =
+              subData.subscription.subscriptionKind === "PAID" &&
+              (subData.subscription.effectiveStatus === "ACTIVE" ||
+                subData.subscription.effectiveStatus === "EXPIRING_SOON");
+            plan = {
+              code: (isPaidActive ? subData.subscription.packageCode : "FREE") ?? "FREE",
+              name: isPaidActive ? (subData.subscription.packageName ?? "Free") : "Free",
+              isPaidActive,
+            };
+            setCurrentPlan(plan);
+          }
+        }
+
+        if (ordersRes.ok && userInfo) {
+          const oData = (await ordersRes.json()) as { ok?: boolean; orders?: DbOrderDTO[] };
+          if (oData.ok && Array.isArray(oData.orders)) {
+            setOrders(oData.orders.map((o) => mapDbOrderToRecord(o, userInfo!.id)));
+          }
+        }
+
+        // Resolve offer: URL query > sessionStorage handoff > default PLUS
+        const qPkg = searchParams.get("package")?.toUpperCase() as PackageCode | undefined;
+        const qVerId = searchParams.get("packageVersionId");
+        const qAction = searchParams.get("action")?.toUpperCase() as SubscriptionAction | undefined;
+        const validAction =
+          qAction === "NEW" || qAction === "RENEWAL" || qAction === "UPGRADE"
+            ? qAction
+            : undefined;
+        const handoff = resolveHandoffScenario();
+
+        const targetCode: PackageCode | null =
+          qPkg && (qPkg === "BASIC" || qPkg === "PLUS" || qPkg === "PREMIUM")
+            ? qPkg
+            : handoff?.packageCode === "BASIC" ||
+                handoff?.packageCode === "PLUS" ||
+                handoff?.packageCode === "PREMIUM"
+              ? (handoff.packageCode as PackageCode)
+              : null;
+
+        if (handoff?.orderType === "CONTENT_PURCHASE" && !qPkg) {
+          setScenarioKey("content");
+          setOffer({ ...handoff, currentUserPlan: plan.name });
+          setIdempotencyKey(makeIdempotencyKey("content"));
+        } else {
+          const matchedPkg =
+            (qVerId ? pkgs.find((p) => p.packageVersionId === qVerId) : undefined) ??
+            (targetCode ? pkgs.find((p) => p.packageCode === targetCode) : undefined) ??
+            pkgs.find((p) => p.packageCode === "PLUS") ??
+            pkgs.find((p) => p.packageCode !== "FREE");
+
+          if (matchedPkg) {
+            const built = buildOfferFromDbPackage(
+              matchedPkg,
+              plan.code,
+              plan.name,
+              plan.isPaidActive,
+              validAction,
+            );
+            setScenarioKey(built.key);
+            setOffer(built);
+            setIdempotencyKey(makeIdempotencyKey(built.key));
+          } else if (handoff) {
+            setScenarioKey(handoff.key);
+            setOffer({ ...handoff, currentUserPlan: plan.name });
+            setIdempotencyKey(makeIdempotencyKey(handoff.key));
+          }
+        }
+      } catch {
+        setInlineError("Gagal memuat data checkout dari server. Periksa koneksi Anda.");
+      } finally {
+        if (!cancelled) setIsSkeletonLoading(false);
+      }
+    };
+
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   // Cleanup timer pemrosesan saat unmount
   useEffect(() => {
@@ -202,11 +683,9 @@ export function SubscriptionCheckoutPage() {
   const upsertOrder = (updated: OrderRecord) => {
     setOrders((prev) => {
       const exists = prev.some((o) => o.header.id === updated.header.id);
-      const next = exists
+      return exists
         ? prev.map((o) => (o.header.id === updated.header.id ? updated : o))
         : [updated, ...prev];
-      saveOrdersToStorage(next);
-      return next;
     });
   };
 
@@ -216,13 +695,29 @@ export function SubscriptionCheckoutPage() {
       procTimerRef.current = null;
     }
     setScenarioKey(nextKey);
-    setOffer(CHECKOUT_SCENARIOS[nextKey]);
+    const targetCode: PackageCode =
+      nextKey === "renewal" ? "BASIC" : "PLUS";
+    const matchedDb = dbPackages.find((p) => p.packageCode === targetCode);
+    if (nextKey !== "content" && matchedDb) {
+      setOffer(
+        buildOfferFromDbPackage(
+          matchedDb,
+          currentPlan.code,
+          currentPlan.name,
+          currentPlan.isPaidActive,
+          nextKey === "renewal" ? "RENEWAL" : nextKey === "upgrade" ? "UPGRADE" : "NEW",
+        ),
+      );
+    } else {
+      setOffer({ ...CHECKOUT_SCENARIOS[nextKey], currentUserPlan: currentPlan.name });
+    }
     setStep(1);
     setSubView("choose");
     setTermsAccepted(false);
     setPriceChangedNotice(false);
     setSelectedMethodId(null);
     setActiveOrder(null);
+    setActiveAttempt(null);
     setInlineError(null);
     setCopiedVa(false);
     setCountdownSeconds(30 * 60);
@@ -251,183 +746,353 @@ export function SubscriptionCheckoutPage() {
     setIdempotencyKey(makeIdempotencyKey(`${scenarioKey}-rev`));
   };
 
-  const handleConfirmCreateOrder = () => {
-    setInlineError(null);
-    const result = createSimulatedOrder({
-      existingOrders: orders,
-      offer,
-      idempotencyKey,
-      termsAccepted,
-      sessionValid,
-    });
-
-    if (!result.ok || !result.data) {
-      setInlineError(
-        result.errorMessage ?? "Order belum dapat dibuat saat ini.",
-      );
+  const handleConfirmCreateOrder = async () => {
+    if (!termsAccepted || isSubmitting) return;
+    if (!sessionValid || unauthenticated || !authUser) {
+      setSessionValid(false);
       return;
     }
+    setInlineError(null);
+    setIsSubmitting(true);
 
-    const { order } = result.data;
-    setActiveOrder(order);
-    upsertOrder(order);
-    setStep(2);
-    setSubView("choose");
+    try {
+      let resolvedPackageVersionId = offer.packageVersionId;
+      if (offer.orderType === "SUBSCRIPTION" && offer.packageCode) {
+        const dbMatch = dbPackages.find(
+          (p) => p.packageCode === offer.packageCode,
+        );
+        if (dbMatch) {
+          resolvedPackageVersionId = dbMatch.packageVersionId;
+        }
+      }
+
+      const payload =
+        offer.orderType === "SUBSCRIPTION"
+          ? {
+              orderType: "SUBSCRIPTION" as const,
+              subscriptionAction: offer.subscriptionAction ?? "NEW",
+              packageVersionId: resolvedPackageVersionId,
+              idempotencyKey,
+              termsVersion: PB17_TERMS_VERSION,
+            }
+          : {
+              orderType: "CONTENT_PURCHASE" as const,
+              purchaseOfferVersionId: offer.purchaseOfferVersionId,
+              idempotencyKey,
+              termsVersion: PB17_TERMS_VERSION,
+            };
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) {
+        setSessionValid(false);
+        return;
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        order?: { id: string; orderNumber: string };
+      };
+      if (!res.ok || !data.ok || !data.order?.id) {
+        setInlineError(data.message ?? "Order belum dapat dibuat saat ini.");
+        return;
+      }
+
+      const refreshed = await refreshOrdersFromDb(authUser.id);
+      const found = refreshed.find((o) => o.header.id === data.order!.id) ?? null;
+      if (found) {
+        setActiveOrder(found);
+      }
+      await refreshPaymentContext(data.order.id);
+      setStep(2);
+      setSubView("choose");
+    } catch {
+      setInlineError("Terjadi gangguan jaringan saat membuat pesanan.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const pb18OrderContext = useMemo(() => {
-    if (!activeOrder) return null;
-    return {
-      id: activeOrder.header.id,
-      orderName: activeOrder.item.itemNameSnapshot,
-      orderType: activeOrder.header.orderType,
-      amount: activeOrder.header.subtotalAmount,
-      currencyCode: "IDR" as const,
-      environment:
-        pb18Store.scenario === "demo"
-          ? ("DEMO" as const)
-          : ("PRODUCTION" as const),
-    };
-  }, [activeOrder, pb18Store.scenario]);
-
-  const pb18Evaluated = useMemo(() => {
-    if (!pb18OrderContext) {
-      return { eligible: [], unavailable: [], hidden: [] };
-    }
-    return evaluateCatalogForOrder(pb18Store, pb18OrderContext);
-  }, [pb18Store, pb18OrderContext]);
-
-  const handlePayWithSelectedMethod = () => {
-    if (!activeOrder || !selectedMethodId || !pb18OrderContext) return;
+  const handlePayWithSelectedMethod = async () => {
+    if (!activeOrder || !selectedMethodId || !authUser || isSubmitting) return;
     setInlineError(null);
+    setIsSubmitting(true);
 
-    const pb18Method = pb18Store.methods.find((m) => m.id === selectedMethodId);
-    if (pb18Method) {
-      const reval = revalidateMethodForPaymentInitiation(
-        pb18Store,
-        pb18Method.id,
-        pb18OrderContext,
-      );
-      if (!reval.ok) {
-        setInlineError(
-          reval.errorMessage ??
-            "Metode pembayaran tidak lagi tersedia. Silakan pilih kanal lain.",
-        );
-        setSelectedMethodId(null);
-        return;
-      }
-
-      const mappedCategory: "QRIS" | "VIRTUAL_ACCOUNT" | "EWALLET" =
-        pb18Method.methodType === "QRIS"
-          ? "QRIS"
-          : pb18Method.methodType === "VIRTUAL_ACCOUNT"
-            ? "VIRTUAL_ACCOUNT"
-            : "EWALLET";
-
-      const result = initiateSimulatedPayment(activeOrder, pb18Method.id, {
-        id: pb18Method.id,
-        name: pb18Method.displayName,
-        category: mappedCategory,
-        feeAmount: pb18Method.userFeeAmount,
+    try {
+      const res = await fetch("/api/payments/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: activeOrder.header.id,
+          paymentMethodId: selectedMethodId,
+          idempotencyKey: makeIdempotencyKey("pay"),
+        }),
       });
-      if (!result.ok || !result.data) {
-        setInlineError(
-          result.errorMessage ?? "Gagal membuat instruksi pembayaran.",
-        );
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        attempt?: PaymentAttemptDTO;
+      };
+      if (!res.ok || !data.ok || !data.attempt) {
+        setInlineError(data.message ?? "Gagal membuat instruksi pembayaran.");
         return;
       }
 
-      setActiveOrder(result.data);
-      upsertOrder(result.data);
-      setCountdownSeconds(30 * 60);
+      setActiveAttempt(data.attempt);
+      const refreshed = await refreshOrdersFromDb(authUser.id);
+      const dbOrder = refreshed.find((o) => o.header.id === activeOrder.header.id);
+      if (dbOrder) {
+        const updated = {
+          ...dbOrder,
+          paymentSummary: {
+            paymentStatus: mapAttemptStatus(data.attempt.paymentStatus),
+            paymentMethodId: data.attempt.paymentMethodId,
+            paymentMethodLabel: data.attempt.paymentMethodNameSnapshot,
+            paymentReference:
+              data.attempt.providerPaymentReference ??
+              data.attempt.paymentAttemptNumber,
+            attemptCount: 1,
+            instructionCode: data.attempt.currentInstruction?.instructionValue ?? null,
+            instructionExpiresAt: data.attempt.expiresAt,
+            paidAt: data.attempt.paidAt,
+          },
+        };
+        setActiveOrder(updated);
+        upsertOrder(updated);
+      }
+
+      if (data.attempt.expiresAt) {
+        const diffSec = Math.floor(
+          (new Date(data.attempt.expiresAt).getTime() - Date.now()) / 1000,
+        );
+        setCountdownSeconds(Math.max(0, diffSec));
+      } else {
+        setCountdownSeconds(30 * 60);
+      }
       setCopiedVa(false);
       setSubView("instr");
-      return;
+    } catch {
+      setInlineError("Terjadi gangguan jaringan saat menyiapkan pembayaran.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const result = initiateSimulatedPayment(activeOrder, selectedMethodId);
-    if (!result.ok || !result.data) {
-      setInlineError(
-        result.errorMessage ?? "Gagal membuat instruksi pembayaran.",
-      );
-      return;
-    }
-
-    setActiveOrder(result.data);
-    upsertOrder(result.data);
-    setCountdownSeconds(30 * 60);
-    setCopiedVa(false);
-    setSubView("instr");
   };
 
-  const handleSimulatePaymentResult = (
+  const handleSimulatePaymentResult = async (
     outcome: "success_fast" | "success_delayed" | "failed" | "expired" | "mismatch",
   ) => {
-    if (!activeOrder) return;
+    if (!activeOrder || !activeAttempt || !authUser || isSubmitting) return;
+    setInlineError(null);
+    setIsSubmitting(true);
+
+    try {
+      const scenarioMap = {
+        success_fast: "SUCCESS",
+        success_delayed: "SUCCESS",
+        failed: "FAILED",
+        expired: "EXPIRED",
+        mismatch: "AMOUNT_MISMATCH",
+      } as const;
+
+      if (outcome === "success_fast") {
+        setSubView("proc");
+      }
+
+      const res = await fetch("/api/payments/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          attemptId: activeAttempt.id,
+          scenario: scenarioMap[outcome],
+          ...(outcome === "success_delayed" ? { skipAutoFulfill: true } : {}),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        orderStatus?: OrderStatus;
+        attempt?: PaymentAttemptDTO;
+        fulfilled?: boolean;
+      };
+
+      if (data.attempt) {
+        setActiveAttempt(data.attempt);
+      }
+
+      // Jika fallback server belum auto-complete, jalankan aktivasi eksplisit
+      if (
+        outcome === "success_fast" &&
+        res.ok &&
+        data.ok &&
+        (data.orderStatus === "PAYMENT_CONFIRMED" ||
+          data.orderStatus === "FULFILLMENT_PENDING")
+      ) {
+        if (activeOrder.header.orderType === "SUBSCRIPTION") {
+          await fetch("/api/subscriptions/fulfill", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderId: activeOrder.header.id,
+              approvedUpgradePolicy: true,
+            }),
+          });
+        } else {
+          await fetch("/api/my-library", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderId: activeOrder.header.id,
+              verifiedPaymentEventId: `evt-fallback-${activeAttempt.id}`,
+              paymentReference:
+                data.attempt?.providerPaymentReference ??
+                activeAttempt.paymentAttemptNumber,
+            }),
+          });
+        }
+      }
+
+      const [refreshedOrders] = await Promise.all([
+        refreshOrdersFromDb(authUser.id),
+        refreshSubscription(),
+      ]);
+      const updatedDbOrder = refreshedOrders.find(
+        (o) => o.header.id === activeOrder.header.id,
+      );
+      if (updatedDbOrder) {
+        const merged: OrderRecord = {
+          ...updatedDbOrder,
+          paymentSummary: {
+            ...updatedDbOrder.paymentSummary,
+            paymentStatus: mapAttemptStatus(data.attempt?.paymentStatus),
+            paymentMethodId: data.attempt?.paymentMethodId ?? updatedDbOrder.paymentSummary.paymentMethodId,
+            paymentMethodLabel:
+              data.attempt?.paymentMethodNameSnapshot ??
+              updatedDbOrder.paymentSummary.paymentMethodLabel,
+            paymentReference:
+              data.attempt?.providerPaymentReference ??
+              data.attempt?.paymentAttemptNumber ??
+              updatedDbOrder.paymentSummary.paymentReference,
+            paidAt: data.attempt?.paidAt ?? updatedDbOrder.paymentSummary.paidAt,
+          },
+        };
+        setActiveOrder(merged);
+        upsertOrder(merged);
+      }
+
+      if (!res.ok) {
+        setInlineError(data.message ?? "Gagal memverifikasi pembayaran.");
+        setSubView("instr");
+        return;
+      }
+
+      if (outcome === "success_fast") setStep(3);
+      if (outcome === "success_delayed") setSubView("slow");
+      if (outcome === "failed") setSubView("failed");
+      if (outcome === "expired") setSubView("exp");
+      if (outcome === "mismatch") setSubView("review");
+    } catch {
+      setInlineError("Terjadi gangguan jaringan saat memproses verifikasi.");
+      setSubView("instr");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRecheckFulfillment = async () => {
+    if (!activeOrder || !authUser || isSubmitting) return;
+    setInlineError(null);
+    setSubView("proc");
+    setIsSubmitting(true);
+
+    try {
+      if (activeOrder.header.orderType === "SUBSCRIPTION") {
+        const res = await fetch("/api/subscriptions/fulfill", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: activeOrder.header.id,
+            approvedUpgradePolicy: true,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; message?: string };
+        if (!res.ok || !data.ok) {
+          setInlineError(data.message ?? "Aktivasi langganan masih diproses.");
+          setSubView("slow");
+          return;
+        }
+      } else {
+        const res = await fetch("/api/my-library", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: activeOrder.header.id,
+            verifiedPaymentEventId: `evt-recheck-${activeAttempt?.id ?? activeOrder.header.id}`,
+            paymentReference:
+              activeAttempt?.providerPaymentReference ??
+              activeAttempt?.paymentAttemptNumber ??
+              activeOrder.header.orderNumber,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; message?: string };
+        if (!res.ok || !data.ok) {
+          setInlineError(data.message ?? "Aktivasi konten masih diproses.");
+          setSubView("slow");
+          return;
+        }
+      }
+
+      const [refreshedOrders] = await Promise.all([
+        refreshOrdersFromDb(authUser.id),
+        refreshSubscription(),
+      ]);
+      const updated = refreshedOrders.find(
+        (o) => o.header.id === activeOrder.header.id,
+      );
+      if (updated) {
+        setActiveOrder(updated);
+        upsertOrder(updated);
+      }
+      setStep(3);
+    } catch {
+      setInlineError("Aktivasi belum dapat dikonfirmasi. Coba lagi.");
+      setSubView("slow");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmCancelOrder = async () => {
+    setCancelModalOpen(false);
+    if (!activeOrder || !authUser) return;
     setInlineError(null);
 
-    if (outcome === "success_fast") {
-      setSubView("proc");
-      procTimerRef.current = window.setTimeout(() => {
-        const res = applySimulatedPaymentOutcome(activeOrder, "success_fast");
-        if (res.ok && res.data) {
-          setActiveOrder(res.data);
-          upsertOrder(res.data);
-          setStep(3);
-        } else {
-          setInlineError(
-            res.errorMessage ?? "Gagal memverifikasi aktivasi order.",
-          );
-          setSubView("instr");
-        }
-      }, 900);
-      return;
-    }
-
-    const res = applySimulatedPaymentOutcome(activeOrder, outcome);
-    if (!res.ok || !res.data) {
-      setInlineError(res.errorMessage ?? "Gagal memperbarui status order.");
-      return;
-    }
-
-    setActiveOrder(res.data);
-    upsertOrder(res.data);
-
-    if (outcome === "success_delayed") setSubView("slow");
-    if (outcome === "failed") setSubView("failed");
-    if (outcome === "expired") setSubView("exp");
-    if (outcome === "mismatch") setSubView("review");
-  };
-
-  const handleRecheckFulfillment = () => {
-    if (!activeOrder) return;
-    setSubView("proc");
-    procTimerRef.current = window.setTimeout(() => {
-      const res = acknowledgeSimulatedFulfillment(activeOrder);
-      if (res.ok && res.data) {
-        setActiveOrder(res.data);
-        upsertOrder(res.data);
-        setStep(3);
-      } else {
-        setInlineError(res.errorMessage ?? "Aktivasi masih diproses.");
-        setSubView("slow");
+    try {
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: activeOrder.header.id,
+          toStatus: "CANCELLED",
+          reasonCode: "USER_CANCELLED",
+          actorType: "USER",
+          note: "Dibatalkan oleh pengguna sebelum pembayaran.",
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !data.ok) {
+        setInlineError(data.message ?? "Order tidak dapat dibatalkan.");
+        return;
       }
-    }, 700);
-  };
-
-  const handleConfirmCancelOrder = () => {
-    setCancelModalOpen(false);
-    if (!activeOrder) return;
-
-    const res = cancelSimulatedOrder(activeOrder);
-    if (!res.ok || !res.data) {
-      setInlineError(res.errorMessage ?? "Order tidak dapat dibatalkan.");
-      return;
+      const refreshed = await refreshOrdersFromDb(authUser.id);
+      const updated = refreshed.find((o) => o.header.id === activeOrder.header.id);
+      if (updated) setActiveOrder(updated);
+      setSubView("cancelled");
+    } catch {
+      setInlineError("Gagal membatalkan order. Coba lagi.");
     }
-
-    setActiveOrder(res.data);
-    upsertOrder(res.data);
-    setSubView("cancelled");
   };
 
   const handleCopyVa = () => {
@@ -446,24 +1111,22 @@ export function SubscriptionCheckoutPage() {
   );
 
   const selectedMethod = useMemo(() => {
-    const fromPb18 = pb18Store.methods.find((m) => m.id === selectedMethodId);
-    if (fromPb18) {
-      const category: "QRIS" | "VIRTUAL_ACCOUNT" | "EWALLET" =
-        fromPb18.methodType === "QRIS"
-          ? "QRIS"
-          : fromPb18.methodType === "VIRTUAL_ACCOUNT"
-            ? "VIRTUAL_ACCOUNT"
-            : "EWALLET";
-      return {
-        id: fromPb18.id,
-        name: fromPb18.displayName,
-        description: fromPb18.description ?? "",
-        category,
-        active: fromPb18.lifecycleStatus === "ACTIVE",
-      };
-    }
-    return PAYMENT_METHOD_CATALOG.find((m) => m.id === selectedMethodId) ?? null;
-  }, [pb18Store.methods, selectedMethodId]);
+    const found = dbMethods.find((m) => m.id === selectedMethodId);
+    if (!found) return null;
+    const category: "QRIS" | "VIRTUAL_ACCOUNT" | "EWALLET" =
+      found.methodType === "QRIS"
+        ? "QRIS"
+        : found.methodType === "VIRTUAL_ACCOUNT"
+          ? "VIRTUAL_ACCOUNT"
+          : "EWALLET";
+    return {
+      id: found.id,
+      name: found.displayName,
+      description: found.description ?? "",
+      category,
+      active: found.eligible,
+    };
+  }, [dbMethods, selectedMethodId]);
 
   const stepLabels = ["Ringkasan Order", "Pembayaran", "Selesai"];
 
@@ -497,17 +1160,27 @@ export function SubscriptionCheckoutPage() {
           { label: "Dashboard", href: "/dashboard" },
         ]}
         rightSlot={
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center rounded-full bg-[#F0FDFA] px-2.5 py-1 text-xs font-semibold text-[#0D9488]">
-              {offer.currentUserPlan}
-            </span>
-            <span className="hidden items-center gap-2 text-sm font-medium text-[#0F172A] sm:flex">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F172A] text-xs font-bold text-white">
-                NK
+          authUser ? (
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center rounded-full bg-[#F0FDFA] px-2.5 py-1 text-xs font-semibold text-[#0D9488]">
+                {currentPlan.name}
               </span>
-              <span>Nadia K.</span>
-            </span>
-          </div>
+              <span className="hidden items-center gap-2 text-sm font-medium text-[#0F172A] sm:flex">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F172A] text-xs font-bold text-white">
+                  {getInitials(authUser.fullName)}
+                </span>
+                <span>{authUser.fullName}</span>
+              </span>
+            </div>
+          ) : (
+            <Link
+              href="/masuk?next=/checkout"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+            >
+              <LogIn className="h-4 w-4" strokeWidth={2} />
+              Masuk
+            </Link>
+          )
         }
       />
 
@@ -516,7 +1189,35 @@ export function SubscriptionCheckoutPage() {
         className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-16"
         aria-live="polite"
       >
-        {activeTab === "checkout" ? (
+        {!isSkeletonLoading && unauthenticated ? (
+          <section className="mx-auto max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-teal-50 text-[#0D9488]">
+              <LockKeyhole className="h-6 w-6" strokeWidth={2} />
+            </div>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-[#0F172A]">
+              Masuk untuk Melanjutkan Checkout
+            </h1>
+            <p className="mt-2 text-sm text-[#475569]">
+              Pesanan dan riwayat transaksi tersimpan pada akun Anda. Silakan
+              masuk terlebih dahulu.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/masuk?next=/checkout"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-6 text-sm font-semibold text-white hover:bg-teal-700"
+              >
+                <LogIn className="h-4 w-4" strokeWidth={2} />
+                Masuk
+              </Link>
+              <Link
+                href="/daftar"
+                className="inline-flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-6 text-sm font-semibold text-[#0F172A] hover:bg-slate-50"
+              >
+                Daftar Gratis
+              </Link>
+            </div>
+          </section>
+        ) : activeTab === "checkout" ? (
           <div>
             {/* Stepper 3 langkah */}
             <ol
@@ -821,12 +1522,14 @@ export function SubscriptionCheckoutPage() {
                             </button>
                             <button
                               type="button"
-                              disabled={!termsAccepted}
+                              disabled={!termsAccepted || isSubmitting}
                               onClick={handleConfirmCreateOrder}
                               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75] disabled:cursor-not-allowed disabled:bg-[#CBD5E1]"
                             >
                               <LockKeyhole className="h-4 w-4" strokeWidth={2} />
-                              Konfirmasi &amp; Buat Order
+                              {isSubmitting
+                                ? "Membuat Order…"
+                                : "Konfirmasi & Buat Order"}
                             </button>
                           </div>
 
@@ -905,7 +1608,7 @@ export function SubscriptionCheckoutPage() {
                                 </div>
                                 <div className="flex flex-wrap items-center gap-3">
                                   <Link
-                                    href="/pembayaran"
+                                    href={`/pembayaran?orderId=${encodeURIComponent(activeOrder.header.id)}`}
                                     className="inline-flex min-h-12 items-center rounded-xl border border-[#0D9488] px-3 text-xs font-semibold text-[#0D9488] hover:bg-teal-50"
                                   >
                                     Buka Pembayaran →
@@ -920,15 +1623,84 @@ export function SubscriptionCheckoutPage() {
                               </div>
 
                               <div className="mt-4">
-                                <UserPaymentSelector
-                                  eligible={pb18Evaluated.eligible}
-                                  unavailable={pb18Evaluated.unavailable}
-                                  selectedMethodId={selectedMethodId}
-                                  onSelectMethod={(id) =>
-                                    setSelectedMethodId(id)
-                                  }
-                                  compact
-                                />
+                                {dbMethods.length === 0 ? (
+                                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                    Belum ada metode pembayaran aktif untuk lingkungan ini.
+                                  </div>
+                                ) : (
+                                  <div
+                                    role="radiogroup"
+                                    aria-label="Daftar metode pembayaran"
+                                    className="grid gap-3 sm:grid-cols-2"
+                                  >
+                                    {dbMethods.map((m) => {
+                                      const isSelected = selectedMethodId === m.id && m.eligible;
+                                      const isMaintenance =
+                                        m.ineligibleReason === "MAINTENANCE" ||
+                                        m.lifecycleStatus === "MAINTENANCE";
+                                      return (
+                                        <button
+                                          key={m.id}
+                                          type="button"
+                                          role="radio"
+                                          aria-checked={isSelected}
+                                          aria-disabled={!m.eligible}
+                                          onClick={() => {
+                                            if (!m.eligible) return;
+                                            setSelectedMethodId(m.id);
+                                          }}
+                                          className={`flex min-h-[64px] items-start gap-3 rounded-xl border p-3.5 text-left transition ${
+                                            !m.eligible
+                                              ? "cursor-not-allowed border-[#E2E8F0] bg-slate-50/70 opacity-65"
+                                              : isSelected
+                                                ? "border-[#0D9488] bg-teal-50/50 ring-1 ring-[#0D9488]"
+                                                : "border-[#E2E8F0] bg-white hover:border-slate-300 hover:bg-slate-50/50"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg ${
+                                              isSelected
+                                                ? "bg-[#0D9488] text-white"
+                                                : "bg-slate-100 text-[#0F172A]"
+                                            }`}
+                                          >
+                                            {m.methodType === "QRIS" ? (
+                                              <QrCode className="h-5 w-5" strokeWidth={2} />
+                                            ) : m.methodType === "VIRTUAL_ACCOUNT" ? (
+                                              <Landmark className="h-5 w-5" strokeWidth={2} />
+                                            ) : (
+                                              <Wallet className="h-5 w-5" strokeWidth={2} />
+                                            )}
+                                          </span>
+                                          <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-sm font-semibold text-[#0F172A]">
+                                                {m.displayName}
+                                              </span>
+                                              <span
+                                                className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                                                  isSelected
+                                                    ? "border-[#0D9488] bg-[#0D9488] shadow-[inset_0_0_0_2.5px_#fff]"
+                                                    : "border-slate-300"
+                                                }`}
+                                              />
+                                            </div>
+                                            {isMaintenance ? (
+                                              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                                <Wrench className="h-3 w-3" strokeWidth={2} />
+                                                Sedang pemeliharaan
+                                              </span>
+                                            ) : (
+                                              <p className="mt-0.5 line-clamp-1 text-xs text-[#475569]">
+                                                {m.feeDisclosure ?? "Biaya layanan Rp0"}
+                                              </p>
+                                            )}
+                                          </div>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
 
                               <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-between">
@@ -941,13 +1713,14 @@ export function SubscriptionCheckoutPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  disabled={!selectedMethodId}
+                                  disabled={!selectedMethodId || isSubmitting}
                                   onClick={handlePayWithSelectedMethod}
                                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75] disabled:cursor-not-allowed disabled:bg-[#CBD5E1]"
                                 >
                                   <span className="tabular-nums">
-                                    Bayar{" "}
-                                    {formatRupiah(activeOrder.header.totalAmount)}
+                                    {isSubmitting
+                                      ? "Memproses…"
+                                      : `Bayar ${formatRupiah(activeOrder.header.totalAmount)}`}
                                   </span>
                                   <ArrowRight
                                     className="h-4 w-4"
@@ -1361,23 +2134,52 @@ export function SubscriptionCheckoutPage() {
                             Anda telah dikonfirmasi.
                           </p>
 
-                          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row sm:flex-wrap">
+                            {activeOrder.header.orderType === "SUBSCRIPTION" &&
+                            (activeOrder.item.packageCodeSnapshot === "PLUS" ||
+                              activeOrder.item.packageCodeSnapshot === "PREMIUM") ? (
+                              <Link
+                                href="/ffs-lab"
+                                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                              >
+                                <FlaskConical
+                                  className="h-4 w-4"
+                                  strokeWidth={2}
+                                />
+                                Buka Orca FFS Lab
+                              </Link>
+                            ) : (
+                              <Link
+                                href={
+                                  activeOrder.header.orderType === "SUBSCRIPTION"
+                                    ? "/belajar/level-2"
+                                    : "/my-library"
+                                }
+                                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                              >
+                                <GraduationCap
+                                  className="h-4 w-4"
+                                  strokeWidth={2}
+                                />
+                                {activeOrder.header.orderType === "SUBSCRIPTION"
+                                  ? "Mulai Belajar Level 2"
+                                  : "Buka di My Library"}
+                              </Link>
+                            )}
                             <Link
-                              href={
-                                activeOrder.header.orderType === "SUBSCRIPTION"
-                                  ? "/belajar/level-2"
-                                  : "/my-library"
-                              }
-                              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                              href="/dashboard"
+                              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
                             >
-                              <GraduationCap
-                                className="h-4 w-4"
-                                strokeWidth={2}
-                              />
-                              {activeOrder.header.orderType === "SUBSCRIPTION"
-                                ? "Mulai Belajar Level 2"
-                                : "Buka di My Library"}
+                              Ke Dashboard
                             </Link>
+                            {activeOrder.header.orderType === "SUBSCRIPTION" && (
+                              <Link
+                                href="/akun/langganan"
+                                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+                              >
+                                Lihat Langganan
+                              </Link>
+                            )}
                             <button
                               type="button"
                               onClick={() =>

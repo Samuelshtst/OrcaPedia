@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
@@ -61,6 +62,128 @@ export async function handleGetMyLibrary() {
   });
 }
 
+export async function fulfillContentPurchaseOrder(params: {
+  orderId: string;
+  userId: string;
+  verifiedPaymentEventId: string;
+  paymentReference: string;
+  correlationId?: string;
+}) {
+  const correlationId = params.correlationId ?? crypto.randomUUID();
+  const now = new Date();
+
+  const existing = await prisma.userLearningUnitPurchase.findUnique({
+    where: { verifiedPaymentEventId: params.verifiedPaymentEventId },
+  });
+  if (existing) {
+    return {
+      ok: true as const,
+      statusCode: 200,
+      idempotentHit: true,
+      purchaseId: existing.id,
+      entitlementStatus: existing.entitlementStatus,
+    };
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id: params.orderId },
+    include: { item: true },
+  });
+
+  if (
+    !order ||
+    order.userId !== params.userId ||
+    order.orderType !== "CONTENT_PURCHASE" ||
+    !order.item ||
+    !order.item.learningUnitId ||
+    !order.item.purchaseOfferVersionId
+  ) {
+    return {
+      ok: false as const,
+      statusCode: 404,
+      message: "Order pembelian konten tidak ditemukan.",
+    };
+  }
+
+  const txResult = await prisma.$transaction(async (tx) => {
+    let purchase = await tx.userLearningUnitPurchase.findFirst({
+      where: {
+        userId: order.userId,
+        learningUnitId: order.item!.learningUnitId!,
+        entitlementStatus: "ACTIVE",
+      },
+    });
+    let created = false;
+    if (!purchase) {
+      purchase = await tx.userLearningUnitPurchase.create({
+        data: {
+          userId: order.userId,
+          learningUnitId: order.item!.learningUnitId!,
+          purchaseOfferVersionId: order.item!.purchaseOfferVersionId!,
+          sourceOrderId: order.id,
+          sourceOrderItemId: order.item!.id,
+          verifiedPaymentEventId: params.verifiedPaymentEventId,
+          paymentReference: params.paymentReference,
+          entitlementStatus: "ACTIVE",
+        },
+      });
+      created = true;
+    }
+
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        orderStatus: "COMPLETED",
+        completedAt: now,
+      },
+    });
+
+    await tx.orderStatusHistory.upsert({
+      where: {
+        sourceEventId_toStatus: {
+          sourceEventId: params.verifiedPaymentEventId,
+          toStatus: "COMPLETED",
+        },
+      },
+      update: {},
+      create: {
+        orderId: order.id,
+        fromStatus: order.orderStatus,
+        toStatus: "COMPLETED",
+        reasonCode: "CONTENT_PURCHASE_FULFILLED",
+        actorType: "PB16",
+        actorReference: purchase.id,
+        sourceEventId: params.verifiedPaymentEventId,
+        correlationId,
+        note: `Materi "${order.item!.itemNameSnapshot}" telah tersedia di My Library.`,
+      },
+    });
+
+    return { purchase, created };
+  });
+
+  if (txResult.created) {
+    await recordAuditLog({
+      eventType: "CONTENT_PURCHASE_FULFILLED",
+      moduleCode: "PB-16",
+      actorUserId: params.userId,
+      actorType: "SYSTEM",
+      targetEntity: "user_learning_unit_purchases",
+      targetId: txResult.purchase.id,
+      correlationId,
+      metadata: { orderId: order.id },
+    });
+  }
+
+  return {
+    ok: true as const,
+    statusCode: 200,
+    idempotentHit: !txResult.created,
+    purchaseId: txResult.purchase.id,
+    entitlementStatus: txResult.purchase.entitlementStatus,
+  };
+}
+
 export async function handleFulfillContentPurchase(req: Request) {
   const ctx = await getCurrentSession();
   if (!ctx) {
@@ -73,65 +196,12 @@ export async function handleFulfillContentPurchase(req: Request) {
     return NextResponse.json({ ok: false, message: "Payload fulfillment tidak valid." }, { status: 400 });
   }
 
-  // Idempotent check terhadap verifiedPaymentEventId (DT-16)
-  const existing = await prisma.userLearningUnitPurchase.findUnique({
-    where: { verifiedPaymentEventId: parsed.data.verifiedPaymentEventId },
-  });
-  if (existing) {
-    return NextResponse.json({
-      ok: true,
-      idempotentHit: true,
-      purchaseId: existing.id,
-      entitlementStatus: existing.entitlementStatus,
-    });
-  }
-
-  const order = await prisma.order.findUnique({
-    where: { id: parsed.data.orderId },
-    include: { item: true },
+  const res = await fulfillContentPurchaseOrder({
+    orderId: parsed.data.orderId,
+    userId: ctx.user.id,
+    verifiedPaymentEventId: parsed.data.verifiedPaymentEventId,
+    paymentReference: parsed.data.paymentReference,
   });
 
-  if (
-    !order ||
-    order.userId !== ctx.user.id ||
-    order.orderType !== "CONTENT_PURCHASE" ||
-    !order.item ||
-    !order.item.learningUnitId ||
-    !order.item.purchaseOfferVersionId
-  ) {
-    return NextResponse.json(
-      { ok: false, message: "Order pembelian konten tidak ditemukan." },
-      { status: 404 }
-    );
-  }
-
-  const purchase = await prisma.userLearningUnitPurchase.create({
-    data: {
-      userId: order.userId,
-      learningUnitId: order.item.learningUnitId,
-      purchaseOfferVersionId: order.item.purchaseOfferVersionId,
-      sourceOrderId: order.id,
-      sourceOrderItemId: order.item.id,
-      verifiedPaymentEventId: parsed.data.verifiedPaymentEventId,
-      paymentReference: parsed.data.paymentReference,
-      entitlementStatus: "ACTIVE",
-    },
-  });
-
-  await recordAuditLog({
-    eventType: "CONTENT_PURCHASE_FULFILLED",
-    moduleCode: "PB-16",
-    actorUserId: ctx.user.id,
-    actorType: "SYSTEM",
-    targetEntity: "user_learning_unit_purchases",
-    targetId: purchase.id,
-    metadata: { orderId: order.id },
-  });
-
-  return NextResponse.json({
-    ok: true,
-    idempotentHit: false,
-    purchaseId: purchase.id,
-    entitlementStatus: purchase.entitlementStatus,
-  });
+  return NextResponse.json(res, { status: res.statusCode });
 }

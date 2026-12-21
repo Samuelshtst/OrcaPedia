@@ -25,7 +25,68 @@ import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { useAuthSession } from "@/shared/lib/use-auth-status";
 
-type Scenario = "free" | "notready" | "noassess" | "quota0" | "premium" | "partial";
+type Scenario = "LIVE_DB" | "free" | "notready" | "noassess" | "quota0" | "premium" | "partial";
+
+type DashboardApiResponse = {
+  ok: boolean;
+  generatedAt: string;
+  user: { id: string; fullName: string; role: string };
+  profile: {
+    status: "AVAILABLE" | "NOT_YET_COMPLETED";
+    riskCategory: string | null;
+    readinessStatus: string | null;
+    evaluatedAt?: string;
+  };
+  learningPath: {
+    templateCode: string;
+    title: string;
+    items: Array<{
+      learningUnitId: string;
+      unitCode: string;
+      slug: string;
+      title: string;
+      levelCode: string;
+      sequenceOrder: number;
+      progressStatus: string;
+      progressPercent: number;
+    }>;
+    completedUnits: number;
+    totalUnits: number;
+    overallPercent: number;
+  } | null;
+  level2Quota: {
+    limit: number;
+    used: number;
+    remaining: number | null;
+    unlimited?: boolean;
+    resetAt: string | null;
+  };
+  subscription: {
+    activePackageCode: "FREE" | "BASIC" | "PLUS" | "PREMIUM";
+    packageName?: string;
+    effectiveStatus?: string;
+    isPaidActive?: boolean;
+    periodEndsAt?: string | null;
+    level2Unlimited?: boolean;
+    level3AccessMode?: string;
+    ffsLabAccessMode?: string;
+    ffsLabLimit?: number | null;
+    plusCreditsRemaining?: number | null;
+  };
+};
+
+function mapRiskCategoryLabel(code: string | null): string {
+  if (code === "CONSERVATIVE") return "Konservatif";
+  if (code === "MODERATE") return "Moderat";
+  if (code === "AGGRESSIVE") return "Agresif";
+  return code ?? "—";
+}
+
+function mapReadinessLabel(code: string | null): string {
+  if (!code) return "Belum Tersedia";
+  if (code.includes("NOT_READY") || code.includes("BELUM")) return "Belum Siap Berinvestasi";
+  return "Siap Mengevaluasi Produk";
+}
 
 type LearningUnit = {
   title: string;
@@ -78,7 +139,8 @@ export function DashboardPersonalizedLearningPathPage() {
   const router = useRouter();
   const [sessionReady, setSessionReady] = useState(false);
   const [userName, setUserName] = useState("Raka");
-  const [scenario, setScenario] = useState<Scenario>("free");
+  const [scenario, setScenario] = useState<Scenario>("LIVE_DB");
+  const [dashboardData, setDashboardData] = useState<DashboardApiResponse | null>(null);
   const [showFullPath, setShowFullPath] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [toast, setToast] = useState("");
@@ -89,7 +151,10 @@ export function DashboardPersonalizedLearningPathPage() {
     let cancelled = false;
     const init = async () => {
       try {
-        const res = await fetch("/api/auth/session");
+        const [res, dashRes] = await Promise.all([
+          fetch("/api/auth/session", { cache: "no-store" }),
+          fetch("/api/dashboard", { cache: "no-store" }),
+        ]);
         if (res.ok) {
           const data = await res.json();
           if (data?.authenticated && data.user) {
@@ -107,9 +172,14 @@ export function DashboardPersonalizedLearningPathPage() {
                 expiresAt: expMs,
               })
             );
-            const savedScenario = window.sessionStorage.getItem(SCENARIO_KEY);
-            if (savedScenario && ["free", "notready", "noassess", "quota0", "premium", "partial"].includes(savedScenario)) {
-              setScenario(savedScenario as Scenario);
+            if (dashRes.ok) {
+              const dashJson = (await dashRes.json()) as DashboardApiResponse;
+              if (!cancelled && dashJson?.ok) {
+                setDashboardData(dashJson);
+                if (dashJson.user?.fullName) {
+                  setUserName(dashJson.user.fullName);
+                }
+              }
             }
             setSessionReady(true);
             return;
@@ -166,17 +236,121 @@ export function DashboardPersonalizedLearningPathPage() {
     return () => window.clearInterval(timer);
   }, [router, secondsLeft]);
 
+  const isLiveDb = scenario === "LIVE_DB" && Boolean(dashboardData);
+
   const profile = useMemo(() => {
+    if (isLiveDb && dashboardData) {
+      if (dashboardData.profile.status !== "AVAILABLE") return null;
+      return {
+        risk: mapRiskCategoryLabel(dashboardData.profile.riskCategory),
+        readiness: mapReadinessLabel(dashboardData.profile.readinessStatus),
+      };
+    }
     if (scenario === "noassess") return null;
     if (scenario === "notready") return { risk: "Moderat", readiness: "Belum Siap Berinvestasi" };
     return { risk: "Moderat", readiness: "Siap Mengevaluasi Produk" };
-  }, [scenario]);
+  }, [isLiveDb, dashboardData, scenario]);
 
-  const isReadinessPath = scenario === "notready";
-  const learningPath = isReadinessPath ? readinessPath : generalPath;
+  const isReadinessPath = isLiveDb
+    ? profile?.readiness === "Belum Siap Berinvestasi"
+    : scenario === "notready";
+
+  const livePathItems: LearningUnit[] = useMemo(() => {
+    if (!dashboardData?.learningPath?.items?.length) return [];
+    let assignedCurrent = false;
+    return dashboardData.learningPath.items.map((item) => {
+      const level: "Level 1" | "Level 2" = item.levelCode === "LEVEL_2" ? "Level 2" : "Level 1";
+      let status: LearningUnit["status"] = "locked";
+      if (item.progressStatus === "COMPLETED") {
+        status = "complete";
+      } else if (!assignedCurrent) {
+        status = "current";
+        assignedCurrent = true;
+      }
+      return {
+        title: item.title,
+        level,
+        status,
+        rationale:
+          level === "Level 1"
+            ? "Dasar pemahaman reksa dana (gratis tanpa batas)."
+            : "Materi menengah untuk membaca informasi & kinerja produk.",
+      };
+    });
+  }, [dashboardData]);
+
+  const learningPath =
+    isLiveDb && livePathItems.length > 0
+      ? livePathItems
+      : isReadinessPath
+        ? readinessPath
+        : generalPath;
   const visiblePath = showFullPath ? learningPath : learningPath.slice(0, 4);
-  const isPremium = scenario === "premium";
-  const quotaRemaining = scenario === "quota0" ? 0 : isPremium ? 3 : 1;
+
+  const liveSub = dashboardData?.subscription;
+  const livePackageCode = isLiveDb && liveSub ? liveSub.activePackageCode : scenario === "premium" ? "PREMIUM" : "FREE";
+  const livePackageName =
+    isLiveDb && liveSub
+      ? (liveSub.packageName ??
+          (livePackageCode === "PREMIUM"
+            ? "Premium"
+            : livePackageCode === "PLUS"
+              ? "Plus"
+              : livePackageCode === "BASIC"
+                ? "Basic"
+                : "Free"))
+      : scenario === "premium"
+        ? "Premium"
+        : "Free";
+  const isPaidActive = isLiveDb
+    ? Boolean(liveSub?.isPaidActive)
+    : scenario === "premium";
+  const isLevel2Unlimited = isLiveDb
+    ? Boolean(liveSub?.level2Unlimited || dashboardData?.level2Quota?.unlimited)
+    : scenario === "premium";
+  const quotaLimit = isLiveDb ? (dashboardData?.level2Quota?.limit ?? 3) : 3;
+  const quotaRemaining = isLiveDb
+    ? (dashboardData?.level2Quota?.remaining ?? (isLevel2Unlimited ? quotaLimit : 0))
+    : scenario === "quota0"
+      ? 0
+      : isLevel2Unlimited
+        ? 3
+        : 1;
+  const progressPercent = isLiveDb
+    ? (dashboardData?.learningPath?.overallPercent ?? 0)
+    : scenario === "noassess"
+      ? 0
+      : 33;
+  const progressCompleted = isLiveDb
+    ? (dashboardData?.learningPath?.completedUnits ?? 0)
+    : scenario === "noassess"
+      ? 0
+      : 2;
+  const progressTotal = isLiveDb
+    ? (dashboardData?.learningPath?.totalUnits ?? learningPath.length)
+    : 6;
+  const level3Label = isLiveDb
+    ? livePackageCode === "PREMIUM"
+      ? "Akses penuh"
+      : livePackageCode === "PLUS"
+        ? `${liveSub?.plusCreditsRemaining ?? 0} kredit tersisa`
+        : livePackageCode === "BASIC"
+          ? "Beli satuan"
+          : "Preview saja"
+    : scenario === "premium"
+      ? "Akses penuh"
+      : "Preview saja";
+  const ffsLabLabel = isLiveDb
+    ? livePackageCode === "PREMIUM"
+      ? "Akses penuh"
+      : livePackageCode === "PLUS"
+        ? `${liveSub?.ffsLabLimit ?? 3} sesi / periode`
+        : "Belum termasuk"
+    : scenario === "premium"
+      ? "Termasuk"
+      : "Belum termasuk";
+  const nextUnit =
+    learningPath.find((u) => u.status === "current") ?? learningPath[0];
 
   const selectScenario = (value: Scenario) => {
     setScenario(value);
@@ -288,6 +462,7 @@ export function DashboardPersonalizedLearningPathPage() {
                 className="min-h-12 border-0 bg-transparent text-sm text-[#0F172A] outline-none"
                 aria-label="Skenario pengguna"
               >
+                <option value="LIVE_DB">Data Akun Saat Ini (DB)</option>
                 <option value="free">Free, profil lengkap</option>
                 <option value="notready">Belum Siap Berinvestasi</option>
                 <option value="noassess">Belum mengisi asesmen</option>
@@ -353,15 +528,15 @@ export function DashboardPersonalizedLearningPathPage() {
                 <div
                   className="relative grid h-20 w-20 shrink-0 place-items-center rounded-full"
                   style={{
-                    background: `conic-gradient(#0D9488 ${scenario === "noassess" ? 0 : 33}%, #E2E8F0 0)`,
+                    background: `conic-gradient(#0D9488 ${progressPercent}%, #E2E8F0 0)`,
                   }}
                 >
                   <div className="grid h-14 w-14 place-items-center rounded-full bg-white font-heading text-lg font-bold tabular-nums">
-                    {scenario === "noassess" ? "0%" : "33%"}
+                    {progressPercent}%
                   </div>
                 </div>
                 <div>
-                  <p className="font-heading text-xl font-bold tabular-nums">{scenario === "noassess" ? "0" : "2"} dari 6</p>
+                  <p className="font-heading text-xl font-bold tabular-nums">{progressCompleted} dari {progressTotal}</p>
                   <p className="mt-1 text-sm text-[#475569]">materi selesai</p>
                 </div>
               </div>
@@ -370,12 +545,12 @@ export function DashboardPersonalizedLearningPathPage() {
 
           <article className="rounded-2xl bg-[#0F172A] p-5 text-white">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#80CBC4]">Lanjut belajar</p>
-            <h2 className="mt-4 font-heading text-lg font-bold">{isReadinessPath ? "Membangun Dana Darurat" : "Mengenal Fund Fact Sheet"}</h2>
+            <h2 className="mt-4 font-heading text-lg font-bold">{nextUnit?.title ?? (isReadinessPath ? "Membangun Dana Darurat" : "Mengenal Fund Fact Sheet")}</h2>
             <div className="mt-3 flex items-center gap-2 text-xs">
-              <span className="rounded-full bg-white/10 px-2.5 py-1">{isReadinessPath ? "Level 1" : "Level 2"}</span>
-              <span>{isReadinessPath ? "Gratis" : scenario === "premium" ? "Unlimited" : "Kuota Level 2"}</span>
+              <span className="rounded-full bg-white/10 px-2.5 py-1">{nextUnit?.level ?? (isReadinessPath ? "Level 1" : "Level 2")}</span>
+              <span>{nextUnit?.level === "Level 1" ? "Gratis" : isLevel2Unlimited ? "Unlimited" : "Kuota Level 2"}</span>
             </div>
-            <button type="button" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold" onClick={() => openLearning(isReadinessPath ? "Membangun Dana Darurat" : "Mengenal Fund Fact Sheet")}>
+            <button type="button" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold" onClick={() => openLearning(nextUnit?.title ?? (isReadinessPath ? "Membangun Dana Darurat" : "Mengenal Fund Fact Sheet"))}>
               {scenario === "quota0" ? "Lihat info kuota" : isReadinessPath ? "Mulai belajar" : "Lanjutkan"} <ChevronRight className="h-4 w-4" />
             </button>
           </article>
@@ -385,8 +560,18 @@ export function DashboardPersonalizedLearningPathPage() {
           <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488]">{isReadinessPath ? "LP-READINESS v1" : "LP-GENERAL v2"}</p>
-                <h2 className="mt-1 font-heading text-xl font-bold">Jalur belajar Anda</h2>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488]">
+                  {isLiveDb && dashboardData?.learningPath?.templateCode
+                    ? dashboardData.learningPath.templateCode
+                    : isReadinessPath
+                      ? "LP-READINESS v1"
+                      : "LP-GENERAL v2"}
+                </p>
+                <h2 className="mt-1 font-heading text-xl font-bold">
+                  {isLiveDb && dashboardData?.learningPath?.title
+                    ? dashboardData.learningPath.title
+                    : "Jalur belajar Anda"}
+                </h2>
               </div>
               <GraduationCap className="h-6 w-6 text-[#80CBC4]" />
             </div>
@@ -431,22 +616,25 @@ export function DashboardPersonalizedLearningPathPage() {
                 <h2 className="font-heading text-base font-bold">Kuota Level 2</h2>
                 <Clock3 className={`h-5 w-5 ${scenario === "quota0" ? "text-[#92400E]" : "text-[#0D9488]"}`} />
               </div>
-              {isPremium ? (
-                <p className="mt-5 text-lg font-bold text-[#0D9488]">Unlimited</p>
-              ) : scenario === "quota0" ? (
+              {isLevel2Unlimited ? (
+                <>
+                  <p className="mt-5 text-lg font-bold text-[#0D9488]">Unlimited</p>
+                  <p className="mt-2 text-xs leading-5 text-[#475569]">Termasuk dalam Paket {livePackageName} aktif.</p>
+                </>
+              ) : scenario === "quota0" || (isLiveDb && quotaRemaining === 0) ? (
                 <>
                   <div className="mt-4 flex gap-2" aria-label="Kuota habis">
                     {[0, 1, 2].map((item) => <span key={item} className="h-3 w-10 rounded-full bg-[#E2E8F0]" />)}
                   </div>
-                  <p className="mt-4 tabular-nums text-sm font-bold text-[#92400E]">Kuota kembali dalam 04:12:09</p>
+                  <p className="mt-4 tabular-nums text-sm font-bold text-[#92400E]">Kuota habis — menunggu reset</p>
                   <p className="mt-2 text-xs leading-5 text-[#475569]">Materi Level 1 tetap gratis dan dapat dibaca kapan saja.</p>
                 </>
               ) : (
                 <>
-                  <div className="mt-4 flex gap-2" aria-label={`${quotaRemaining} dari 3 kuota tersisa`}>
-                    {[0, 1, 2].map((item) => <span key={item} className={`h-3 w-10 rounded-full ${item < quotaRemaining ? "bg-[#0D9488]" : "bg-[#E2E8F0]"}`} />)}
+                  <div className="mt-4 flex gap-2" aria-label={`${quotaRemaining} dari ${quotaLimit} kuota tersisa`}>
+                    {Array.from({ length: quotaLimit }).map((_, item) => <span key={item} className={`h-3 w-10 rounded-full ${item < quotaRemaining ? "bg-[#0D9488]" : "bg-[#E2E8F0]"}`} />)}
                   </div>
-                  <p className="mt-3 tabular-nums text-sm font-semibold">{quotaRemaining}/3 kuota tersisa</p>
+                  <p className="mt-3 tabular-nums text-sm font-semibold">{quotaRemaining}/{quotaLimit} kuota tersisa</p>
                   <p className="mt-2 text-xs leading-5 text-[#475569]">Reset Level 2 dikelola oleh layanan sumber.</p>
                 </>
               )}
@@ -455,15 +643,22 @@ export function DashboardPersonalizedLearningPathPage() {
             <article className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
               <h2 className="font-heading text-base font-bold">Paket langganan</h2>
               <div className="mt-4 flex items-center justify-between">
-                <span className="rounded-full bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white">{isPremium ? "Premium" : "Free"}</span>
-                <span className="text-xs text-[#475569]">{isPremium ? "Aktif" : "Tidak ada paket aktif"}</span>
+                <span className={`rounded-full px-3 py-1.5 text-xs font-semibold text-white ${isPaidActive ? "bg-[#0D9488]" : "bg-[#0F172A]"}`}>
+                  {livePackageName}
+                </span>
+                <span className="text-xs text-[#475569]">
+                  {isPaidActive ? "Aktif" : "Paket default"}
+                </span>
               </div>
               <dl className="mt-4 space-y-3 text-sm">
-                <div className="flex justify-between gap-3"><dt className="text-[#475569]">Kredit Level 3</dt><dd className="text-right font-semibold">{isPremium ? "Akses penuh" : "Preview saja"}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-[#475569]">FFS Lab</dt><dd className="text-right font-semibold">{isPremium ? "Termasuk" : "Belum termasuk"}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-[#475569]">Kredit Level 3</dt><dd className="text-right font-semibold">{level3Label}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-[#475569]">FFS Lab</dt><dd className="text-right font-semibold">{ffsLabLabel}</dd></div>
               </dl>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
-                <button type="button" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488]" onClick={() => router.push("/paket")}>
+                <button type="button" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488]" onClick={() => router.push("/akun/langganan")}>
+                  Kelola langganan <ChevronRight className="ml-1 h-4 w-4" />
+                </button>
+                <button type="button" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#0F172A] hover:text-[#0D9488]" onClick={() => router.push("/paket")}>
                   Lihat paket <ChevronRight className="ml-1 h-4 w-4" />
                 </button>
                 <button type="button" className="inline-flex min-h-12 items-center text-sm font-semibold text-[#0F172A] hover:text-[#0D9488]" onClick={() => router.push("/ffs-lab")}>

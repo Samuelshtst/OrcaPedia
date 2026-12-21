@@ -16,13 +16,16 @@ import { PaymentStatusBadge } from "./payment-status-badge";
 
 export function ResultAndReceiptPanel({
   attempt,
+  orderStatus,
   isDemoMode,
   onRetryNewMethod,
 }: {
   attempt: PaymentAttemptDTO;
+  orderStatus?: string;
   isDemoMode: boolean;
   onRetryNewMethod: () => void;
 }) {
+  const isFulfilled = orderStatus === "COMPLETED";
   const isReview =
     attempt.paymentStatus === "REVIEW_REQUIRED" ||
     (attempt.paymentStatus === "SUCCESS" && attempt.latePayment);
@@ -48,8 +51,11 @@ export function ResultAndReceiptPanel({
                 )}
               </div>
               <p className="text-sm text-[#475569]">
-                Pembayaran Anda telah terverifikasi. Pesanan sedang diproses untuk
-                mengaktifkan layanan Anda.
+                {isFulfilled
+                  ? attempt.orderType === "SUBSCRIPTION"
+                    ? "Pembayaran Anda telah terverifikasi dan paket langganan Anda sudah aktif."
+                    : "Pembayaran Anda telah terverifikasi dan materi sudah tersedia di My Library."
+                  : "Pembayaran Anda telah terverifikasi. Pesanan sedang diproses untuk mengaktifkan layanan Anda."}
               </p>
             </div>
           </div>
@@ -103,7 +109,23 @@ export function ResultAndReceiptPanel({
           </div>
 
           <div className="mt-5 flex flex-wrap gap-3">
-            {attempt.orderType === "SUBSCRIPTION" && (
+            {isFulfilled && attempt.orderType === "SUBSCRIPTION" ? (
+              <>
+                <Link
+                  href="/ffs-lab"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
+                >
+                  Buka FFS Lab
+                  <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                </Link>
+                <Link
+                  href="/akun/langganan"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] transition hover:bg-slate-50"
+                >
+                  Kelola Langganan
+                </Link>
+              </>
+            ) : attempt.orderType === "SUBSCRIPTION" ? (
               <Link
                 href="/akun/langganan"
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
@@ -111,16 +133,22 @@ export function ResultAndReceiptPanel({
                 Kelola & Aktifkan Langganan
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </Link>
-            )}
+            ) : null}
             <Link
-              href="/checkout"
+              href={
+                isFulfilled && attempt.orderType === "CONTENT_PURCHASE"
+                  ? "/my-library"
+                  : "/checkout"
+              }
               className={`inline-flex min-h-[48px] items-center gap-2 rounded-xl px-5 text-sm font-semibold transition ${
                 attempt.orderType === "SUBSCRIPTION"
                   ? "border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50"
                   : "bg-[#0D9488] text-white hover:bg-teal-700"
               }`}
             >
-              Lihat Status Pesanan
+              {isFulfilled && attempt.orderType === "CONTENT_PURCHASE"
+                ? "Buka My Library"
+                : "Lihat Status Pesanan"}
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
             </Link>
             <Link

@@ -16,6 +16,11 @@ import {
   isPaymentWebhookSecretConfigured,
 } from "@/shared/lib/env";
 import {
+  fulfillSubscriptionOrder,
+  getActiveSubscriptionSnapshot,
+} from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
+import { fulfillContentPurchaseOrder } from "@/modules/premium_content_purchase/api/purchases";
+import {
   initiatePaymentSchema,
   inquiryPaymentSchema,
   providerWebhookSchema,
@@ -337,6 +342,10 @@ export async function handleGetPaymentContext(req: Request) {
         })
       : [];
 
+  const subSnap = await getActiveSubscriptionSnapshot({
+    userId: ctx.user.id,
+  });
+
   return NextResponse.json({
     ok: true,
     isDemoMode: environment !== "PRODUCTION",
@@ -345,7 +354,10 @@ export async function handleGetPaymentContext(req: Request) {
       id: ctx.user.id,
       fullName: ctx.user.fullName,
       role: ctx.user.role,
-      tierLabel: ctx.user.role === "USER" ? "Free Tier" : ctx.user.role,
+      tierLabel:
+        ctx.user.role === "USER"
+          ? `Paket ${subSnap.packageName}`
+          : ctx.user.role,
     },
     order: selectedOrder ? toOrderSummary(selectedOrder) : null,
     availableOrders: orders.map(toOrderSummary),
@@ -744,8 +756,9 @@ async function processProviderEventCore(params: {
   sourceType: PaymentStatusSourceType;
   actorUserId?: string | null;
   note?: string;
+  skipAutoFulfill?: boolean;
 }) {
-  const { rawPayloadString, data, sourceType, actorUserId, note } = params;
+  const { rawPayloadString, data, sourceType, actorUserId, note, skipAutoFulfill } = params;
   const now = new Date();
   const correlationId = crypto.randomUUID();
   const payloadHash = sha256Hex(rawPayloadString);
@@ -1171,8 +1184,7 @@ async function processProviderEventCore(params: {
         },
       });
 
-      // Boundary contract PB-19 -> PB-17 (transactional outbox / order transition)
-      // PB-19 TIDAK mengaktifkan entitlement langsung!
+      // Boundary contract PB-19 -> PB-17 (order transition)
       if (isSuccess && !finalRequiresReview && !decision.isLatePayment) {
         if (
           attempt.order.orderStatus === "CREATED" ||
@@ -1180,7 +1192,11 @@ async function processProviderEventCore(params: {
         ) {
           await tx.order.update({
             where: { id: attempt.orderId },
-            data: { orderStatus: "PAYMENT_CONFIRMED" },
+            data: {
+              orderStatus: skipAutoFulfill
+                ? "FULFILLMENT_PENDING"
+                : "PAYMENT_CONFIRMED",
+            },
           });
           await tx.orderStatusHistory.create({
             data: {
@@ -1196,6 +1212,21 @@ async function processProviderEventCore(params: {
                 "Pembayaran terverifikasi server-side oleh PB-19; diteruskan ke PB-17 untuk pemenuhan layanan.",
             },
           });
+          if (skipAutoFulfill) {
+            await tx.orderStatusHistory.create({
+              data: {
+                orderId: attempt.orderId,
+                fromStatus: "PAYMENT_CONFIRMED",
+                toStatus: "FULFILLMENT_PENDING",
+                reasonCode: "FULFILLMENT_DEFERRED_DEMO",
+                actorType: "PB19",
+                actorReference: attempt.paymentAttemptNumber,
+                sourceEventId: `${ev.id}:deferred`,
+                correlationId,
+                note: "Simulasi mode demo: pemenuhan ditunda untuk pengujian aktivasi tertunda.",
+              },
+            });
+          }
         }
       } else if (finalRequiresReview || decision.isLatePayment) {
         if (attempt.order.orderStatus !== "REVIEW_REQUIRED") {
@@ -1252,6 +1283,49 @@ async function processProviderEventCore(params: {
     return { ev, refreshed, refreshedOrder, processingStatus };
   });
 
+  let finalOrderStatus = txResult.refreshedOrder.orderStatus;
+  let fulfilled = false;
+
+  // Dispatch auto-fulfillment ke PB-20 (langganan) atau PB-16 (konten satuan)
+  // setelah transaksi PB-19 mengonfirmasi pembayaran (kecuali skipAutoFulfill di mode demo).
+  if (
+    decision.shouldUpdateAttempt &&
+    decision.nextStatus === "SUCCESS" &&
+    !finalRequiresReview &&
+    !decision.isLatePayment &&
+    !skipAutoFulfill &&
+    (finalOrderStatus === "PAYMENT_CONFIRMED" ||
+      finalOrderStatus === "FULFILLMENT_PENDING")
+  ) {
+    if (attempt.orderType === "SUBSCRIPTION") {
+      const fulfillRes = await fulfillSubscriptionOrder({
+        orderId: attempt.orderId,
+        userId: attempt.userId,
+        fulfillmentEventId: `fulfill:${txResult.ev.id}`,
+        approvedUpgradePolicy: true,
+        correlationId,
+      });
+      fulfilled = fulfillRes.ok;
+    } else if (attempt.orderType === "CONTENT_PURCHASE") {
+      const fulfillRes = await fulfillContentPurchaseOrder({
+        orderId: attempt.orderId,
+        userId: attempt.userId,
+        verifiedPaymentEventId: txResult.ev.id,
+        paymentReference: data.providerPaymentReference,
+        correlationId,
+      });
+      fulfilled = fulfillRes.ok;
+    }
+
+    const latestOrder = await prisma.order.findUnique({
+      where: { id: attempt.orderId },
+      select: { orderStatus: true },
+    });
+    if (latestOrder) {
+      finalOrderStatus = latestOrder.orderStatus;
+    }
+  }
+
   await recordAuditLog({
     eventType: `PAYMENT_EVENT_${txResult.processingStatus}`,
     moduleCode: "PB-19",
@@ -1263,7 +1337,8 @@ async function processProviderEventCore(params: {
     metadata: {
       paymentAttemptNumber: attempt.paymentAttemptNumber,
       paymentStatus: txResult.refreshed.paymentStatus,
-      orderStatus: txResult.refreshedOrder.orderStatus,
+      orderStatus: finalOrderStatus,
+      fulfilled,
       latePayment: txResult.refreshed.latePayment,
     },
   });
@@ -1276,10 +1351,15 @@ async function processProviderEventCore(params: {
       isStale: decision.isStale,
       isLatePayment: decision.isLatePayment,
       requiresReview: finalRequiresReview,
+      fulfilled,
       event: toEventLogDTO(txResult.ev),
       attempt: toAttemptDTO(txResult.refreshed),
-      orderStatus: txResult.refreshedOrder.orderStatus,
-      message: decision.reasonDetail,
+      orderStatus: finalOrderStatus,
+      message: fulfilled
+        ? attempt.orderType === "SUBSCRIPTION"
+          ? "Pembayaran terverifikasi dan paket langganan Anda sudah aktif."
+          : "Pembayaran terverifikasi dan materi sudah tersedia di My Library."
+        : decision.reasonDetail,
     },
   };
 }
@@ -1443,7 +1523,7 @@ export async function handleSimulateProviderEvent(req: Request) {
     );
   }
 
-  const { attemptId, scenario } = parsed.data;
+  const { attemptId, scenario, skipAutoFulfill } = parsed.data;
   const attempt = await prisma.paymentAttempt.findUnique({
     where: { id: attemptId },
     include: { order: true },
@@ -1596,6 +1676,7 @@ export async function handleSimulateProviderEvent(req: Request) {
     sourceType: "SIMULATOR",
     actorUserId: ctx.user.id,
     note: `Simulasi DEMO: ${scenario}`,
+    skipAutoFulfill: Boolean(skipAutoFulfill),
   });
 
   return NextResponse.json(result.body, { status: result.statusCode });
