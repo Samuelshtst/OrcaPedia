@@ -611,3 +611,24 @@
   - Uji integrasi pada database SQLite kosong sementara (`db/dev-katalog-test.db`, `0` baris awal di semua tabel): seluruh **7/7** check lulus (DB kosong, mode `LIVE` tidak memicu seed `DEMO`, parallel cold-start menghasilkan 12 produk / 4 MI / 3 per kategori, referensi `PRD-0004-SIM` + 5 mapping APERD, isolasi `LIVE` pasca-bootstrap tetap 0, idempotensi bootstrap tanpa duplikasi, serta `npx tsx db/seed.ts` pasca-bootstrap tanpa duplikasi: 12 produk `PUBLISHED`, 4 MI aktif, 16 source, 7 mapping APERD). Seluruh file uji sementara telah dihapus bersih.
   - `db/schema.prisma` terverifikasi `provider = "postgresql"`, `npx prisma generate --schema db/schema.prisma` lulus, dan `npx tsc --noEmit` lulus (`EXIT: 0`).
   - `npm run build`: percobaan pertama di sandbox gagal karena pembatasan NTFS junction Windows pada Turbopack (`os error 5`); rerun di luar sandbox lulus penuh (`EXIT: 0`, `100/100` halaman statis & seluruh route API katalog ter-render dinamis `ƒ`).
+
+
+## 2026-12-21 — Perbaikan Hak Akses & Badge Paket di `/education` dan `/video`
+
+- **Prompt pengguna:** `Di */education khususnya artikel masih free padahal sudah level 3` (disertai tangkapan layar `/education` yang menampilkan badge `Free` di header dan label `Berbayar · ada preview` pada artikel Level 3).
+- **Akar masalah:**
+  - `modules/education_article_management/views/education-article-management-page.tsx` dan `modules/education_video_management/views/education-video-management-page.tsx` meng-hardcode `const isPremium = scenario === "premium";` berbasis `sessionStorage` demo (yang hanya bisa diubah dari `DemoBanner`, tersembunyi pada mode default `live_like_demo`) tanpa menyinkronkan status langganan/entitlement nyata dari PB-20, kuota Level 2 (PB-12), maupun pembelian satuan My Library (PB-16).
+  - Pada backend `modules/education_article_management/api/articles.ts` (`handleListArticles`), `bodyContent` artikel `LEVEL_3` selalu di-set `null` tanpa memeriksa sesi/entitlement, dan `app/api/education/articles/route.ts` serta `app/api/education/videos/route.ts` belum menetapkan `export const dynamic = "force-dynamic"`.
+- **Perubahan yang dilakukan:**
+  - Membuat `modules/education_article_management/types/education-access.ts` (DTO client-safe & helper `resolveLevel3UnlockReason` beserta alias slug/kode unit Level 3).
+  - Membuat `modules/education_article_management/lib/education-access.ts` (`resolveEducationAccessContext` berbasis PB-20 `getActiveSubscriptionSnapshot`, PB-12 quota window, PB-16 `userLearningUnitPurchase`, dan PB-08 learning path, dengan fallback aman untuk `FREE_PACKAGE_VERSION_NOT_AVAILABLE`).
+  - Memperbarui `app/api/education/articles/route.ts` & `app/api/education/videos/route.ts` (`export const dynamic = "force-dynamic"`).
+  - Memperbarui `modules/education_article_management/api/articles.ts` & `modules/education_video_management/api/videos.ts` agar mengevaluasi `hasFullAccess` dan meng-gate `bodyContent` di sisi server serta mengembalikan `accessContext`.
+  - Memperbarui `modules/education_article_management/views/education-article-management-page.tsx` & `modules/education_video_management/views/education-video-management-page.tsx` untuk menyinkronkan `accessContext` saat mount dan `window` focus, memperbarui badge paket di header (`Free`/`Basic`/`Plus`/`Premium` + peran staf), label/ikon kartu katalog Level 2 & Level 3 (`Termasuk Premium`, `Dimiliki · My Library`, `Terbuka · Kredit Plus`, `Kredit Plus tersedia · ada preview`), filter/badge jalur belajar, banner kuota Level 2, gate preview Level 3 & tombol coba lagi `unverified`, serta tombol review berbasis `isReviewer`.
+  - Tidak ada perubahan skema database (`db/schema.prisma` tetap `provider = "postgresql"`).
+- **Status verifikasi:**
+  - Uji API E2E lokal pada database SQLite sementara (`db/dev-edu-test.db` + `db push` + `npm run db:seed`, `next dev --webpack -p 3011`): seluruh **40/40** assertion lulus (anonim → `FREE`/terkunci, `raka@orcapedia.id` → `FREE`/terkunci, `dimas@orcapedia.id` → `PLUS`/`level2Unlimited=true`/`redeemedUnitCodes=["SEED-L3-UNIT-01"]`, lalu upgrade ke `PREMIUM` lewat `POST /api/orders` → `/api/payments/initiate` → `/api/payments/simulate` `SUCCESS` → seluruh artikel & video Level 3 terbuka dengan `bodyContent` tidak `null`).
+  - `db/schema.prisma` telah dikembalikan ke `provider = "postgresql"`; `.env` dan `db/dev-edu-test.db*` sementara sudah dihapus.
+  - `npx prisma generate --schema db/schema.prisma`: lulus (`EXIT: 0`).
+  - `npx tsc --noEmit`: lulus (`EXIT: 0`).
+  - `npm run build` (Next.js 16.5.3 Turbopack, dijalankan di luar sandbox karena pembatasan NTFS junction Windows pada sandbox): lulus (`EXIT: 0`, `98/98` halaman statis & seluruh route API dinamis termasuk `/api/education/articles` dan `/api/education/videos`).

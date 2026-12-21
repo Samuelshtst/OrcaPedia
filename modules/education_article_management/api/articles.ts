@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession, hasRole } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { resolveEducationAccessContext } from "@/modules/education_article_management/lib/education-access";
+import { resolveLevel3UnlockReason } from "@/modules/education_article_management/types/education-access";
 
 const createDraftArticleSchema = z.object({
   articleCode: z.string().trim().min(3).max(80),
@@ -23,41 +25,84 @@ export async function handleListArticles(req: Request) {
   const level = searchParams.get("level");
   const topicSlug = searchParams.get("topic");
 
-  const articles = await prisma.educationArticle.findMany({
-    where: {
-      publicationStatus: "PUBLISHED",
-      versions: {
-        some: {
-          versionStatus: "PUBLISHED",
-          ...(level && ["LEVEL_1", "LEVEL_2", "LEVEL_3"].includes(level)
-            ? { educationLevelCode: level as "LEVEL_1" | "LEVEL_2" | "LEVEL_3" }
-            : {}),
-          ...(topicSlug
-            ? { topics: { some: { topic: { slug: topicSlug } } } }
-            : {}),
+  const [{ accessContext, purchasedUnitIds }, articles] = await Promise.all([
+    resolveEducationAccessContext(),
+    prisma.educationArticle.findMany({
+      where: {
+        publicationStatus: "PUBLISHED",
+        versions: {
+          some: {
+            versionStatus: "PUBLISHED",
+            ...(level && ["LEVEL_1", "LEVEL_2", "LEVEL_3"].includes(level)
+              ? { educationLevelCode: level as "LEVEL_1" | "LEVEL_2" | "LEVEL_3" }
+              : {}),
+            ...(topicSlug
+              ? { topics: { some: { topic: { slug: topicSlug } } } }
+              : {}),
+          },
         },
       },
-    },
-    include: {
-      versions: {
-        where: { versionStatus: "PUBLISHED" },
-        orderBy: { versionNumber: "desc" },
-        take: 1,
-        include: {
-          topics: { include: { topic: true }, orderBy: { displayOrder: "asc" } },
-          sources: { orderBy: { displayOrder: "asc" } },
+      include: {
+        versions: {
+          where: { versionStatus: "PUBLISHED" },
+          orderBy: { versionNumber: "desc" },
+          take: 1,
+          include: {
+            topics: { include: { topic: true }, orderBy: { displayOrder: "asc" } },
+            sources: { orderBy: { displayOrder: "asc" } },
+            learningUnitMapping: {
+              select: {
+                learningUnitVersion: {
+                  select: {
+                    learningUnitId: true,
+                    learningUnit: { select: { unitCode: true, slug: true } },
+                  },
+                },
+              },
+            },
+          },
         },
       },
-    },
-    orderBy: { lastPublishedAt: "desc" },
-  });
+      orderBy: { lastPublishedAt: "desc" },
+    }),
+  ]);
 
-  // Server-side truncation untuk Level 3 agar full body tidak bocor ke publik tanpa entitlement
+  // Server-side gating berdasarkan PB-20 (langganan), PB-12 (kuota Level 2), dan PB-16 (My Library)
   const items = articles
     .map((art) => {
       const v = art.versions[0];
       if (!v) return null;
-      const isLevel3 = v.educationLevelCode === "LEVEL_3";
+      const linkedUnits = v.learningUnitMapping.map((m) => m.learningUnitVersion);
+      const isLinkedUnitPurchased = linkedUnits.some((u) =>
+        purchasedUnitIds.has(u.learningUnitId)
+      );
+      const isLinkedUnitRedeemed = linkedUnits.some((u) =>
+        accessContext.redeemedUnitCodes.includes(u.learningUnit.unitCode)
+      );
+      const hasAliasUnlock =
+        resolveLevel3UnlockReason(accessContext, {
+          slug: art.slug,
+          learningUnitCode: linkedUnits[0]?.learningUnit.unitCode,
+        }) !== null;
+
+      let hasFullAccess = false;
+      if (v.educationLevelCode === "LEVEL_1") {
+        hasFullAccess = true;
+      } else if (v.educationLevelCode === "LEVEL_2") {
+        hasFullAccess =
+          accessContext.authenticated &&
+          (accessContext.level2Unlimited ||
+            (accessContext.level2Quota?.remaining ?? 1) > 0);
+      } else {
+        hasFullAccess =
+          accessContext.authenticated &&
+          ((accessContext.isPaidActive &&
+            accessContext.packageCode === "PREMIUM") ||
+            isLinkedUnitPurchased ||
+            isLinkedUnitRedeemed ||
+            hasAliasUnlock);
+      }
+
       return {
         id: art.id,
         articleCode: art.articleCode,
@@ -71,7 +116,8 @@ export async function handleListArticles(req: Request) {
         sponsorDisclosureReference: v.sponsorDisclosureReference,
         publishedAt: v.publishedAt?.toISOString() ?? null,
         previewContent: v.previewContent,
-        bodyContent: isLevel3 ? null : v.bodyContent,
+        bodyContent: hasFullAccess ? v.bodyContent : null,
+        hasFullAccess,
         topics: v.topics.map((t) => ({
           topicCode: t.topic.topicCode,
           topicName: t.topic.topicName,
@@ -87,7 +133,7 @@ export async function handleListArticles(req: Request) {
     })
     .filter(Boolean);
 
-  return NextResponse.json({ ok: true, items });
+  return NextResponse.json({ ok: true, accessContext, items });
 }
 
 export async function handleCreateArticleDraft(req: Request) {
