@@ -135,7 +135,7 @@ export function WorkspacePanel({
               )}
             </div>
             <p className="mt-2 text-xs text-[#475569]">
-              Di produksi, event READY datang dari server workspace PB-22 yang
+              Event READY dikirim otomatis dari server workspace yang
               terverifikasi, bukan dari browser.
             </p>
           </div>
@@ -266,7 +266,7 @@ export function WorkspacePanel({
 
         <p className="mt-3 text-xs text-[#475569]">
           Pratinjau workspace (fitur analisis interaktif penuh dikelola
-          PB-22/PB-23). Analisis bersifat edukatif, bukan nasihat jual-beli.
+          Analisis bersifat edukatif, bukan nasihat jual-beli.
         </p>
       </div>
 

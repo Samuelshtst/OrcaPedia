@@ -16,6 +16,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 
 type ViewMode = "user" | "operator";
 type OperatorTab = "jobs" | "ruleset" | "detail";
@@ -33,6 +35,8 @@ const fixtureJobs = [
 ];
 
 export function RiskScoringClassificationPage() {
+  const isPrototype = isPrototypeMode();
+  const { isStaff } = useAuthSession();
   const router = useRouter();
   const [viewMode, setViewMode] = useState<ViewMode>("user");
   const [activeTab, setActiveTab] = useState<OperatorTab>("jobs");
@@ -146,24 +150,26 @@ export function RiskScoringClassificationPage() {
         ]}
         rightSlot={
           <div className="flex items-center gap-2">
-            <div className="flex rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-1" aria-label="Pilih tampilan">
-              <button
-                type="button"
-                className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "user" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
-                onClick={() => setViewMode("user")}
-                aria-pressed={viewMode === "user"}
-              >
-                Pengguna
-              </button>
-              <button
-                type="button"
-                className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "operator" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
-                onClick={() => setViewMode("operator")}
-                aria-pressed={viewMode === "operator"}
-              >
-                Operator
-              </button>
-            </div>
+            {(isPrototype || isStaff) && (
+              <div className="flex rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-1" aria-label="Pilih tampilan">
+                <button
+                  type="button"
+                  className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "user" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                  onClick={() => setViewMode("user")}
+                  aria-pressed={viewMode === "user"}
+                >
+                  Pengguna
+                </button>
+                <button
+                  type="button"
+                  className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "operator" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                  onClick={() => setViewMode("operator")}
+                  aria-pressed={viewMode === "operator"}
+                >
+                  Operator
+                </button>
+              </div>
+            )}
             <div className="relative">
               <button
                 type="button"
@@ -196,7 +202,9 @@ export function RiskScoringClassificationPage() {
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 md:p-10">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
+                {isPrototype && (
+              <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
+            )}
                 <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">
                   {draftOnly ? "Selesaikan asesmen terlebih dahulu" : processingStatus === "completed" ? "Penilaian selesai" : "Memproses jawaban Anda"}
                 </h1>
@@ -277,47 +285,51 @@ export function RiskScoringClassificationPage() {
             ID attempt <span className="font-semibold tabular-nums">RPA-482910</span>
           </p>
 
-          <details className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
-            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-[#0F172A]">
-              Panel Demo — simulasi status pemrosesan (WF-06)
-            </summary>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(
-                [
-                  ["processing", "Memproses"],
-                  ["completed", "Selesai"],
-                  ["slow", "Proses lambat"],
-                  ["configuration", "Konfigurasi belum siap"],
-                  ["failed", "Gagal"],
-                ] as Array<[ProcessingStatus, string]>
-              ).map(([st, label]) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => {
-                    setDraftOnly(false);
-                    setProcessingStatus(st);
-                    setCompletedStep(st === "completed" ? 4 : 2);
-                  }}
-                  className={`min-h-12 rounded-xl border px-3 text-xs font-semibold ${
-                    processingStatus === st
-                      ? "border-[#0D9488] bg-[#0D9488] text-white"
-                      : "border-[#E2E8F0] bg-white text-[#475569]"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </details>
+          {isPrototype && (
+            <details className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
+              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-[#0F172A]">
+                Panel Demo — simulasi status pemrosesan (WF-06)
+              </summary>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(
+                  [
+                    ["processing", "Memproses"],
+                    ["completed", "Selesai"],
+                    ["slow", "Proses lambat"],
+                    ["configuration", "Konfigurasi belum siap"],
+                    ["failed", "Gagal"],
+                  ] as Array<[ProcessingStatus, string]>
+                ).map(([st, label]) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => {
+                      setDraftOnly(false);
+                      setProcessingStatus(st);
+                      setCompletedStep(st === "completed" ? 4 : 2);
+                    }}
+                    className={`min-h-12 rounded-xl border px-3 text-xs font-semibold ${
+                      processingStatus === st
+                        ? "border-[#0D9488] bg-[#0D9488] text-white"
+                        : "border-[#E2E8F0] bg-white text-[#475569]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
         </main>
       ) : (
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="text-xs font-semibold text-[#F59E0B]">SIMULASI · DATA FIXTURE</span>
-              <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight md:text-4xl">Konsol Operasional PB-06</h1>
-              <p className="mt-2 text-sm text-[#475569]">Data fixture simulasi, bukan metodologi resmi.</p>
+              {isPrototype && (
+                <span className="text-xs font-semibold text-[#F59E0B]">SIMULASI · DATA FIXTURE</span>
+              )}
+              <h1 className="mt-2 font-heading text-[28px] font-bold leading-tight md:text-4xl">Konsol Operasional Penilaian Risiko</h1>
+              <p className="mt-2 text-sm text-[#475569]">Pantau status pemrosesan, versi ruleset, dan detail hasil evaluasi.</p>
             </div>
           </div>
 

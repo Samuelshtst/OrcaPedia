@@ -144,7 +144,7 @@ export function RevalidationDialog({
               Memeriksa ulang metode pembayaran…
             </h3>
             <p className="mt-1 text-sm text-[#475569]">
-              PB-19 memvalidasi ketersediaan dan konfigurasi terkini sebelum
+              Layanan pembayaran memvalidasi ketersediaan dan konfigurasi terkini sebelum
               menerbitkan instruksi.
             </p>
           </div>
@@ -164,8 +164,8 @@ export function RevalidationDialog({
                 Instruksi pembayaran siap
               </h3>
               <p className="mt-1 text-xs text-[#475569]">
-                Diterbitkan oleh layanan PB-19 (simulasi). PB-18 hanya
-                menyediakan katalog dan kelayakan metode.
+                Diterbitkan oleh layanan pembayaran. Sistem katalog hanya
+                menyediakan daftar dan kelayakan metode.
               </p>
 
               <div className="mt-4 space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-4 text-sm">
@@ -202,9 +202,7 @@ export function RevalidationDialog({
               </div>
 
               <div className="mt-3 rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-3 text-xs leading-relaxed text-[#92400E]">
-                <strong>SIMULASI</strong> — tidak ada dana nyata yang
-                dipindahkan. Akses berbayar hanya aktif setelah pembayaran
-                terverifikasi server-side oleh PB-19.
+                Akses berbayar akan aktif setelah pembayaran Anda terverifikasi.
               </div>
 
               <button

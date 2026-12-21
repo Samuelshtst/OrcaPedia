@@ -103,7 +103,7 @@ export function DetailHandoffModal({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#0D9488]">
-                  Handoff Canonical ID · PB-25
+                  Ringkasan Detail Produk
                 </p>
                 <h3
                   id="detail-handoff-title"
@@ -142,7 +142,7 @@ export function DetailHandoffModal({
                 <dt className="text-[#475569]">Mode data</dt>
                 <dd className="font-medium text-[#0F172A]">
                   {reference.dataMode === "DEMO"
-                    ? "DEMO / SIMULASI"
+                    ? "Data Kurasi"
                     : "LIVE (Terverifikasi)"}
                 </dd>
               </div>
@@ -180,7 +180,7 @@ export function DetailHandoffModal({
               />
               <span>
                 Informasi NAB, AUM, biaya, kinerja historis, dan dokumen Fund
-                Fact Sheet (FFS) ditampilkan di halaman detail produk (PB-25)
+                Fact Sheet (FFS) ditampilkan di halaman detail produk
                 lengkap dengan tanggal dan sumber masing-masing. Kinerja masa
                 lalu tidak menjamin kinerja masa depan.
               </span>
@@ -269,7 +269,7 @@ export function AperdAvailabilityModal({
         <p className="mt-3 text-sm leading-relaxed text-[#0F172A]">
           Ada di katalog tidak berarti tersedia di semua APERD. Status
           ketersediaan <strong>{product.productName}</strong> diverifikasi
-          secara terpisah per APERD pada fitur pemetaan ketersediaan (PB-27).
+          secara terpisah per APERD pada fitur pemetaan ketersediaan.
         </p>
 
         <p className="mt-2 rounded-xl bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">

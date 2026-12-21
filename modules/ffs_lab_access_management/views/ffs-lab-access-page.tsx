@@ -6,6 +6,7 @@ import { FlaskConical } from "lucide-react";
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
   buildDemoScenarioContext,
   FFS_LAB_DEMO_SCENARIO_OPTIONS,
@@ -766,7 +767,7 @@ export function FfsLabAccessPage() {
                 {activeSession ? (
                   <WorkspacePanel
                     session={activeSession}
-                    isDemoMode={activeContext.isDemoMode}
+                    isDemoMode={isPrototypeMode() && activeContext.isDemoMode}
                     isLimited={evaluation.accessMode === "LIMITED"}
                     idleRemainingSeconds={idleRemaining}
                     selectedHotspot={selectedHotspot}

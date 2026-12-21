@@ -29,7 +29,7 @@ export function ActivationStepper({
       state: "done" as const,
     },
     {
-      label: "Aktivasi paket (PB-20)",
+      label: "Aktivasi paket",
       state: isReview ? ("hold" as const) : ("active" as const),
     },
     {

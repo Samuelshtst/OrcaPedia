@@ -22,6 +22,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
   consumeLevel2Unit,
   currentLevel2Quota,
@@ -120,6 +121,7 @@ function getTopicLabel(topic: IntermediateLearningUnit["topic"]) {
 }
 
 export function IntermediateLearningPage() {
+  const isPrototype = isPrototypeMode();
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [sessionReady, setSessionReady] = useState(false);
@@ -419,19 +421,22 @@ export function IntermediateLearningPage() {
               Belajar membaca dan membandingkan informasi produk reksa dana lebih dalam.
             </p>
           </div>
-          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
-            <FlaskConical className="h-3.5 w-3.5" /> Data simulasi
-          </span>
+          {isPrototype && (
+            <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
+              <FlaskConical className="h-3.5 w-3.5" /> Data simulasi
+            </span>
+          )}
         </div>
 
         <div role="note" className="mt-4 flex gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm leading-6 text-[#475569]">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#92400E]" />
           <p>
             Materi ini bersifat edukatif, bukan nasihat investasi. Kinerja masa lalu tidak menjamin
-            kinerja masa depan. Contoh pada halaman ini adalah data simulasi.
+            kinerja masa depan.
           </p>
         </div>
 
+        {isPrototype && (
         <section className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-white p-4" aria-label="Panel simulasi">
           <div className="flex flex-wrap items-center gap-3">
             <p className="mr-1 text-sm font-semibold text-[#475569]">Panel simulasi (prototipe)</p>
@@ -487,6 +492,7 @@ export function IntermediateLearningPage() {
             </button>
           </div>
         </section>
+        )}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section className="order-2 lg:order-1" aria-label="Katalog unit Level 2">

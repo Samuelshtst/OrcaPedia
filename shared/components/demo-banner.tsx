@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { FlaskConical } from "lucide-react";
+import { isLiveLikeDemoMode } from "@/shared/lib/app-mode";
 import type { LayoutMaxWidth } from "./site-header";
 
 const MAX_W_CLASS: Record<LayoutMaxWidth, string> = {
@@ -23,6 +24,10 @@ export function DemoBanner({
   maxWidth = "6xl",
   children,
 }: DemoBannerProps) {
+  if (isLiveLikeDemoMode()) {
+    return null;
+  }
+
   return (
     <div
       role="status"

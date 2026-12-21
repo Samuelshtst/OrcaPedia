@@ -49,7 +49,7 @@ export function BenefitMatrix({
             Benefit Paket Langganan
           </h2>
           <p className="mt-0.5 text-xs text-[#475569]">
-            Hak akses dihitung server-side dari katalog PB-15 dan periode aktif
+            Hak akses dihitung berdasarkan paket dan periode aktif
             Anda.
           </p>
         </div>

@@ -30,6 +30,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import { createDemoArticles, educationTopics } from "@/modules/education_article_management/data/demo-articles";
 import type {
   ArticleSource,
@@ -208,7 +210,7 @@ function makeEditorState(
     hasExternalData: version?.hasExternalData ?? false,
     sources: sourcesToText(version?.sources ?? []),
     isSponsored: version?.isSponsored ?? false,
-    sponsorName: version?.sponsorName ?? "Mitra Edukasi (simulasi)",
+    sponsorName: version?.sponsorName ?? "Mitra Edukasi",
     sponsorDisclosureReference: version?.sponsorDisclosureReference ?? "",
     sponsorDisclosureApproved: version?.sponsorDisclosureApproved ?? false,
   };
@@ -221,6 +223,8 @@ export function EducationArticleManagementPage({
   view: PageView;
   slug?: string;
 }) {
+  const isPrototype = isPrototypeMode();
+  const auth = useAuthSession();
   const router = useRouter();
   const [articles, setArticles] = useState<EducationArticle[]>(() => createDemoArticles());
   const [scenario, setScenario] = useState<Scenario>("anonymous");
@@ -295,9 +299,13 @@ export function EducationArticleManagementPage({
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
-  const isLoggedIn = scenario !== "anonymous";
-  const isStaff = scenario === "content-manager" || scenario === "reviewer";
-  const isContentManager = scenario === "content-manager";
+  const isLoggedIn = isPrototype ? scenario !== "anonymous" : auth.authenticated || scenario !== "anonymous";
+  const isStaff = isPrototype
+    ? scenario === "content-manager" || scenario === "reviewer"
+    : auth.isStaff;
+  const isContentManager = isPrototype
+    ? scenario === "content-manager"
+    : auth.user?.role === "CONTENT_MANAGER" || auth.user?.role === "ADMIN";
   const isPremium = scenario === "premium";
   const liveArticles = useMemo(
     () => articles.filter((article) => !article.archived && publishedVersion(article)),
@@ -340,7 +348,7 @@ export function EducationArticleManagementPage({
     const version = publishedVersion(article);
     if (!version) return;
     router.push(`/education/${article.slug}`);
-    setToast("Artikel dibuka. Pembukaan ini tidak menandai materi selesai; integrasi progres PB-14 belum tersedia.");
+    setToast("Artikel dibuka.");
   };
 
   const resetDemoArticles = () => {
@@ -429,7 +437,7 @@ export function EducationArticleManagementPage({
         id,
         articleCode,
         slug,
-        ownerName: "Content Manager (simulasi)",
+        ownerName: "Content Manager",
         archived: false,
         versions: [{
           versionNumber: 1,
@@ -441,7 +449,7 @@ export function EducationArticleManagementPage({
           topicCode: editor.topicCode,
           estimatedReadMinutes: readMinutes,
           updatedAt: now,
-          authorName: "Content Manager (simulasi)",
+          authorName: "Content Manager",
           sources: parsedSources.sources,
           hasExternalData: editor.hasExternalData,
           isSponsored: editor.isSponsored,
@@ -464,7 +472,7 @@ export function EducationArticleManagementPage({
       return;
     }
     if (version.isSponsored && (!version.sponsorDisclosureReference || !version.sponsorDisclosureApproved)) {
-      setToast("Disclosure sponsor harus dikonfirmasi sebelum review. Statusnya hanya simulasi, belum diverifikasi PB-30.");
+      setToast("Disclosure sponsor harus dikonfirmasi sebelum review.");
       return;
     }
     if (version.hasExternalData && version.sources.length === 0) {
@@ -477,12 +485,12 @@ export function EducationArticleManagementPage({
       versions: item.versions.map((itemVersion) => itemVersion.versionNumber !== version.versionNumber ? itemVersion : {
         ...itemVersion,
         status: "IN_REVIEW",
-        reviewerName: "Reviewer Edukasi (simulasi)",
+        reviewerName: "Reviewer Edukasi",
         updatedAt: new Date().toISOString().slice(0, 10),
       }),
     }));
     pushAudit(article.articleCode, "Versi diajukan untuk review");
-    setToast("Versi diajukan untuk review (simulasi).");
+    setToast("Versi diajukan untuk review.");
   };
 
   const reviewVersion = (article: EducationArticle, approve: boolean) => {
@@ -506,7 +514,7 @@ export function EducationArticleManagementPage({
       versions: item.versions.map((itemVersion) => itemVersion.versionNumber !== version.versionNumber ? itemVersion : {
         ...itemVersion,
         status: approve ? "APPROVED" : "REJECTED",
-        reviewerName: "Reviewer Edukasi (simulasi)",
+        reviewerName: "Reviewer Edukasi",
         reviewNotes: approve ? undefined : note,
         updatedAt: new Date().toISOString().slice(0, 10),
       }),
@@ -522,7 +530,7 @@ export function EducationArticleManagementPage({
   const publishVersion = (article: EducationArticle, version: EducationArticleVersion) => {
     if (version.status !== "APPROVED") return;
     if (version.isSponsored && (!version.sponsorDisclosureReference || !version.sponsorDisclosureApproved)) {
-      setToast("Publikasi diblokir: disclosure sponsor belum dapat diverifikasi PB-30.");
+      setToast("Publikasi diblokir: disclosure sponsor belum diverifikasi.");
       return;
     }
     const now = new Date().toISOString().slice(0, 10);
@@ -551,7 +559,7 @@ export function EducationArticleManagementPage({
       ...source,
       versionNumber,
       status: "DRAFT",
-      authorName: "Content Manager (simulasi)",
+      authorName: "Content Manager",
       reviewerName: undefined,
       reviewNotes: undefined,
       publishedAt: undefined,
@@ -666,7 +674,7 @@ export function EducationArticleManagementPage({
             </button>
           ) : (
             <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 py-1.5 text-xs font-semibold text-[#475569] sm:inline-flex">
-              {isStaff ? (isContentManager ? "Content Manager (simulasi)" : "Reviewer (simulasi)") : isPremium ? "Premium demo" : "Free demo"}
+              {isStaff ? (isContentManager ? "Content Manager" : "Reviewer") : isPremium ? "Premium" : "Free"}
             </span>
           )
         }
@@ -809,8 +817,8 @@ export function EducationArticleManagementPage({
 
                 {selectedVersion.isSponsored && (
                   <div className="mt-6 rounded-xl border border-[#F59E0B]/40 bg-[#FFF9ED] p-4 text-sm leading-6 text-[#475569]">
-                    <strong className="text-[#854D0E]">Materi sponsor.</strong> Artikel ini didukung oleh {selectedVersion.sponsorName ?? "mitra edukasi (simulasi)"}. Dukungan sponsor tidak memengaruhi isi edukasi atau perbandingan produk.
-                    <span className="ml-1">Referensi disclosure: <span className="tabular-nums">{selectedVersion.sponsorDisclosureReference}</span> (simulasi).</span>
+                    <strong className="text-[#854D0E]">Materi sponsor.</strong> Artikel ini didukung oleh {selectedVersion.sponsorName ?? "mitra edukasi"}. Dukungan sponsor tidak memengaruhi isi edukasi atau perbandingan produk.
+                    <span className="ml-1">Referensi disclosure: <span className="tabular-nums">{selectedVersion.sponsorDisclosureReference}</span>.</span>
                   </div>
                 )}
 
@@ -945,7 +953,7 @@ export function EducationArticleManagementPage({
 
               <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6">
                 <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-                <p>Anda masuk sebagai <strong>{isContentManager ? "Content Manager" : "Reviewer"} (simulasi)</strong>. Hak akses sebenarnya harus diperiksa oleh RBAC PB-30; panel audit ini hanya catatan lokal demo.</p>
+                <p>Anda masuk sebagai <strong>{isContentManager ? "Content Manager" : "Reviewer"}</strong>.</p>
               </div>
 
               <div className="mt-5 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Filter status artikel">

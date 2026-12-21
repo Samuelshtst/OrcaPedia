@@ -6,6 +6,8 @@ import { ArrowRight, Lock, RotateCcw } from "lucide-react";
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import type {
   AdminRole,
   OrderEligibilityContext,
@@ -37,6 +39,8 @@ interface ToastItem {
 }
 
 export function PaymentMethodManagementPage() {
+  const isPrototype = isPrototypeMode();
+  const { isStaff } = useAuthSession();
   const [activeTab, setActiveTab] = useState<ActiveTab>("user");
   const [store, setStore] = useState<PaymentMethodStore>(() =>
     createSeedStore("demo"),
@@ -214,45 +218,48 @@ export function PaymentMethodManagementPage() {
           { label: "Metode Bayar", href: "/metode-pembayaran", active: true },
         ]}
         rightSlot={
-          <div
-            role="tablist"
-            aria-label="Mode tampilan PB-18"
-            className="flex items-center gap-1 text-xs sm:text-sm font-medium"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "user"}
-              onClick={() => {
-                setActiveTab("user");
-                triggerSkeletonLoad();
-              }}
-              className={`min-h-12 rounded-xl px-3 transition ${
-                activeTab === "user"
-                  ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
-              }`}
+          isPrototype || isStaff ? (
+            <div
+              role="tablist"
+              aria-label="Mode tampilan metode pembayaran"
+              className="flex items-center gap-1 text-xs sm:text-sm font-medium"
             >
-              Pengguna
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "admin"}
-              onClick={() => setActiveTab("admin")}
-              className={`min-h-12 rounded-xl px-3 transition ${
-                activeTab === "admin"
-                  ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
-              }`}
-            >
-              Admin
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "user"}
+                onClick={() => {
+                  setActiveTab("user");
+                  triggerSkeletonLoad();
+                }}
+                className={`min-h-12 rounded-xl px-3 transition ${
+                  activeTab === "user"
+                    ? "bg-[#0F172A] text-white"
+                    : "text-[#475569] hover:bg-[#F1F5F9]"
+                }`}
+              >
+                Pengguna
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "admin"}
+                onClick={() => setActiveTab("admin")}
+                className={`min-h-12 rounded-xl px-3 transition ${
+                  activeTab === "admin"
+                    ? "bg-[#0F172A] text-white"
+                    : "text-[#475569] hover:bg-[#F1F5F9]"
+                }`}
+              >
+                Admin
+              </button>
+            </div>
+          ) : undefined
         }
       />
 
       {/* Prototype Control Bar */}
+      {isPrototype && (
       <div className="border-b border-[#F59E0B]/40 bg-[#FFFBEB] text-xs text-[#0F172A]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
           <strong className="font-semibold text-[#B45309]">
@@ -344,6 +351,7 @@ export function PaymentMethodManagementPage() {
           </button>
         </div>
       </div>
+      )}
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 import type {
@@ -380,6 +381,7 @@ export function MultiAperdComparisonPage({
         </section>
 
         {/* Panel Kontrol Prototipe (default: Runtime Database) */}
+        {isPrototypeMode() && (
         <details className="mt-4 rounded-2xl border border-dashed border-[#F59E0B] bg-white p-4">
           <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 text-sm font-semibold text-[#92400E]">
             <SlidersHorizontal
@@ -444,6 +446,7 @@ export function MultiAperdComparisonPage({
             ) : null}
           </div>
         </details>
+        )}
 
         {/* Body */}
         <div className="mt-4">

@@ -22,6 +22,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import {
   abandonIdleAttempts,
   createInitialProgress,
@@ -105,6 +106,7 @@ export function LearningProgressAssessmentPage({
 }: {
   unit: FoundationUnit;
 }) {
+  const isPrototype = isPrototypeMode();
   const articleRef = useRef<HTMLElement>(null);
   const articleScrollStartedRef = useRef(false);
   const articleScrollIntentRef = useRef(false);
@@ -558,7 +560,7 @@ export function LearningProgressAssessmentPage({
     setIsPlaying(false);
     setQuizOpen(false);
     setActiveAttemptId(null);
-    setToast("Progres simulasi di perangkat ini telah direset.");
+    setToast("Progres di perangkat ini telah direset.");
   }
 
   function startCriticalVersion() {
@@ -639,8 +641,8 @@ export function LearningProgressAssessmentPage({
             </h1>
             <p className="mt-2 text-sm leading-6 text-[#475569]">
               {isLevel2
-                ? "Keputusan akses dan waktu reset dikelola oleh PB-12. Progres belajar tidak berubah karena kuota."
-                : "Hak akses Level 3 dikelola oleh PB-13 dan layanan entitlement. Progres belajar tidak berubah karena status akses."}
+                ? "Keputusan akses dan waktu reset dikelola oleh sistem langganan. Progres belajar tidak berubah karena kuota."
+                : "Hak akses Level 3 dikelola oleh sistem langganan dan kepemilikan konten. Progres belajar tidak berubah karena status akses."}
             </p>
             <button
               type="button"
@@ -672,7 +674,9 @@ export function LearningProgressAssessmentPage({
         </nav>
 
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-bold text-[#0D9488]">DATA SIMULASI</span>
+          {isPrototype && (
+              <span className="rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-bold text-[#0D9488]">DATA SIMULASI</span>
+            )}
           <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#475569]">Level 1 · Versi demo {progress.versionHistory.length + 1}</span>
           <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#475569]">±{unit.durationMinutes} menit</span>
         </div>
@@ -729,7 +733,7 @@ export function LearningProgressAssessmentPage({
                     </button>
                     <span className="inline-flex items-center gap-1.5 text-xs text-[#475569]" aria-live="polite">
                       <span className={`h-2 w-2 rounded-full ${isGuest || saveError ? "bg-[#F59E0B]" : "bg-[#0D9488]"}`} />
-                      {isGuest ? "Tidak disimpan (tamu)" : saveError ? "Belum tersimpan" : "Tersimpan (simulasi di perangkat ini)"}
+                      {isGuest ? "Tidak disimpan (tamu)" : saveError ? "Belum tersimpan" : "Tersimpan"}
                     </span>
                   </div>
                 </div>
@@ -815,10 +819,10 @@ export function LearningProgressAssessmentPage({
                 <div className="mt-4 grid min-h-48 place-items-center rounded-xl bg-[#0F172A] p-5 text-center text-white">
                   <div>
                     <p className="font-heading text-3xl font-bold tabular-nums">{formatTime(progress.videoPositionSeconds)} <span className="text-base font-medium text-white/65">/ {formatTime(videoDurationSeconds)}</span></p>
-                    <p className="mt-2 text-xs text-white/70">Pemutar simulasi · waktu dipercepat 4× · tab latar tidak dihitung</p>
+                    <p className="mt-2 text-xs text-white/70">Progres tonton dihitung saat pemutar aktif</p>
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
                       <button type="button" onClick={toggleVideoPlayback} disabled={progress.videoCompleted || saveError} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white disabled:opacity-50">
-                        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{isPlaying ? "Jeda" : "Putar simulasi"}
+                        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{isPlaying ? "Jeda" : "Putar video"}
                       </button>
                       <button type="button" onClick={() => seekVideo(Math.min(180, videoDurationSeconds))} disabled={saveError} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/30 px-4 text-sm font-semibold text-white disabled:opacity-50">
                         Lompat ke 03:00
@@ -974,9 +978,9 @@ export function LearningProgressAssessmentPage({
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs leading-5 text-[#475569]">
               <div className="flex items-center gap-2 font-bold text-[#0F172A]"><ShieldCheck className="h-4 w-4 text-[#0D9488]" />Disclaimer</div>
               <p className="mt-2">Kuis mengukur pemahaman materi edukasi, bukan sertifikasi kompetensi atau nasihat investasi. Kinerja masa lalu tidak menjamin kinerja masa depan.</p>
-              <p className="mt-2">Progres dan penilaian pada halaman ini adalah simulasi di perangkat ini, bukan sinkronisasi lintas perangkat atau penilaian server.</p>
             </section>
 
+            {isPrototype && (
             <details className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
               <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Simulasi state akses & versi</summary>
               <p className="mt-3 text-xs leading-5 text-[#475569]">Hanya untuk demonstrasi. Keputusan akses sebenarnya tetap dimiliki PB-12/PB-13.</p>
@@ -1000,6 +1004,7 @@ export function LearningProgressAssessmentPage({
                 <RotateCcw className="h-4 w-4" />Reset progres demo
               </button>
             </details>
+            )}
           </aside>
         </div>
       </main>

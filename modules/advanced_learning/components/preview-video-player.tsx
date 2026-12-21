@@ -85,7 +85,7 @@ export function PreviewVideoPlayer({
       <div className="relative flex min-h-52 flex-col items-center justify-center p-6 text-center">
         <span className="absolute left-4 top-4 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#80CBC4]">
           {hasFullAccess
-            ? "Video Akses Penuh (Simulasi PB-10)"
+            ? "Video Akses Penuh"
             : `Preview Video · Batas ${limit} detik`}
         </span>
 

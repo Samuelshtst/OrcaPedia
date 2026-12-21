@@ -19,6 +19,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import {
   advancedLearningTopics,
   advancedLearningUnits,
@@ -74,6 +76,8 @@ function getTopicLabel(topic: AdvancedLearningTopic) {
 }
 
 export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
+  const isPrototype = isPrototypeMode();
+  const { isStaff } = useAuthSession();
   const [topicFilter, setTopicFilter] = useState<"all" | AdvancedLearningTopic>(
     "all",
   );
@@ -164,7 +168,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
     saveScenarioToStorage("BASIC_ACTIVE");
     setCondition("normal");
     setDialog(null);
-    setStatusNotice("Data simulasi PB-16 telah dikembalikan ke kondisi awal.");
+    setStatusNotice("Data telah dikembalikan ke kondisi awal.");
   };
 
   const header = (
@@ -188,6 +192,9 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
           { label: "Level 1", href: "/foundation" },
           { label: "Level 2", href: "/belajar/level-2" },
           { label: "Level 3", href: "/belajar/level-3", active: true },
+          ...(isStaff
+            ? [{ label: "Konfigurasi Preview", href: "/belajar/level-3/preview-config" }]
+            : []),
           {
             label: "My Library",
             href: "/my-library",
@@ -463,7 +470,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
       }
       setDialog(null);
       setStatusNotice(
-        `1 kredit Plus berhasil digunakan (PB-20 simulasi). Sisa kredit periode ini: ${nextCredits} dari 3.`,
+        `1 kredit Plus berhasil digunakan. Sisa kredit periode ini: ${nextCredits} dari 3.`,
       );
     };
 
@@ -581,7 +588,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
               </div>
 
               <p className="mt-5 text-sm font-semibold text-[#0D9488]">
-                {selectedUnit.code} · Data materi simulasi
+                {selectedUnit.code} · Level 3 Advanced
               </p>
               <h1 className="mt-2 font-heading text-3xl font-bold leading-tight md:text-4xl">
                 {selectedUnit.title}
@@ -683,7 +690,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                     )}
                     {hasFullAccess && (
                       <span className="font-sans text-xs font-semibold text-[#0D9488]">
-                        (akses penuh · simulasi)
+                        (akses penuh)
                       </span>
                     )}
                   </h2>
@@ -698,7 +705,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                         Pada pembahasan lanjutan ini, evaluasi selalu dimulai dari konteks mandat produk, horizon tujuan, dan perbandingan dengan benchmark yang sepadan. Angka historis digunakan sebagai bahan pembelajaran cara membaca risiko, bukan sebagai jaminan imbal hasil masa depan.
                       </p>
                       <p className="rounded-xl border border-[#0D9488]/25 bg-[#0D9488]/5 p-4 text-sm text-[#0F172A]">
-                        Progres membaca dan kuis unit ini diteruskan ke layanan pembelajaran PB-14 (simulasi).
+                        Progres membaca dan kuis unit ini tersimpan pada riwayat belajar Anda.
                       </p>
                     </div>
                   ) : (
@@ -874,7 +881,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                   strokeWidth={2}
                 />
                 <p>
-                  Materi bersifat edukatif, bukan rekomendasi beli/jual atau nasihat investasi personal. Kinerja masa lalu tidak menjamin kinerja masa depan. Contoh berlabel simulasi.
+                  Materi bersifat edukatif, bukan rekomendasi beli/jual atau nasihat investasi personal. Kinerja masa lalu tidak menjamin kinerja masa depan.
                 </p>
               </div>
             </aside>
@@ -959,13 +966,15 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
               <Library className="h-4 w-4" strokeWidth={2} />
               My Library ({activeLibraryCount})
             </Link>
-            <span className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
-              <FlaskConical
-                className="h-4 w-4 text-[#F59E0B]"
-                strokeWidth={2}
-              />
-              Data simulasi
-            </span>
+            {isPrototype && (
+              <span className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
+                <FlaskConical
+                  className="h-4 w-4 text-[#F59E0B]"
+                  strokeWidth={2}
+                />
+                Data simulasi
+              </span>
+            )}
           </div>
         </div>
 
@@ -1154,7 +1163,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
         </div>
 
         <p className="mt-7 max-w-4xl text-xs leading-5 text-[#475569]">
-          Materi ini bersifat edukatif, bukan rekomendasi beli/jual atau nasihat investasi personal. Kinerja masa lalu tidak menjamin kinerja masa depan. Angka dan contoh pada demo diberi label simulasi.
+          Materi ini bersifat edukatif, bukan rekomendasi beli/jual atau nasihat investasi personal. Kinerja masa lalu tidak menjamin kinerja masa depan.
         </p>
       </main>
       <ComplianceFooter />

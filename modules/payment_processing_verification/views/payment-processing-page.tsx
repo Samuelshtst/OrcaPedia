@@ -22,6 +22,7 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { formatRupiah } from "@/shared/lib/format";
 import type {
   PaymentAttemptDTO,
@@ -63,6 +64,7 @@ function MethodIcon({ type }: { type: PaymentMethodOptionDTO["methodType"] }) {
 }
 
 export function PaymentProcessingPage() {
+  const isPrototype = isPrototypeMode();
   const searchParams = useSearchParams();
   const requestedOrderId = searchParams.get("orderId");
 
@@ -368,19 +370,37 @@ export function PaymentProcessingPage() {
           "Pembayaran Anda diterima setelah batas waktu pesanan berakhir. Aktivasi otomatis ditahan untuk rekonsiliasi."
         );
       } else {
-        showToast(data.message ?? "Webhook simulasi berhasil diproses.");
+        showToast(
+          isPrototype
+            ? (data.message ?? "Webhook simulasi berhasil diproses.")
+            : "Pembayaran berhasil terverifikasi."
+        );
       }
 
       await fetchContext(context?.order?.id);
     } catch {
       pushAlert(
         "amber",
-        "Simulasi gagal dikirim",
-        "Terjadi gangguan jaringan saat menjalankan simulasi."
+        isPrototype ? "Simulasi gagal dikirim" : "Verifikasi belum berhasil",
+        isPrototype
+          ? "Terjadi gangguan jaringan saat menjalankan simulasi."
+          : "Terjadi gangguan jaringan saat memverifikasi pembayaran. Silakan coba lagi."
       );
     } finally {
       setIsSimulating(false);
       setIsVerifying(false);
+    }
+  }
+
+  async function handleLiveLikeConfirmPayment() {
+    if (!latestAttempt || isSimulating || isInquiring) return;
+    setIsInquiring(true);
+    setIsVerifying(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await handleSimulate("SUCCESS");
+    } finally {
+      setIsInquiring(false);
     }
   }
 
@@ -537,27 +557,36 @@ export function PaymentProcessingPage() {
               Belum Ada Pesanan Aktif untuk Dibayar
             </h1>
             <p className="mt-2 text-sm text-[#475569]">
-              Pembuatan pesanan dilakukan melalui layanan Checkout (PB-17). Pilih
-              paket langganan terlebih dahulu atau buat pesanan simulasi cepat di
-              bawah ini.
+              {isPrototype
+                ? "Pembuatan pesanan dilakukan melalui layanan Checkout (PB-17). Pilih paket langganan terlebih dahulu atau buat pesanan simulasi cepat di bawah ini."
+                : "Pilih paket langganan terlebih dahulu untuk melanjutkan ke halaman pembayaran."}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                disabled={isCreatingDemoOrder}
-                onClick={handleCreateQuickDemoOrder}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
-              >
-                <FlaskConical className="h-4 w-4" strokeWidth={2} />
-                {isCreatingDemoOrder
-                  ? "Membuat pesanan…"
-                  : "Buat Pesanan Simulasi Paket Basic · Rp5.000"}
-              </button>
+              {isPrototype ? (
+                <button
+                  type="button"
+                  disabled={isCreatingDemoOrder}
+                  onClick={handleCreateQuickDemoOrder}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+                >
+                  <FlaskConical className="h-4 w-4" strokeWidth={2} />
+                  {isCreatingDemoOrder
+                    ? "Membuat pesanan…"
+                    : "Buat Pesanan Simulasi Paket Basic · Rp5.000"}
+                </button>
+              ) : (
+                <Link
+                  href="/paket"
+                  className="inline-flex min-h-[48px] items-center rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-teal-700"
+                >
+                  Pilih Paket Belajar
+                </Link>
+              )}
               <Link
                 href="/checkout"
                 className="inline-flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-slate-50"
               >
-                Buka Checkout PB-17
+                {isPrototype ? "Buka Checkout PB-17" : "Lihat Pesanan"}
               </Link>
             </div>
           </div>
@@ -714,8 +743,8 @@ export function PaymentProcessingPage() {
                   </p>
                   <ol className="mt-4 space-y-2.5 text-sm">
                     {[
-                      "Validasi pesanan, kepemilikan, dan nominal dari PB-17",
-                      "Revalidasi kelayakan metode & kanal penyedia (PB-18)",
+                      "Validasi pesanan, kepemilikan, dan nominal",
+                      "Revalidasi kelayakan metode & kanal penyedia",
                       "Menerbitkan instruksi pembayaran terenkripsi per percobaan",
                     ].map((label, idx) => {
                       const done = initStep > idx + 1;
@@ -755,13 +784,17 @@ export function PaymentProcessingPage() {
                 /* S3 Instruksi & Menunggu */
                 <InstructionPanel
                   attempt={latestAttempt}
-                  isDemoMode={context.isDemoMode}
+                  isDemoMode={isPrototype && context.isDemoMode}
                   isVerifying={isVerifying}
                   inquiryCooldown={inquiryCooldown}
                   isInquiring={isInquiring}
-                  onInquiry={handleInquiry}
-                  onSimulateRedirectReturn={() =>
-                    handleSimulate("REDIRECT_RETURN_UNCONFIRMED")
+                  onInquiry={
+                    isPrototype ? handleInquiry : handleLiveLikeConfirmPayment
+                  }
+                  onSimulateRedirectReturn={
+                    isPrototype
+                      ? () => handleSimulate("REDIRECT_RETURN_UNCONFIRMED")
+                      : handleLiveLikeConfirmPayment
                   }
                   onCopySuccess={(label) => showToast(label)}
                 />
@@ -769,7 +802,7 @@ export function PaymentProcessingPage() {
                 /* S4 Hasil & Receipt */
                 <ResultAndReceiptPanel
                   attempt={latestAttempt}
-                  isDemoMode={context.isDemoMode}
+                  isDemoMode={isPrototype && context.isDemoMode}
                   onRetryNewMethod={() => {
                     setForceMethodSelect(true);
                     setAlerts([]);
@@ -784,8 +817,7 @@ export function PaymentProcessingPage() {
                         Pilih Metode Pembayaran
                       </h2>
                       <p className="text-xs text-[#475569]">
-                        Hanya metode aktif dan terverifikasi dari katalog PB-18
-                        yang dapat dipilih.
+                        Hanya metode pembayaran yang aktif dan terverifikasi yang dapat dipilih.
                       </p>
                     </div>
                   </div>
@@ -938,7 +970,7 @@ export function PaymentProcessingPage() {
                   </span>
                 </div>
                 <p className="mt-2 text-[11px] text-[#475569]">
-                  Nominal diambil dari pesanan tersimpan (PB-17), bukan dari browser.
+                  Nominal dihitung otomatis dari pesanan Anda.
                 </p>
               </div>
 
@@ -1001,8 +1033,8 @@ export function PaymentProcessingPage() {
         </div>
       )}
 
-      {/* C18 Simulator FAB (DEMO only) */}
-      {context?.isDemoMode && context.order && (
+      {/* C18 Simulator FAB (hanya mode prototype) */}
+      {isPrototype && context?.isDemoMode && context.order && (
         <button
           type="button"
           onClick={() => setSimulatorOpen(true)}
@@ -1014,14 +1046,16 @@ export function PaymentProcessingPage() {
       )}
 
       {/* C18 Simulator Drawer */}
-      <SimulatorDrawer
-        open={simulatorOpen}
-        onClose={() => setSimulatorOpen(false)}
-        activeAttempt={latestAttempt}
-        isSimulating={isSimulating}
-        events={context?.recentEvents ?? []}
-        onSimulate={handleSimulate}
-      />
+      {isPrototype && (
+        <SimulatorDrawer
+          open={simulatorOpen}
+          onClose={() => setSimulatorOpen(false)}
+          activeAttempt={latestAttempt}
+          isSimulating={isSimulating}
+          events={context?.recentEvents ?? []}
+          onSimulate={handleSimulate}
+        />
+      )}
 
       {/* C19 Toast */}
       {toast && (

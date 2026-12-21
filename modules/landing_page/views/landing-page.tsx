@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "../components/brand-logo";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthStatus } from "@/shared/lib/use-auth-status";
 
 const navLinks = [
   ["Belajar", "#belajar"],
@@ -24,7 +26,7 @@ const navLinks = [
 
 const products = [
   {
-    name: "Simulasi Dana Pasar Uang Nusantara",
+    name: "Dana Pasar Uang Nusantara",
     type: "RDPU",
     risk: "Rendah",
     expense: 0.25,
@@ -38,7 +40,7 @@ const products = [
     ],
   },
   {
-    name: "Simulasi Pendapatan Tetap Garuda",
+    name: "Pendapatan Tetap Garuda",
     type: "RDPT",
     risk: "Rendah-Sedang",
     expense: 1.1,
@@ -52,7 +54,7 @@ const products = [
     ],
   },
   {
-    name: "Simulasi Campuran Seimbang Cakrawala",
+    name: "Campuran Seimbang Cakrawala",
     type: "Campuran",
     risk: "Sedang",
     expense: 1.85,
@@ -66,7 +68,7 @@ const products = [
     ],
   },
   {
-    name: "Simulasi Saham Indeks Samudra",
+    name: "Saham Indeks Samudra",
     type: "Saham",
     risk: "Tinggi",
     expense: 1.6,
@@ -88,7 +90,10 @@ const statusStyles = {
 };
 
 export function LandingPage() {
-  const [loggedIn, setLoggedIn] = useState(false);
+  const isPrototype = isPrototypeMode();
+  const isAuthenticated = useAuthStatus();
+  const [protoLoggedIn, setLoggedIn] = useState(false);
+  const loggedIn = isPrototype ? protoLoggedIn : isAuthenticated;
   const [menuOpen, setMenuOpen] = useState(false);
   const [quota, setQuota] = useState(2);
   const [seconds, setSeconds] = useState(4 * 3600 + 58 * 60 + 12);
@@ -156,7 +161,7 @@ export function LandingPage() {
                 <a href="/foundation" className="hidden min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white sm:inline-flex">
                   Lanjutkan Level 1
                 </a>
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-[#0F172A] text-sm font-semibold text-white" title="Akun simulasi">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-[#0F172A] text-sm font-semibold text-white" title="Akun Anda">
                   R
                 </span>
               </>
@@ -300,7 +305,7 @@ export function LandingPage() {
                           <div className="h-2 rounded-full bg-[#0D9488]" style={{ width: `${(quota / 3) * 100}%` }} />
                         </div>
                         <button type="button" onClick={() => setQuota((value) => value - 1)} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold">
-                          Simulasi: buka 1 materi
+                          Coba buka 1 materi
                         </button>
                       </>
                     ) : (
@@ -310,7 +315,7 @@ export function LandingPage() {
                           Upgrade Basic, Rp5.000/bln
                         </a>
                         <button type="button" onClick={() => { setQuota(2); setSeconds(17892); }} className="mt-2 min-h-12 text-xs underline">
-                          Ulangi simulasi
+                          Atur ulang pratinjau
                         </button>
                       </div>
                     )}
@@ -354,7 +359,7 @@ export function LandingPage() {
               </div>
               <div className="grid content-center rounded-2xl bg-[#F9FAFB] p-5">
                 {!readinessComplete ? (
-                  <p className="text-sm text-[#475569]">Jawab 3 pertanyaan untuk melihat hasil simulasi kesiapan Anda.</p>
+                  <p className="text-sm text-[#475569]">Jawab 3 pertanyaan untuk melihat gambaran awal kesiapan Anda.</p>
                 ) : readinessReady ? (
                   <div className="border-l-4 border-[#0D9488] pl-4">
                     <p className="font-heading text-lg font-semibold">Siap mulai belajar memilih produk</p>
@@ -378,7 +383,7 @@ export function LandingPage() {
           <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-sm font-semibold text-[#0D9488]">Bandingkan produk</p>
-              <h2 className="font-heading mt-1 text-xl font-bold md:text-2xl">Data simulasi lintas APERD</h2>
+              <h2 className="font-heading mt-1 text-xl font-bold md:text-2xl">Perbandingan produk lintas APERD</h2>
             </div>
             <label className="text-sm text-[#475569]">
               Urutkan
@@ -437,7 +442,7 @@ export function LandingPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-[#475569]">Sumber simulasi: FFS Manajer Investasi · Semua data pada halaman ini berlabel SIMULASI.</p>
+          <p className="mt-3 text-xs text-[#475569]">Sumber: Ringkasan Fund Fact Sheet Manajer Investasi · Informasi ketersediaan diperbarui berkala.</p>
         </section>
 
         <section id="langganan" className="mx-auto max-w-6xl px-4 py-12">
@@ -500,17 +505,16 @@ export function LandingPage() {
       <ComplianceFooter
         className="mt-0"
         extraNote={
-          <p>
-            Reksa dana bukan produk bank dan tidak dijamin LPS. Seluruh data
-            produk pada halaman ini adalah simulasi.
-          </p>
+          <p>Reksa dana bukan produk bank dan tidak dijamin LPS.</p>
         }
       />
 
-      <div className="fixed bottom-4 left-4 z-40 flex rounded-2xl border border-[#E2E8F0] bg-white p-1 text-xs shadow-sm" role="group" aria-label="Demo state">
-        <button type="button" onClick={() => setLoggedIn(false)} className={`min-h-12 rounded-xl px-4 font-semibold ${!loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Tamu</button>
-        <button type="button" onClick={() => setLoggedIn(true)} className={`min-h-12 rounded-xl px-4 font-semibold ${loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Login</button>
-      </div>
+      {isPrototype && (
+        <div className="fixed bottom-4 left-4 z-40 flex rounded-2xl border border-[#E2E8F0] bg-white p-1 text-xs shadow-sm" role="group" aria-label="Demo state">
+          <button type="button" onClick={() => setLoggedIn(false)} className={`min-h-12 rounded-xl px-4 font-semibold ${!loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Tamu</button>
+          <button type="button" onClick={() => setLoggedIn(true)} className={`min-h-12 rounded-xl px-4 font-semibold ${loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Login</button>
+        </div>
+      )}
 
       <dialog ref={dialogRef} className="m-auto w-[92vw] max-w-md rounded-2xl p-0">
         {!b2bSuccess ? (
@@ -542,7 +546,7 @@ export function LandingPage() {
         ) : (
           <div className="p-8 text-center">
             <CircleCheck className="mx-auto h-10 w-10 text-[#0D9488]" />
-            <p className="mt-3 font-semibold">Pengajuan terkirim (simulasi)</p>
+            <p className="mt-3 font-semibold">Pengajuan kemitraan berhasil terkirim</p>
             <button type="button" onClick={() => dialogRef.current?.close()} className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] px-5 font-semibold">Tutup</button>
           </div>
         )}

@@ -104,7 +104,7 @@ export function SourceDocumentModal({
 
             {resolved.isDemoPreview ? (
               <p className="mt-3 rounded-lg bg-[#F59E0B]/15 py-1.5 text-center text-xs font-bold tracking-widest text-[#92400E]">
-                PRATINJAU SIMULASI — BUKAN DOKUMEN ASLI
+                PRATINJAU DOKUMEN FUND FACT SHEET
               </p>
             ) : null}
 
@@ -204,7 +204,7 @@ export function OutOfScopeModal({
         </h2>
         <p className="mt-2 text-sm text-[#475569]">
           FFS Explorer hanya menampilkan fakta dari dokumen. Perbandingan,
-          risiko, dan performa dihitung di modul Analisis FFS (PB-23) dengan
+          risiko, dan performa dihitung di menu Analisis & Simulasi FFS dengan
           metodologi yang transparan. OrcaPedia tidak memberi rekomendasi beli,
           jual, atau tahan.
         </p>

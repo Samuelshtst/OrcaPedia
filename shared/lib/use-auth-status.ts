@@ -6,8 +6,44 @@ import { usePathname } from "next/navigation";
 const DEMO_SESSION_KEY = "orcapedia-demo-session";
 const CACHE_TTL_MS = 3000;
 
-let cachedStatus: { pathname: string; authenticated: boolean; checkedAt: number } | null = null;
-let inflightRequest: { pathname: string; promise: Promise<boolean> } | null = null;
+export type AuthSessionUser = {
+  id: string;
+  fullName: string;
+  contactValue: string;
+  role: string;
+};
+
+export type AuthSessionState = {
+  loading: boolean;
+  authenticated: boolean;
+  user: AuthSessionUser | null;
+  isStaff: boolean;
+};
+
+const STAFF_ROLES = new Set([
+  "ADMIN",
+  "CONTENT_MANAGER",
+  "REVIEWER",
+  "PAYMENT_OPS",
+]);
+
+export function isStaffRole(role: string | null | undefined): boolean {
+  if (!role) return false;
+  return STAFF_ROLES.has(role.toUpperCase());
+}
+
+type CachedSession = {
+  pathname: string;
+  authenticated: boolean;
+  user: AuthSessionUser | null;
+  checkedAt: number;
+};
+
+let cachedSession: CachedSession | null = null;
+let inflightSession: {
+  pathname: string;
+  promise: Promise<{ authenticated: boolean; user: AuthSessionUser | null }>;
+} | null = null;
 
 function hasValidDemoSession(): boolean {
   if (typeof window === "undefined") return false;
@@ -21,47 +57,115 @@ function hasValidDemoSession(): boolean {
   }
 }
 
-async function fetchAuthStatus(pathname: string, force = false): Promise<boolean> {
+async function fetchAuthSession(
+  pathname: string,
+  force = false
+): Promise<{ authenticated: boolean; user: AuthSessionUser | null }> {
   const now = Date.now();
   if (
     !force &&
-    cachedStatus &&
-    cachedStatus.pathname === pathname &&
-    now - cachedStatus.checkedAt < CACHE_TTL_MS
+    cachedSession &&
+    cachedSession.pathname === pathname &&
+    now - cachedSession.checkedAt < CACHE_TTL_MS
   ) {
-    return cachedStatus.authenticated;
+    return {
+      authenticated: cachedSession.authenticated,
+      user: cachedSession.user,
+    };
   }
 
-  if (!force && inflightRequest && inflightRequest.pathname === pathname) {
-    return inflightRequest.promise;
+  if (!force && inflightSession && inflightSession.pathname === pathname) {
+    return inflightSession.promise;
   }
 
   const promise = (async () => {
     try {
       const res = await fetch("/api/auth/session", { cache: "no-store" });
       if (res.ok) {
-        const data = (await res.json()) as { authenticated?: boolean };
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          user?: Partial<AuthSessionUser> | null;
+        };
         const authenticated = Boolean(data?.authenticated);
-        cachedStatus = { pathname, authenticated, checkedAt: Date.now() };
-        return authenticated;
+        const user: AuthSessionUser | null =
+          authenticated && data.user?.id && data.user?.fullName
+            ? {
+                id: String(data.user.id),
+                fullName: String(data.user.fullName),
+                contactValue: String(data.user.contactValue ?? ""),
+                role: String(data.user.role ?? "USER"),
+              }
+            : null;
+        cachedSession = {
+          pathname,
+          authenticated,
+          user,
+          checkedAt: Date.now(),
+        };
+        return { authenticated, user };
       }
     } catch {
-      // Fallback ke sesi demo lokal bila request gagal
+      // Abaikan gangguan jaringan; fallback ke sesi lokal
     }
     const fallback = hasValidDemoSession();
-    cachedStatus = { pathname, authenticated: fallback, checkedAt: Date.now() };
-    return fallback;
+    cachedSession = {
+      pathname,
+      authenticated: fallback,
+      user: null,
+      checkedAt: Date.now(),
+    };
+    return { authenticated: fallback, user: null };
   })();
 
-  inflightRequest = { pathname, promise };
+  inflightSession = { pathname, promise };
 
   try {
     return await promise;
   } finally {
-    if (inflightRequest?.promise === promise) {
-      inflightRequest = null;
+    if (inflightSession?.promise === promise) {
+      inflightSession = null;
     }
   }
+}
+
+export function useAuthSession(): AuthSessionState {
+  const pathname = usePathname() ?? "/";
+  const [state, setState] = useState<AuthSessionState>({
+    loading: true,
+    authenticated: false,
+    user: null,
+    isStaff: false,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const sync = async (force = false) => {
+      const result = await fetchAuthSession(pathname, force);
+      if (!cancelled) {
+        setState({
+          loading: false,
+          authenticated: result.authenticated,
+          user: result.user,
+          isStaff: isStaffRole(result.user?.role),
+        });
+      }
+    };
+
+    void sync(false);
+
+    const handleFocus = () => {
+      void sync(true);
+    };
+
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [pathname]);
+
+  return state;
 }
 
 export function useAuthStatus(): boolean {
@@ -76,16 +180,16 @@ export function useAuthStatus(): boolean {
     }
 
     const sync = async (force = false) => {
-      const authenticated = await fetchAuthStatus(pathname, force);
+      const result = await fetchAuthSession(pathname, force);
       if (!cancelled) {
-        setIsAuthenticated(authenticated);
+        setIsAuthenticated(result.authenticated);
       }
     };
 
-    sync(false);
+    void sync(false);
 
     const handleFocus = () => {
-      sync(true);
+      void sync(true);
     };
 
     window.addEventListener("focus", handleFocus);

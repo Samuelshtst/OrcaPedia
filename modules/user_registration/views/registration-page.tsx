@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
+import { OtpInboxToast } from "@/shared/components/otp-inbox-toast";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 type Errors = {
   fullName?: string;
@@ -26,6 +28,7 @@ type Errors = {
 const OTP_CODE = "123456";
 
 export function RegistrationPage() {
+  const isPrototype = isPrototypeMode();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [fullName, setFullName] = useState("");
   const [contact, setContact] = useState("");
@@ -47,6 +50,7 @@ export function RegistrationPage() {
   const [cooldown, setCooldown] = useState(0);
   const [attemptsLeft, setAttemptsLeft] = useState(5);
   const [demoNotice, setDemoNotice] = useState(true);
+  const [otpToastOpen, setOtpToastOpen] = useState(false);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
@@ -70,6 +74,17 @@ export function RegistrationPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [step]);
+
+  useEffect(() => {
+    if (step !== 2 || isPrototype) {
+      setOtpToastOpen(false);
+      return;
+    }
+    const toastTimer = window.setTimeout(() => {
+      setOtpToastOpen(true);
+    }, 700);
+    return () => window.clearTimeout(toastTimer);
+  }, [step, isPrototype]);
 
   const normalizedContact = contact.trim();
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedContact);
@@ -218,6 +233,10 @@ export function RegistrationPage() {
     setCooldown(60);
     setAttemptsLeft(5);
     setDemoNotice(true);
+    if (!isPrototype) {
+      setOtpToastOpen(false);
+      window.setTimeout(() => setOtpToastOpen(true), 600);
+    }
   };
 
   const verifyOtp = async () => {
@@ -296,14 +315,14 @@ export function RegistrationPage() {
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#80CBC4]" />Pemrosesan data dibatasi tujuan akun</li>
           </ul>
           <div className="mt-7 rounded-2xl border border-white/15 bg-white/5 p-5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#80CBC4]">Simulasi</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#80CBC4]">Edukasi Terstruktur</span>
             <p className="mt-2 text-sm leading-relaxed text-slate-200">
-              Fitur ini adalah mode belajar. Registrasi tidak membuka rekening investasi.
+              Belajar reksa dana dari dasar hingga analisis Fund Fact Sheet. Registrasi tidak membuka rekening investasi.
             </p>
           </div>
         </div>
         <p className="relative z-10 max-w-md text-xs leading-relaxed text-slate-300">
-          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+          OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek. Saat ini berada dalam tahap pengembangan dan mode demo interaktif.
         </p>
       </aside>
 
@@ -313,9 +332,11 @@ export function RegistrationPage() {
             <div className="lg:hidden">
               <BrandLogo />
             </div>
-            <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
-              MODE DEMO
-            </span>
+            {isPrototype && (
+              <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569]">
+                MODE DEMO
+              </span>
+            )}
           </header>
 
           <nav className="mb-7" aria-label="Langkah registrasi">
@@ -476,10 +497,12 @@ export function RegistrationPage() {
                 </div>
               </form>
 
-              <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2">
-                <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Panel Demo — skenario uji</summary>
-                <p className="pb-2 pt-1 text-xs text-[#475569]">Gunakan kontak yang mengandung kata <b>aktif</b> atau <b>pending</b>, lalu lanjutkan validasi.</p>
-              </details>
+              {isPrototype && (
+                <details className="mt-6 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2">
+                  <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Panel Demo — skenario uji</summary>
+                  <p className="pb-2 pt-1 text-xs text-[#475569]">Gunakan kontak yang mengandung kata <b>aktif</b> atau <b>pending</b>, lalu lanjutkan validasi.</p>
+                </details>
+              )}
             </div>
           )}
 
@@ -497,7 +520,7 @@ export function RegistrationPage() {
                 .
               </p>
 
-              {demoNotice && (
+              {isPrototype && demoNotice && (
                 <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#80CBC4]/50 bg-[#80CBC4]/10 p-4 text-sm" role="status">
                   <CircleAlert className="h-5 w-5 shrink-0 text-[#0D9488]" />
                   <div>
@@ -557,10 +580,25 @@ export function RegistrationPage() {
             </div>
           )}
           <footer className="mt-10 border-t border-[#E2E8F0] pt-5 text-xs leading-relaxed text-[#475569] lg:hidden">
-            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek.
+            OrcaPedia adalah platform edukasi dan agregasi informasi reksa dana. OrcaPedia tidak menghimpun dana masyarakat dan bukan penjual efek. Saat ini berada dalam tahap pengembangan dan mode demo interaktif.
           </footer>
         </div>
       </section>
+
+      {!isPrototype && (
+        <OtpInboxToast
+          open={step === 2 && otpToastOpen}
+          channel={isPhone ? "SMS" : "EMAIL"}
+          recipient={maskedContact || formatMaskedLocal(normalizedContact)}
+          code={OTP_CODE}
+          onAutoFill={() => {
+            setOtp(OTP_CODE.split(""));
+            setErrors((current) => ({ ...current, otp: undefined }));
+            setOtpToastOpen(false);
+          }}
+          onDismiss={() => setOtpToastOpen(false)}
+        />
+      )}
     </main>
   );
 }

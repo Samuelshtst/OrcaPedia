@@ -528,3 +528,45 @@
 - **Status verifikasi:**
   - `npx tsc --noEmit`: lulus tanpa galat (`EXIT:0`).
   - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT:0`, `102/102` halaman statis & seluruh route API terkompilasi). Catatan: percobaan pertama di sandbox gagal karena pembatasan NTFS junction point Windows (`os error 5`), dan rerun di luar sandbox berhasil penuh.
+
+
+## 2026-12-21 — Implementasi Mode Live-Like Demo di Seluruh Aplikasi (PB-01 s.d. PB-30)
+
+- **Prompt pengguna:** `/grill-me Buat mode live-like demo` (dilanjutkan konfirmasi rencana: `Sesuai`)
+- **Perubahan yang dilakukan:**
+  - **Fondasi Mode Terpusat & Utilitas `shared/`:**
+    - Menambahkan `shared/lib/app-mode.ts` (`getAppMode`, `isLiveLikeDemoMode`, `isPrototypeMode`) dikendalikan env publik `NEXT_PUBLIC_APP_MODE` (default `"live_like_demo"`, opsi `"prototype"` untuk memunculkan kembali banner/panel QA).
+    - Mendokumentasikan `NEXT_PUBLIC_APP_MODE="live_like_demo"` di `.env.example`.
+    - Memperbarui `shared/lib/use-auth-status.ts` dengan hook `useAuthSession()` (menyertakan `role` dan `isStaff`) tanpa memutus kompatibilitas `useAuthStatus()`.
+    - Memperbarui `shared/components/demo-banner.tsx` agar `return null` pada mode `live_like_demo`.
+    - Memperbarui `shared/components/compliance-footer.tsx` untuk menampilkan catatan halus tahap pengembangan dan mode demo interaktif di bawah disclaimer kepatuhan OJK.
+    - Membuat `shared/components/otp-inbox-toast.tsx` untuk notifikasi pesan masuk SMS/Email dengan kode verifikasi dan tombol **"Isi Otomatis"**.
+  - **Auth, Akun, Profil Risiko & Dashboard (PB-01 s.d. PB-08):**
+    - Membersihkan prefiks `"Simulasi "` produk, badge `MODE DEMO`, dan kontrol `Demo state` di `landing-page.tsx`.
+    - Mengganti `Panel Demo` & teks OTP simulasi di `registration-page.tsx` dan `account-management-page.tsx` dengan `<OtpInboxToast />` serta catatan footer pengembangan/demo.
+    - Memperbarui `login-page.tsx` agar menampilkan `<details>` rapi **"Masuk Cepat Akun Contoh"** (hanya Pengguna & Admin valid) dan menyembunyikan badge `MODE DEMO` serta akun uji QA saat `!isPrototypeMode()`.
+    - Membersihkan badge/panel simulasi di `risk-scoring-classification-page.tsx`, `financial-readiness-profile-result-page.tsx`, dan `dashboard-personalized-learning-path-page.tsx` (plus menambahkan tautan `"Konsol Admin"` untuk staf).
+  - **Edukasi, Level 1–3, Progress, Paket & My Library (PB-09 s.d. PB-16):**
+    - Membatasi kontrol editorial/staf (`education-article-management-page.tsx`, `education-video-management-page.tsx`, `foundation-learning-page.tsx`, `advanced-learning-page.tsx`, `preview-config-page.tsx`) berdasarkan `useAuthSession().isStaff`.
+    - Menyembunyikan panel simulasi & `PrototypeScenarioBar` saat `!isPrototypeMode()` di `intermediate-learning-page.tsx`, `learning-progress-assessment-page.tsx`, `subscription-package-management-page.tsx`, `my-library-page.tsx`, dan `prototype-scenario-bar.tsx`.
+    - Mengganti tombol QA di `purchase-dialogs.tsx` dengan tombol natural **"Saya Sudah Bayar · Konfirmasi Pembayaran"** saat `!isPrototypeMode()` dan membersihkan kode internal (`PB-xx`, `AF-xx`, `DT-xx`).
+  - **Checkout, Metode Pembayaran, Verifikasi Pembayaran & Langganan (PB-17 s.d. PB-20):**
+    - Di `payment-processing-page.tsx` (`/pembayaran`), menyembunyikan `SimulatorDrawer` teknis & tombol buat order demo pada mode `live_like_demo`; menambahkan `handleLiveLikeConfirmPayment()` (jeda verifikasi ~1,5 detik lalu panggil `/api/payments/simulate` `SUCCESS`).
+    - Di `instruction-panel.tsx` & `result-and-receipt-panel.tsx`, menampilkan tombol **"Saya Sudah Bayar · Cek Status"**, **"Bayar dengan {method}"**, serta membersihkan pill `DEMO` dan kode `PB-17`/`PB-19`.
+    - Di `subscription-checkout-page.tsx`, menambahkan tombol natural **"Saya Sudah Bayar · Cek Status"** pada sub-view instruksi saat `!isPrototypeMode()` dan membersihkan badge/kode internal di komponen PB-17/18/19/20 (`status-badges.tsx`, `payment-method-modals.tsx`, `checkout-modals.tsx`, `order-summary-sidebar.tsx`, `payment-status-badge.tsx`, `activation-stepper.tsx`, `benefit-matrix.tsx`, `history-timeline.tsx`).
+    - Membatasi tab Admin di `payment-method-management-page.tsx` untuk `isStaff` serta men-gate `applyDemoScenarioPreview` di `subscription-lifecycle-page.tsx`.
+  - **FFS Lab, Explorer & Analysis Tools (PB-21 s.d. PB-23):**
+    - Menyembunyikan simulator/badge demo QA dan membersihkan kode `PB-21`/`PB-22`/`PB-23` di `ffs-lab-access-page.tsx`, `access-gate-panel.tsx`, `workspace-panel.tsx`, `ffs-explorer-page.tsx`, `explorer-modals.tsx`, `snapshot-tabs.tsx`, `ffs-analysis-page.tsx`, dan `analysis-badges.tsx` sambil mempertahankan nama fitur asli (DCA Simulator, Sonar).
+  - **Katalog, Detail Produk, Filter Risiko, APERD & Handoff (PB-24 s.d. PB-29):**
+    - Menyembunyikan panel simulasi QA, badge `DEMO / SIMULASI`, dan membersihkan kode `PB-xx` di `mutual-fund-catalogue-page.tsx`, `catalogue-badges.tsx`, `catalogue-modals.tsx`, `product-card.tsx`, `product-detail-page.tsx`, `detail-badges.tsx`, `risk-based-filter-page.tsx`, `aperd-availability-page.tsx`, `admin-mapping-console.tsx`, `multi-aperd-comparison-page.tsx`, dan `aperd-handoff-page.tsx`.
+    - Membatasi tab Admin Console di `aperd-availability-page.tsx` untuk `isStaff`.
+    - Di `handoff-result-panel.tsx`, mengganti teks `"(Simulasi — tidak ada perpindahan nyata ke situs eksternal.)"` dengan konfirmasi natural bahwa tautan rujukan telah disiapkan (tetap di halaman OrcaPedia tanpa tab eksternal).
+  - **Konsol Admin & RBAC Sesi Nyata (PB-30):**
+    - Membuat helper server-only `modules/admin_partnership_compliance_system_management/lib/admin-auth.ts` (`resolveAdminRoleForRequest`) agar tidak membocorkan import server-only ke client component `admin-console-page.tsx`.
+    - Memperbarui seluruh 18 route di `app/api/admin/**/route.ts` untuk memvalidasi sesi & peran staf di mode `live_like_demo` (401 jika belum login, 403 jika non-staf) dan memperbaiki duplikasi import `hasPermission` pada 8 route GET.
+    - Memperbarui `admin-console-page.tsx` (guard akses khusus staf, badge peran statis menggantikan dropdown pemilih peran simulasi, menyembunyikan checkbox `Fase B2B aktif (sim)`) serta membersihkan `section-b2b.tsx`, `section-operational.tsx`, dan `section-policies.tsx`.
+- **Status verifikasi:**
+  - `npm ci` (di luar sandbox): lulus (`EXIT: 0`, 403 paket terpasang di worktree).
+  - `npx prisma generate --schema db/schema.prisma`: lulus (`EXIT: 0`, Prisma Client v6.19.3).
+  - `npx tsc --noEmit`: lulus tanpa galat (`EXIT: 0`).
+  - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT: 0`, `102/102` halaman statis & seluruh route API terkompilasi). Catatan: percobaan pertama di sandbox gagal karena pembatasan NTFS junction Windows (`os error 5`), rerun di luar sandbox berhasil penuh.

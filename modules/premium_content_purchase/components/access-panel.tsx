@@ -454,7 +454,7 @@ export function AccessPanel({
           Beli satuan
         </span>
         <span className="inline-flex items-center rounded-full bg-[#F9FAFB] px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
-          v{condition === "price_changed" ? 1 : offer.offerVersionNumber} (simulasi)
+          v{condition === "price_changed" ? 1 : offer.offerVersionNumber}
         </span>
       </div>
 

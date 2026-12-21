@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
+import { resolveAdminRoleForRequest } from "@/modules/admin_partnership_compliance_system_management/lib/admin-auth";
 import {
   listAuditLogs,
   recordDeniedAccess,
 } from "@/modules/admin_partnership_compliance_system_management/lib/admin-service";
 import {
   hasPermission,
-  resolveSimulatedAdminRole,
   ROLE_LABELS,
 } from "@/modules/admin_partnership_compliance_system_management/lib/rbac";
 import { auditQuerySchema } from "@/modules/admin_partnership_compliance_system_management/schemas/admin";
 
 export async function GET(req: Request) {
-  const roleCode = resolveSimulatedAdminRole(req);
+  const auth = await resolveAdminRoleForRequest(req);
+  if (!auth.ok) return NextResponse.json({ ok: false, message: auth.message }, { status: auth.status });
+  const roleCode = auth.roleCode;
   if (!hasPermission(roleCode, "AUDIT_READ")) {
     const correlationId = await recordDeniedAccess({
       roleCode,

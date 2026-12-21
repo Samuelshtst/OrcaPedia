@@ -48,8 +48,8 @@ export function ResultAndReceiptPanel({
                 )}
               </div>
               <p className="text-sm text-[#475569]">
-                Pembayaran terverifikasi secara server-side. Pesanan Anda sedang
-                diproses oleh sistem pesanan (PB-17) untuk langkah berikutnya.
+                Pembayaran Anda telah terverifikasi. Pesanan sedang diproses untuk
+                mengaktifkan layanan Anda.
               </p>
             </div>
           </div>
@@ -61,7 +61,7 @@ export function ResultAndReceiptPanel({
             </p>
             <dl className="grid gap-2.5 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs text-[#475569]">Ref. Percobaan (PB-19)</dt>
+                <dt className="text-xs text-[#475569]">No. Referensi Pembayaran</dt>
                 <dd className="font-semibold text-[#0F172A] tabular-nums">
                   {attempt.paymentAttemptNumber}
                 </dd>
@@ -98,8 +98,7 @@ export function ResultAndReceiptPanel({
               </div>
             </dl>
             <p className="mt-3 border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#475569]">
-              Faktur dan rincian item dikelola oleh pesanan PB-17 ({attempt.orderNumberSnapshot}).
-              PB-19 menerbitkan sinyal terverifikasi dan tidak mengaktifkan akses secara langsung.
+              Faktur dan rincian item dikelola pada pesanan {attempt.orderNumberSnapshot}.
             </p>
           </div>
 

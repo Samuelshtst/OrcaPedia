@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import Link from "next/link";
+import { Menu, ShieldAlert, X } from "lucide-react";
 import { BrandLogo } from "@/modules/landing_page/components/brand-logo";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import type {
   AdminDashboardDTO,
   AdminMenuKey,
@@ -41,11 +44,34 @@ type ToastState = { message: string; ref?: string; tone: "success" | "warning" }
 
 type ForbiddenState = { permission: string; correlationId?: string } | null;
 
+function mapSessionRoleToAdmin(role: string | null | undefined): AdminRoleCode {
+  switch (role?.toUpperCase()) {
+    case "ADMIN":
+      return "SUPER_ADMIN";
+    case "CONTENT_MANAGER":
+      return "CONTENT_MANAGER";
+    case "REVIEWER":
+      return "COMPLIANCE_OFFICER";
+    case "PAYMENT_OPS":
+      return "SUPPORT_OPERATOR";
+    default:
+      return "SUPPORT_OPERATOR";
+  }
+}
+
 export function AdminConsolePage() {
+  const isPrototype = isPrototypeMode();
+  const auth = useAuthSession();
   const [roleCode, setRoleCode] = useState<AdminRoleCode>("SUPER_ADMIN");
   const [activeMenu, setActiveMenu] = useState<AdminMenuKey>("dashboard");
   const [b2bActive, setB2bActive] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isPrototype && auth.isStaff && auth.user?.role) {
+      setRoleCode(mapSessionRoleToAdmin(auth.user.role));
+    }
+  }, [isPrototype, auth.isStaff, auth.user?.role]);
 
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState<ForbiddenState>(null);
@@ -201,8 +227,9 @@ export function AdminConsolePage() {
   );
 
   useEffect(() => {
+    if (!isPrototype && (auth.loading || !auth.isStaff)) return;
     void loadCurrentSection(activeMenu, roleCode);
-  }, [activeMenu, roleCode, loadCurrentSection]);
+  }, [activeMenu, roleCode, loadCurrentSection, isPrototype, auth.loading, auth.isStaff]);
 
   async function handleGrantRole(payload: {
     targetUserId: string;
@@ -241,7 +268,7 @@ export function AdminConsolePage() {
     const res = await fetch(`/api/admin/rbac/assignments/${assignmentId}/revoke`, {
       method: "POST",
       headers: headersForRole(roleCode),
-      body: JSON.stringify({ revokeReason: "Dicabut melalui konsol admin (simulasi)." }),
+      body: JSON.stringify({ revokeReason: "Dicabut melalui konsol admin." }),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -404,6 +431,54 @@ export function AdminConsolePage() {
 
   const activeNav = ADMIN_NAV_ITEMS.find((i) => i.key === activeMenu);
 
+  if (!isPrototype && !auth.loading && !auth.isStaff) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F9FAFB] text-[#0F172A]">
+        <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
+          <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-1.5">
+            <BrandLogo />
+            <Link
+              href={auth.authenticated ? "/dashboard" : "/masuk"}
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
+            >
+              {auth.authenticated ? "Ke Dashboard" : "Masuk"}
+            </Link>
+          </div>
+        </header>
+        <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-4 py-12">
+          <div className="w-full rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#F59E0B]/15 text-[#92400E]">
+              <ShieldAlert className="h-6 w-6" strokeWidth={2} />
+            </div>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-[#0F172A]">
+              Akses Konsol Admin Terbatas
+            </h1>
+            <p className="mt-2 text-sm text-[#475569]">
+              {auth.authenticated
+                ? "Akun Anda tidak memiliki peran staf atau administrator untuk membuka Konsol Admin."
+                : "Silakan masuk menggunakan akun administrator atau staf untuk mengakses Konsol Admin."}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/masuk"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0F766E]"
+              >
+                Masuk
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+              >
+                Kembali ke Dashboard
+              </Link>
+            </div>
+          </div>
+        </main>
+        <ComplianceFooter />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F9FAFB] text-[#0F172A]">
       {/* Banner LINGKUNGAN DEMO permanen */}
@@ -424,28 +499,36 @@ export function AdminConsolePage() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <label className="hidden md:inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={b2bActive}
-                onChange={(e) => setB2bActive(e.target.checked)}
-                className="h-4 w-4 accent-[#0D9488]"
-              />
-              Fase B2B aktif (sim)
-            </label>
+            {isPrototype ? (
+              <>
+                <label className="hidden md:inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={b2bActive}
+                    onChange={(e) => setB2bActive(e.target.checked)}
+                    className="h-4 w-4 accent-[#0D9488]"
+                  />
+                  Fase B2B aktif (sim)
+                </label>
 
-            <select
-              aria-label="Pemilih peran simulasi"
-              value={roleCode}
-              onChange={(e) => setRoleCode(e.target.value as AdminRoleCode)}
-              className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs sm:text-sm font-semibold text-[#0F172A]"
-            >
-              {(Object.keys(ROLE_LABELS) as AdminRoleCode[]).map((code) => (
-                <option key={code} value={code}>
-                  {ROLE_LABELS[code]}
-                </option>
-              ))}
-            </select>
+                <select
+                  aria-label="Pemilih peran simulasi"
+                  value={roleCode}
+                  onChange={(e) => setRoleCode(e.target.value as AdminRoleCode)}
+                  className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs sm:text-sm font-semibold text-[#0F172A]"
+                >
+                  {(Object.keys(ROLE_LABELS) as AdminRoleCode[]).map((code) => (
+                    <option key={code} value={code}>
+                      {ROLE_LABELS[code]}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <span className="inline-flex min-h-10 items-center rounded-full border border-[#0D9488]/30 bg-[#0D9488]/10 px-3.5 text-xs font-semibold text-[#0D9488]">
+                {ROLE_LABELS[roleCode]}
+              </span>
+            )}
 
             <button
               type="button"
@@ -462,6 +545,7 @@ export function AdminConsolePage() {
         {/* Menu mobile */}
         {mobileMenuOpen && (
           <div className="lg:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-3">
+            {isPrototype && (
             <label className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-slate-50 px-3 text-xs font-semibold text-[#0F172A]">
               <input
                 type="checkbox"
@@ -471,6 +555,7 @@ export function AdminConsolePage() {
               />
               Fase B2B aktif (sim)
             </label>
+            )}
             <AdminSidebar
               activeMenu={activeMenu}
               roleCode={roleCode}

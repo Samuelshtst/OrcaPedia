@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
 import type {
   AnalysisToolTabKey,
@@ -670,7 +671,7 @@ export function FfsAnalysisPage() {
                   periodStart={perfStart}
                   periodEnd={perfEnd}
                   simulatePartialGap={perfPartialGap}
-                  isDemoMode={ctx.isDemoMode}
+                  isDemoMode={isPrototypeMode() && ctx.isDemoMode}
                   loading={perfLoading}
                   error={perfError}
                   result={perfResult}
@@ -731,7 +732,7 @@ export function FfsAnalysisPage() {
                   baseSnapshotId={trkBaseId}
                   targetSnapshotId={trkTargetId}
                   simulateDefinitionChange={trkDefChange}
-                  isDemoMode={ctx.isDemoMode}
+                  isDemoMode={isPrototypeMode() && ctx.isDemoMode}
                   loading={trkLoading}
                   error={trkError}
                   result={trkResult}
@@ -829,7 +830,7 @@ export function FfsAnalysisPage() {
                   marketPulse={ctx.sonarInsights.marketPulse}
                   monthlyRadar={ctx.sonarInsights.monthlyRadar}
                   simulateWithdrawn={plsWithdrawn}
-                  isDemoMode={ctx.isDemoMode}
+                  isDemoMode={isPrototypeMode() && ctx.isDemoMode}
                   horizonChoice={hzChoice}
                   horizonChecks={hzChecks}
                   onChangeSubTab={setPlsTab}

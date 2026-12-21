@@ -1,6 +1,7 @@
 "use client";
 
 import { Info, ShieldAlert } from "lucide-react";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
 
 const MONTH_ID = [
   "Jan",
@@ -87,6 +88,9 @@ export function AnalysisStatusBadge({ status }: { status: string }) {
 }
 
 export function DemoTagBadge({ label = "DEMO" }: { label?: string }) {
+  if (!isPrototypeMode()) {
+    return null;
+  }
   return (
     <span className="inline-flex items-center rounded bg-[#0F172A] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white">
       {label}

@@ -411,7 +411,7 @@ export function SnapshotTabs({
           <dt className="text-[#475569]">Jenis sumber</dt>
           <dd className="font-medium text-[#0F172A]">
             {detail.snapshot.isDemo
-              ? "FFS resmi manajer investasi (simulasi)"
+              ? "FFS resmi manajer investasi"
               : detail.sourceDocument.sourceType}
           </dd>
         </div>

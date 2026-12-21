@@ -200,7 +200,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
             sectionStatus: "ERROR",
             freshnessStatus: "ERROR",
             errorMessage:
-              "Layanan kinerja historis (PB-23) sedang tidak dapat dihubungi.",
+              "Layanan kinerja historis sedang tidak dapat dihubungi.",
           }
         : base.performance,
       aperdAvailability: simFailAperd
@@ -208,7 +208,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
             ...base.aperdAvailability,
             sectionStatus: "ERROR",
             errorMessage:
-              "Layanan ketersediaan APERD (PB-27) sedang tidak dapat dihubungi.",
+              "Layanan ketersediaan APERD sedang tidak dapat dihubungi.",
           }
         : base.aperdAvailability,
       sourceMetadata: base.sourceMetadata.map((row) => {
@@ -284,7 +284,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         expiresAt: new Date(Date.now() + 300_000).toISOString(),
         ttlSeconds: 300,
         notice:
-          "Mode simulasi: pada lingkungan produksi, dokumen dibuka melalui tautan aman berumur pendek dari PB-22.",
+          "Tautan dokumen resmi akan tersedia setelah dokumen terverifikasi.",
       });
       return;
     }
@@ -318,13 +318,13 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const handleConfirmHandoff = (aperd: DetailAperdItemDTO) => {
     setHandoffAperd(null);
     showToast(
-      `Simulasi handoff: Anda diarahkan ke ${aperd.aperdName} melalui mekanisme referral resmi (PB-29).`
+      `Anda akan diarahkan ke ${aperd.aperdName} melalui tautan rujukan resmi.`
     );
   };
 
   const handleCompareAperd = () => {
     showToast(
-      "Alur Perbandingan Multi-APERD akan diteruskan ke modul PB-28 setelah pemetaan APERD aktif."
+      "Alur Perbandingan Multi-APERD tersedia setelah pemetaan APERD aktif."
     );
   };
 
@@ -561,7 +561,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
                         ? `Snapshot per ${formatDetailDate(
                             detail.ffsSummary.dataAsOf
                           )} · Sumber: ${
-                            detail.ffsSummary.sourceName ?? "PB-22"
+                            detail.ffsSummary.sourceName ?? "Fund Fact Sheet"
                           }`
                         : "Snapshot FFS terverifikasi belum tersedia untuk produk ini."}
                     </p>
@@ -765,7 +765,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           detail?.productIdentity.dataMode === "DEMO" ? (
             <p className="text-[#FDE68A]">
               <strong>Pemberitahuan DEMO:</strong> Data bertanda DEMO /
-              SIMULASI hanya digunakan untuk pengujian dan demonstrasi produk.
+              Informasi bersifat edukatif dan bukan nasihat investasi.
             </p>
           ) : undefined
         }

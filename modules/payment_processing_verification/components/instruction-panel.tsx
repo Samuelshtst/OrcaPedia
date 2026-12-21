@@ -264,7 +264,9 @@ export function InstructionPanel({
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white transition hover:bg-teal-700"
               >
                 <ExternalLink className="h-4 w-4" strokeWidth={2} />
-                Buka {attempt.paymentMethodNameSnapshot} (Simulasi)
+                {isDemoMode
+                  ? `Buka ${attempt.paymentMethodNameSnapshot} (Simulasi)`
+                  : `Bayar dengan ${attempt.paymentMethodNameSnapshot}`}
               </button>
             </div>
             <p className="flex items-center gap-1.5 text-xs text-[#475569]">
@@ -280,7 +282,7 @@ export function InstructionPanel({
                 viewBox="0 0 21 21"
                 className="relative z-10 h-36 w-36"
                 role="img"
-                aria-label={`Kode QRIS simulasi untuk ${attempt.paymentAttemptNumber}`}
+                aria-label={`Kode QRIS pembayaran untuk ${attempt.paymentAttemptNumber}`}
               >
                 <rect width="21" height="21" fill="#FFFFFF" />
                 {QR_CELLS.map((cell, idx) => (
@@ -327,7 +329,11 @@ export function InstructionPanel({
           type="button"
           onClick={onInquiry}
           disabled={isInquiring || inquiryCooldown > 0}
-          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+            isDemoMode
+              ? "border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50"
+              : "bg-[#0D9488] text-white hover:bg-[#0F766E]"
+          }`}
         >
           <RefreshCw
             className={`h-4 w-4 ${isInquiring ? "animate-spin" : ""}`}
@@ -335,10 +341,14 @@ export function InstructionPanel({
           />
           <span className="tabular-nums">
             {isInquiring
-              ? "Memeriksa status…"
+              ? isDemoMode
+                ? "Memeriksa status…"
+                : "Memverifikasi pembayaran…"
               : inquiryCooldown > 0
                 ? `Perbarui Status (${inquiryCooldown} dtk)`
-                : "Perbarui Status"}
+                : isDemoMode
+                  ? "Perbarui Status"
+                  : "Saya Sudah Bayar · Cek Status"}
           </span>
         </button>
 

@@ -121,7 +121,7 @@ export function OrderSummarySidebar({
         </div>
       ) : (
         <p className="mt-4 text-xs leading-relaxed text-[#475569]">
-          Harga dihitung ulang server dari katalog resmi PB-15/PB-16. Mata uang
+          Harga dihitung ulang server dari katalog resmi. Mata uang
           IDR.
         </p>
       )}

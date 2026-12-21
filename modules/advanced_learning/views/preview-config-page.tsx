@@ -14,6 +14,8 @@ import {
 import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
+import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import { advancedLearningUnits } from "../data/advanced-learning";
 
 type ComplianceStatus = "APPROVED" | "PENDING_REVIEW" | "WITHHELD";
@@ -50,6 +52,8 @@ const INITIAL_ROWS: PreviewPolicyRow[] = advancedLearningUnits.map((u) => ({
 }));
 
 export function Level3PreviewConfigPage() {
+  const isPrototype = isPrototypeMode();
+  const { loading: authLoading, authenticated, isStaff } = useAuthSession();
   const [role, setRole] = useState<"CONTENT_MANAGER" | "REVIEWER">("CONTENT_MANAGER");
   const [rows, setRows] = useState<PreviewPolicyRow[]>(INITIAL_ROWS);
   const [editing, setEditing] = useState<PreviewPolicyRow | null>(null);
@@ -87,7 +91,7 @@ export function Level3PreviewConfigPage() {
   const handleSavePolicy = () => {
     if (!editing) return;
     if (reason.trim().length < 5) {
-      setFormError("Alasan perubahan konfigurasi preview wajib diisi minimal 5 karakter (DT-13).");
+      setFormError("Alasan perubahan konfigurasi preview wajib diisi minimal 5 karakter.");
       return;
     }
     if (percent < 0 || percent > 50) {
@@ -163,6 +167,40 @@ export function Level3PreviewConfigPage() {
     addAudit("Reviewer Compliance", msg);
   };
 
+  if (!isPrototype && !authLoading && !isStaff) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+        <SiteHeader
+          navItems={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Katalog Level 3", href: "/belajar/level-3" },
+          ]}
+        />
+        <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-4 py-12">
+          <div className="w-full rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+            <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+              Akses Khusus Staf
+            </h1>
+            <p className="mt-2 text-sm text-[#475569]">
+              {authenticated
+                ? "Akun Anda tidak memiliki izin untuk mengelola konfigurasi preview Level 3."
+                : "Silakan masuk dengan akun staf untuk mengakses halaman ini."}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href={authenticated ? "/belajar/level-3" : "/masuk"}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0F766E]"
+              >
+                {authenticated ? "Kembali ke Level 3" : "Masuk"}
+              </Link>
+            </div>
+          </div>
+        </main>
+        <ComplianceFooter />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
       <DemoBanner
@@ -190,7 +228,7 @@ export function Level3PreviewConfigPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#0D9488]">
-              PB-13 · Tata Kelola Batas Preview Level 3
+              Tata Kelola Batas Preview Level 3
             </p>
             <h1 className="mt-1 font-heading text-[28px] font-bold leading-tight md:text-4xl">
               Konfigurasi Preview & Kepatuhan
@@ -201,13 +239,14 @@ export function Level3PreviewConfigPage() {
               Batas di atas baseline memerlukan persetujuan Reviewer.
             </p>
           </div>
-          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-1">
-            <button
-              type="button"
-              onClick={() => setRole("CONTENT_MANAGER")}
-              className={`min-h-12 rounded-lg px-3.5 text-xs font-semibold ${
-                role === "CONTENT_MANAGER"
-                  ? "bg-[#0F172A] text-white"
+          {isPrototype && (
+            <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setRole("CONTENT_MANAGER")}
+                className={`min-h-12 rounded-lg px-3.5 text-xs font-semibold ${
+                  role === "CONTENT_MANAGER"
+                    ? "bg-[#0F172A] text-white"
                   : "text-[#475569]"
               }`}
             >
@@ -223,6 +262,7 @@ export function Level3PreviewConfigPage() {
               Reviewer Compliance
             </button>
           </div>
+          )}
         </div>
 
         <div className="mt-6 space-y-3">
@@ -322,7 +362,7 @@ export function Level3PreviewConfigPage() {
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-[#0D9488]" strokeWidth={2} />
             <h2 className="font-heading text-base font-bold">
-              Log Audit Konfigurasi Preview (PB-13 / PB-30)
+              Log Audit Konfigurasi Preview
             </h2>
           </div>
           <ul className="mt-3 space-y-2 text-sm text-[#475569]">
