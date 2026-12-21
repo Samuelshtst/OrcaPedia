@@ -1417,7 +1417,7 @@ export function SubscriptionCheckoutPage() {
                               </p>
                               <p className="text-xs text-[#475569]">
                                 {offer.orderType === "SUBSCRIPTION"
-                                  ? "/ 30 hari"
+                                  ? "/ 1 bulan kalender"
                                   : "sekali bayar"}
                               </p>
                             </div>

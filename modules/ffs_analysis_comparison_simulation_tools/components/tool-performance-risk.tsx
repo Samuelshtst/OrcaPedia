@@ -271,7 +271,7 @@ export function ToolPerformanceRisk({
                         label: "Sumber",
                         value: `${result.sourceId} (${result.datasetVersion})`,
                       },
-                      { label: "Environment", value: result.environment },
+                      { label: "Lingkungan", value: result.environment === "DEMO" ? "Demo" : result.environment },
                       { label: "Versi formula", value: result.formulaVersion },
                     ],
                   })
@@ -338,7 +338,7 @@ export function ToolPerformanceRisk({
 
           <p className="mt-3 text-xs text-[#475569]">
             Sumber: {result.sourceId} ({result.datasetVersion}) · Formula{" "}
-            {result.formulaVersion} · Environment {result.environment}
+            {result.formulaVersion} · Lingkungan {result.environment === "DEMO" ? "Demo" : result.environment}
           </p>
         </div>
       )}

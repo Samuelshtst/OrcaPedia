@@ -480,7 +480,7 @@ async function seedSingleSnapshot(params: {
       unitCode: "PCT",
       periodLabel: "Disetahunkan",
       displayOrder: 3,
-      sourcePageNumber: 1,
+      sourcePageNumber: 2,
     },
     {
       metricCode: "BENCHMARK_NAME",
@@ -508,7 +508,7 @@ async function seedSingleSnapshot(params: {
       unitCode: "PCT",
       periodLabel: "1 Bulan",
       displayOrder: 10,
-      sourcePageNumber: 2,
+      sourcePageNumber: 3,
     },
     {
       metricCode: "FFS_REPORTED_RETURN_3M",
@@ -517,7 +517,7 @@ async function seedSingleSnapshot(params: {
       unitCode: "PCT",
       periodLabel: "3 Bulan",
       displayOrder: 11,
-      sourcePageNumber: 2,
+      sourcePageNumber: 3,
     },
     {
       metricCode: "FFS_REPORTED_RETURN_YTD",
@@ -526,7 +526,7 @@ async function seedSingleSnapshot(params: {
       unitCode: "PCT",
       periodLabel: "YTD",
       displayOrder: 12,
-      sourcePageNumber: 2,
+      sourcePageNumber: 3,
     },
     {
       metricCode: "FFS_REPORTED_RETURN_1Y",
@@ -535,7 +535,7 @@ async function seedSingleSnapshot(params: {
       unitCode: "PCT",
       periodLabel: "1 Tahun",
       displayOrder: 13,
-      sourcePageNumber: 2,
+      sourcePageNumber: 3,
     },
   ];
 
@@ -547,7 +547,9 @@ async function seedSingleSnapshot(params: {
           metricCode: m.metricCode,
         },
       },
-      update: {},
+      update: {
+        sourcePageNumber: 2,
+      },
       create: {
         snapshotId: snapshot.id,
         metricCode: m.metricCode,
@@ -578,7 +580,9 @@ async function seedSingleSnapshot(params: {
           displayOrder,
         },
       },
-      update: {},
+      update: {
+        sourcePageNumber: 2,
+      },
       create: {
         snapshotId: snapshot.id,
         categoryCode: alloc.code,
@@ -591,8 +595,9 @@ async function seedSingleSnapshot(params: {
     });
   }
 
-  for (let idx = 0; idx < params.holdings.length; idx++) {
-    const h = params.holdings[idx];
+  const sortedHoldings = [...params.holdings].sort((a, b) => b.weight - a.weight);
+  for (let idx = 0; idx < sortedHoldings.length; idx++) {
+    const h = sortedHoldings[idx];
     const rankPosition = idx + 1;
     await prisma.ffsTopHolding.upsert({
       where: {
@@ -601,7 +606,14 @@ async function seedSingleSnapshot(params: {
           rankPosition,
         },
       },
-      update: {},
+      update: {
+        holdingName: h.name,
+        instrumentIdentifier: h.ticker,
+        holdingType: h.type,
+        portfolioWeightPercentage: h.weight,
+        sectorLabel: h.sector,
+        sourcePageNumber: 3,
+      },
       create: {
         snapshotId: snapshot.id,
         rankPosition,
@@ -612,7 +624,7 @@ async function seedSingleSnapshot(params: {
         currencyCode: "IDR",
         sectorLabel: h.sector,
         countryCode: "ID",
-        sourcePageNumber: 2,
+        sourcePageNumber: 3,
       },
     });
   }

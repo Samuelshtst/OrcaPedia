@@ -1421,7 +1421,7 @@ export async function submitProductAperdVerification(
     parsed.data.verificationResult === "CONFIRMED_AVAILABLE" ||
     parsed.data.verificationResult === "CONFIRMED_NOT_AVAILABLE";
 
-  let chosenSource = parsed.data.primarySourceRefId
+  const chosenSource = parsed.data.primarySourceRefId
     ? mapping.sourceRefs.find((s) => s.id === parsed.data.primarySourceRefId) ?? null
     : mapping.sourceRefs.find((s) =>
         isSourceCurrentlyValid(

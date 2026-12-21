@@ -232,7 +232,17 @@ export function HoldingsList({
               {h.holdingName}
             </p>
             {h.holdingType ? (
-              <p className="text-xs text-[#64748B]">{h.holdingType}</p>
+              <p className="text-xs text-[#64748B]">
+                {({
+                  EQUITY: "Saham",
+                  GOV_BOND: "Obligasi Pemerintah",
+                  CORP_BOND: "Obligasi Korporasi",
+                  DEPOSIT: "Deposito",
+                  MONEY_MARKET: "Pasar Uang",
+                  BOND: "Obligasi",
+                  CASH_EQUIV: "Kas & Setara Kas",
+                } as Record<string, string>)[h.holdingType] ?? h.holdingType}
+              </p>
             ) : null}
           </div>
           <span className="shrink-0 font-semibold text-[#0F172A] tabular-nums">
@@ -327,7 +337,11 @@ export function PerformancePanel({
                 {formatDetailDate(activeItem.periodEnd)}
               </p>
               <p className="mt-0.5 text-[#64748B]">
-                Metodologi: {performance.methodologyCode} ({performance.formulaVersion})
+                Metodologi:{" "}
+                {performance.methodologyCode === "SIMPLE_NAV_RETURN"
+                  ? "Perubahan NAB Sederhana"
+                  : performance.methodologyCode}{" "}
+                ({performance.formulaVersion})
               </p>
             </div>
           </div>

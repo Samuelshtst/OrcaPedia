@@ -198,7 +198,15 @@ export function DashboardPersonalizedLearningPathPage() {
           }
         }
       } catch {
-        // fallback ke sessionStorage demo
+        if (!isPrototype) {
+          router.replace("/masuk?reason=required");
+          return;
+        }
+      }
+
+      if (!isPrototype) {
+        router.replace("/masuk?reason=required");
+        return;
       }
 
       const rawSession = window.sessionStorage.getItem(SESSION_KEY);
@@ -441,7 +449,7 @@ export function DashboardPersonalizedLearningPathPage() {
       title === "Mengenal Risiko Reksa Dana" ||
       title === "Memahami Risiko Reksa Dana"
     ) {
-      router.push("/belajar/progres/risiko-likuiditas-dan-horizon");
+      router.push("/belajar/progres/jenis-dan-karakteristik-reksa-dana");
     } else {
       router.push("/foundation");
     }
@@ -573,7 +581,7 @@ export function DashboardPersonalizedLearningPathPage() {
             ) : (
               <div className="mt-4">
                 <p className="font-heading font-bold">Asesmen profil risiko belum selesai</p>
-                <p className="mt-2 text-xs leading-5 text-[#475569]">Dua pertanyaan singkat tentang tujuan dan jangka waktu belum cukup; jalur umum sudah tersedia.</p>
+                <p className="mt-2 text-xs leading-5 text-[#475569]">Selesaikan asesmen profil risiko agar jalur belajar disesuaikan dengan profil dan kesiapan Anda. Sementara ini, jalur belajar umum sudah tersedia.</p>
               </div>
             )}
             <button type="button" className="mt-5 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488]" onClick={() => router.push(profile ? "/hasil-profil" : "/asesmen")}>
@@ -630,11 +638,11 @@ export function DashboardPersonalizedLearningPathPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488]">
-                  {isLiveDb && dashboardData?.learningPath?.templateCode
-                    ? dashboardData.learningPath.templateCode
+                  {isLiveDb && dashboardData?.learningPath?.templateCode === "LP-READINESS"
+                    ? "Jalur Kesiapan Finansial"
                     : isReadinessPath
-                      ? "LP-READINESS v1"
-                      : "LP-GENERAL v2"}
+                      ? "Jalur Kesiapan Finansial"
+                      : "Jalur Belajar Umum"}
                 </p>
                 <h2 className="mt-1 font-heading text-xl font-bold">
                   {isLiveDb && dashboardData?.learningPath?.title
@@ -665,7 +673,7 @@ export function DashboardPersonalizedLearningPathPage() {
                       {item.status === "current" && <span className="rounded-full bg-[#0D9488]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0D9488]">Berikutnya</span>}
                     </div>
                     <p className="mt-1 text-xs leading-5 text-[#475569]">{item.rationale}</p>
-                    <p className="mt-2 text-[11px] font-semibold text-[#475569]">{item.level} · {item.status === "complete" ? "Selesai" : item.level === "Level 1" ? "Gratis" : "Kuota L2"}</p>
+                    <p className="mt-2 text-[11px] font-semibold text-[#475569]">{item.level} · {item.status === "complete" ? "Selesai" : item.level === "Level 1" ? "Gratis" : isLevel2Unlimited ? "Tanpa batas" : "Kuota Level 2"}</p>
                   </div>
                 </button>
               ))}
@@ -704,7 +712,7 @@ export function DashboardPersonalizedLearningPathPage() {
                     {Array.from({ length: quotaLimit }).map((_, item) => <span key={item} className={`h-3 w-10 rounded-full ${item < quotaRemaining ? "bg-[#0D9488]" : "bg-[#E2E8F0]"}`} />)}
                   </div>
                   <p className="mt-3 tabular-nums text-sm font-semibold">{quotaRemaining}/{quotaLimit} kuota tersisa</p>
-                  <p className="mt-2 text-xs leading-5 text-[#475569]">Reset Level 2 dikelola oleh layanan sumber.</p>
+                  <p className="mt-2 text-xs leading-5 text-[#475569]">Kuota gratis 3 unit akan direset otomatis setiap 5 jam setelah kuota terpakai penuh.</p>
                 </>
               )}
             </article>

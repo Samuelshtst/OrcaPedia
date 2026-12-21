@@ -658,12 +658,15 @@ export function SubscriptionPackageManagementPage({
               )}
               <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3 text-xs font-medium tabular-nums text-[#475569]">
                 <BadgeCheck className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
-                Katalog versi {catalogVersion}, efektif{" "}
-                {formatEffectiveDate(
-                  revisedOffer
-                    ? "2026-12-18T00:00:00+07:00"
-                    : catalog.effectiveFrom,
-                )}
+                Katalog versi {catalogVersion},{" "}
+                <span>
+                  efektif{" "}
+                  {formatEffectiveDate(
+                    revisedOffer
+                      ? "2026-12-18T00:00:00+07:00"
+                      : catalog.effectiveFrom,
+                  )}
+                </span>
               </span>
             </div>
             <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">
@@ -1178,12 +1181,8 @@ export function SubscriptionPackageManagementPage({
                 <div className="mt-4 flex items-start gap-3 rounded-xl border border-[#80CBC4] bg-[#0D9488]/5 p-4">
                   <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" strokeWidth={2} />
                   <p className="text-sm leading-6">
-                    Pilihan {getPlan(dialog.code).name} disiapkan untuk alur
-                    Halaman checkout menggunakan referensi versi{" "}
-                    <code className="break-all text-xs">
-                      {dialog.packageVersionId}
-                    </code>
-                    .
+                    Pilihan <strong>{getPlan(dialog.code).name}</strong> siap
+                    dilanjutkan ke halaman Checkout.
                   </p>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-[#475569]">
@@ -1270,14 +1269,13 @@ export function SubscriptionPackageManagementPage({
                           Batal
                         </button>
                         {!isFree && (
-                          <button
-                            type="button"
-                            onClick={() => prepareHandoff(dialog.code)}
-                            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white"
+                          <Link
+                            href={`/checkout?package=${dialog.code}&packageVersionId=${encodeURIComponent(offer.versionId)}`}
+                            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
                           >
-                            Siapkan pilihan untuk checkout
+                            Lanjutkan ke Checkout
                             <ArrowRight className="h-4 w-4" strokeWidth={2} />
-                          </button>
+                          </Link>
                         )}
                       </div>
                     </>

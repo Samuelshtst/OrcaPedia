@@ -15,7 +15,11 @@ export function CriteriaSummary({
     <div className="rounded-2xl border border-[#0D9488]/30 bg-[#0D9488]/5 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-heading font-bold text-[#0F172A] tabular-nums">
-          Kriteria aktif · {ruleSet.ruleSetCode} v{ruleSet.versionNumber}{" "}
+          Kriteria aktif ·{" "}
+      {ruleSet.ruleSetCode === "PRODUCT_FILTER_DEMO_V1"
+        ? "Aturan Filter Profil Risiko"
+        : ruleSet.ruleSetCode}{" "}
+      v{ruleSet.versionNumber}{" "}
           <span className="font-normal text-[#475569]">(edukatif)</span>
         </p>
         <button

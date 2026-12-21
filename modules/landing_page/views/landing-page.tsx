@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
   Check,
-  CircleCheck,
+  Mail,
   Menu,
   Scale,
   ShieldCheck,
@@ -24,64 +25,88 @@ const navLinks = [
   ["Untuk Institusi", "#institusi"],
 ] as const;
 
-const products = [
+type LandingProductRow = {
+  id: string;
+  name: string;
+  categoryCode: "RDPU" | "RDPT" | "RD_CAMPURAN" | "RD_SAHAM";
+  type: "RDPU" | "RDPT" | "Campuran" | "Saham";
+  risk: string;
+  expense: number | null;
+  minimum: number | null;
+  updated: string;
+  aperds: Array<{ name: string; status: "available" | "pending" | "none" }>;
+};
+
+const CATEGORY_META: Record<
+  LandingProductRow["categoryCode"],
+  { type: LandingProductRow["type"]; risk: string }
+> = {
+  RDPU: { type: "RDPU", risk: "Rendah" },
+  RDPT: { type: "RDPT", risk: "Sedang" },
+  RD_CAMPURAN: { type: "Campuran", risk: "Sedang-Tinggi" },
+  RD_SAHAM: { type: "Saham", risk: "Tinggi" },
+};
+
+const FALLBACK_PRODUCTS: LandingProductRow[] = [
   {
-    name: "Dana Pasar Uang Nusantara",
+    id: "",
+    name: "Sim Pasar Uang Harian",
+    categoryCode: "RDPU",
     type: "RDPU",
     risk: "Rendah",
-    expense: 0.25,
+    expense: 0.45,
     minimum: 10000,
     updated: "30 Nov 2026",
     aperds: [
-      ["Bibit", "available"],
-      ["Bareksa", "available"],
-      ["BIONS", "available"],
-      ["Ayovest", "pending"],
+      { name: "APERD Contoh A", status: "available" },
+      { name: "APERD Contoh B", status: "available" },
+      { name: "APERD Contoh C", status: "available" },
     ],
   },
   {
-    name: "Pendapatan Tetap Garuda",
+    id: "",
+    name: "Sim Pendapatan Tetap Negara",
+    categoryCode: "RDPT",
     type: "RDPT",
-    risk: "Rendah-Sedang",
-    expense: 1.1,
+    risk: "Sedang",
+    expense: 1.15,
     minimum: 10000,
     updated: "30 Nov 2026",
     aperds: [
-      ["Bibit", "available"],
-      ["Bareksa", "available"],
-      ["BIONS", "pending"],
-      ["Ayovest", "none"],
+      { name: "APERD Contoh A", status: "available" },
+      { name: "APERD Contoh B", status: "available" },
+      { name: "APERD Contoh C", status: "pending" },
     ],
   },
   {
-    name: "Campuran Seimbang Cakrawala",
+    id: "",
+    name: "Sim Campuran Seimbang",
+    categoryCode: "RD_CAMPURAN",
     type: "Campuran",
-    risk: "Sedang",
-    expense: 1.85,
+    risk: "Sedang-Tinggi",
+    expense: 1.75,
     minimum: 100000,
-    updated: "28 Nov 2026",
+    updated: "30 Nov 2026",
     aperds: [
-      ["Bibit", "available"],
-      ["Bareksa", "pending"],
-      ["BIONS", "none"],
-      ["Ayovest", "none"],
+      { name: "APERD Contoh A", status: "available" },
+      { name: "APERD Contoh B", status: "pending" },
     ],
   },
   {
-    name: "Saham Indeks Samudra",
+    id: "",
+    name: "Sim Saham Utama",
+    categoryCode: "RD_SAHAM",
     type: "Saham",
     risk: "Tinggi",
-    expense: 1.6,
+    expense: 2.05,
     minimum: 100000,
-    updated: "29 Nov 2026",
+    updated: "30 Nov 2026",
     aperds: [
-      ["Bibit", "available"],
-      ["Bareksa", "available"],
-      ["BIONS", "available"],
-      ["Ayovest", "none"],
+      { name: "APERD Contoh A", status: "available" },
+      { name: "APERD Contoh C", status: "available" },
     ],
   },
-] as const;
+];
 
 const statusStyles = {
   available: "bg-[#0D9488]/10 text-[#0D9488]",
@@ -89,19 +114,138 @@ const statusStyles = {
   none: "bg-[#E2E8F0] text-[#475569]",
 };
 
+function formatShortDate(raw: string | null | undefined): string {
+  if (!raw) return "—";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
 export function LandingPage() {
   const isPrototype = isPrototypeMode();
   const isAuthenticated = useAuthStatus();
   const [protoLoggedIn, setLoggedIn] = useState(false);
   const loggedIn = isPrototype ? protoLoggedIn : isAuthenticated;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [quota, setQuota] = useState(2);
+  const [quota, setQuota] = useState(3);
   const [seconds, setSeconds] = useState(4 * 3600 + 58 * 60 + 12);
   const [answers, setAnswers] = useState<(number | null)[]>([null, null, null]);
   const [tab, setTab] = useState("Semua");
-  const [sort, setSort] = useState("expense");
-  const [b2bSuccess, setB2bSuccess] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [sort, setSort] = useState("name");
+  const [products, setProducts] = useState<LandingProductRow[]>(FALLBACK_PRODUCTS);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadCataloguePreview = async () => {
+      try {
+        const res = await fetch("/api/catalogue?limit=12", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          data?: {
+            items?: Array<{
+              id: string;
+              productName: string;
+              categoryCode: LandingProductRow["categoryCode"];
+              riskLabel?: string | null;
+              updatedAt?: string | null;
+              sourceSummary?: { dataAsOf?: string | null } | null;
+            }>;
+          };
+        };
+        const items = Array.isArray(json.data?.items) ? json.data.items : [];
+        if (items.length === 0) return;
+
+        const order: LandingProductRow["categoryCode"][] = [
+          "RDPU",
+          "RDPT",
+          "RD_CAMPURAN",
+          "RD_SAHAM",
+        ];
+        const picked = order
+          .map((cat) => items.find((item) => item.categoryCode === cat))
+          .filter((item): item is NonNullable<typeof item> => Boolean(item));
+        const finalSelection = picked.length > 0 ? picked : items.slice(0, 4);
+
+        const rows = await Promise.all(
+          finalSelection.map(async (item): Promise<LandingProductRow> => {
+            const meta = CATEGORY_META[item.categoryCode] ?? {
+              type: "RDPU" as const,
+              risk: "Sedang",
+            };
+            let aperds: LandingProductRow["aperds"] = [];
+            let minBuy: number | null = null;
+            try {
+              const avRes = await fetch(
+                `/api/aperd-availability/${encodeURIComponent(item.id)}`,
+                { cache: "no-store" },
+              );
+              if (avRes.ok) {
+                const avJson = (await avRes.json()) as {
+                  data?: {
+                    items?: Array<{
+                      aperd?: { shortName?: string; displayName?: string };
+                      effectiveStatus?: string;
+                      terms?: { minimumInitialPurchaseAmount?: number | null } | null;
+                    }>;
+                  };
+                };
+                const mappings = avJson.data?.items ?? [];
+                aperds = mappings.slice(0, 3).map((m) => ({
+                  name: m.aperd?.shortName ?? m.aperd?.displayName ?? "APERD",
+                  status:
+                    m.effectiveStatus === "AVAILABLE"
+                      ? "available"
+                      : m.effectiveStatus === "PENDING_VERIFICATION" ||
+                          m.effectiveStatus === "OUTDATED_NEEDS_UPDATE"
+                        ? "pending"
+                        : "none",
+                }));
+                const numericMins = mappings
+                  .map((m) => m.terms?.minimumInitialPurchaseAmount)
+                  .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+                if (numericMins.length > 0) {
+                  minBuy = Math.min(...numericMins);
+                }
+              }
+            } catch {
+              aperds = [];
+            }
+
+            return {
+              id: item.id,
+              name: item.productName,
+              categoryCode: item.categoryCode,
+              type: meta.type,
+              risk: item.riskLabel ?? meta.risk,
+              expense: null,
+              minimum: minBuy,
+              updated: formatShortDate(
+                item.sourceSummary?.dataAsOf ?? item.updatedAt,
+              ),
+              aperds,
+            };
+          }),
+        );
+
+        if (!cancelled && rows.length > 0) {
+          setProducts(rows);
+        }
+      } catch {
+        // Fallback aman tetap ditampilkan bila jaringan sementara gagal
+      } finally {
+        if (!cancelled) setLoadingProducts(false);
+      }
+    };
+    void loadCataloguePreview();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (quota > 0) return;
@@ -116,20 +260,17 @@ export function LandingPage() {
       .map((number) => String(number).padStart(2, "0"))
       .join(":");
 
-  const filteredProducts = products
+  const filteredProducts = [...products]
     .filter((product) => tab === "Semua" || product.type === tab)
     .sort((a, b) => {
-      if (sort === "minimum") return a.minimum - b.minimum;
-      return a.expense - b.expense;
+      if (sort === "minimum") {
+        return (a.minimum ?? Number.MAX_SAFE_INTEGER) - (b.minimum ?? Number.MAX_SAFE_INTEGER);
+      }
+      return a.name.localeCompare(b.name, "id");
     });
 
   const readinessComplete = answers.every((answer) => answer !== null);
   const readinessReady = readinessComplete && answers.every((answer) => answer === 0);
-
-  const openB2B = () => {
-    setB2bSuccess(false);
-    dialogRef.current?.showModal();
-  };
 
   return (
     <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
@@ -158,21 +299,21 @@ export function LandingPage() {
           <div className="ml-auto flex items-center gap-2">
             {loggedIn ? (
               <>
-                <a href="/foundation" className="hidden min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white sm:inline-flex">
+                <Link href="/dashboard" className="hidden min-h-12 items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB] sm:inline-flex">
+                  Dashboard
+                </Link>
+                <Link href="/foundation" className="hidden min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white sm:inline-flex">
                   Lanjutkan Level 1
-                </a>
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-[#0F172A] text-sm font-semibold text-white" title="Akun Anda">
-                  R
-                </span>
+                </Link>
               </>
             ) : (
               <>
-                <a href="/masuk" className="hidden min-h-12 items-center px-3 text-sm font-medium sm:inline-flex">
+                <Link href="/masuk" className="hidden min-h-12 items-center px-3 text-sm font-medium sm:inline-flex">
                   Masuk
-                </a>
-                <a href="/daftar" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">
+                </Link>
+                <Link href="/daftar" className="inline-flex min-h-12 items-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white">
                   Daftar Gratis
-                </a>
+                </Link>
               </>
             )}
           </div>
@@ -194,13 +335,13 @@ export function LandingPage() {
               </a>
             ))}
             {loggedIn ? (
-              <a href="/dashboard" onClick={() => setMenuOpen(false)} className="min-h-12 content-center rounded-lg px-3 font-semibold text-[#0D9488] hover:bg-[#F9FAFB] sm:hidden">
+              <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="min-h-12 content-center rounded-lg px-3 font-semibold text-[#0D9488] hover:bg-[#F9FAFB] sm:hidden">
                 Ke Dashboard
-              </a>
+              </Link>
             ) : (
-              <a href="/masuk" onClick={() => setMenuOpen(false)} className="min-h-12 content-center rounded-lg px-3 font-semibold text-[#0F172A] hover:bg-[#F9FAFB] sm:hidden">
+              <Link href="/masuk" onClick={() => setMenuOpen(false)} className="min-h-12 content-center rounded-lg px-3 font-semibold text-[#0F172A] hover:bg-[#F9FAFB] sm:hidden">
                 Masuk
-              </a>
+              </Link>
             )}
           </nav>
         )}
@@ -219,7 +360,7 @@ export function LandingPage() {
                 Paham Reksa Dana Sebelum Melangkah.
               </h1>
               <p className="mt-4 max-w-lg leading-relaxed text-[#475569]">
-                Belajar dari nol, cek kesiapan finansialmu, lalu bandingkan produk dari berbagai APERD berizin OJK.
+                Belajar dari nol, cek kesiapan finansial Anda, lalu bandingkan produk dari berbagai APERD berizin OJK.
                 Mulai dari memahami <span className="tip" tabIndex={0} data-tip="NAB (Nilai Aktiva Bersih): harga satu unit reksa dana, dihitung setiap hari bursa.">NAB</span>{" "}
                 sampai membaca Fund Fact Sheet. Tanpa jargon, tanpa janji untung pasti.
               </p>
@@ -227,7 +368,7 @@ export function LandingPage() {
                 {loggedIn ? (
                   <>
                     <a href="#belajar" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Lanjutkan Belajar Level 1</a>
-                    <a href="#bandingkan" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 font-semibold">Bandingkan APERD</a>
+                    <Link href="/katalog" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 font-semibold">Lihat Katalog Produk</Link>
                   </>
                 ) : (
                   <>
@@ -311,10 +452,10 @@ export function LandingPage() {
                     ) : (
                       <div className="rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/10 p-3 text-sm">
                         <b>Kuota gratis habis (0/3).</b> Reset dalam <b className="num">{formatCountdown(seconds)}</b>. Level 1 tetap terbuka.
-                        <a href="/paket" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-4 font-semibold text-white">
+                        <Link href="/paket" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0D9488] px-4 font-semibold text-white">
                           Upgrade Basic, Rp5.000/bln
-                        </a>
-                        <button type="button" onClick={() => { setQuota(2); setSeconds(17892); }} className="mt-2 min-h-12 text-xs underline">
+                        </Link>
+                        <button type="button" onClick={() => { setQuota(3); setSeconds(17892); }} className="mt-2 min-h-12 text-xs underline">
                           Atur ulang pratinjau
                         </button>
                       </div>
@@ -364,13 +505,13 @@ export function LandingPage() {
                   <div className="border-l-4 border-[#0D9488] pl-4">
                     <p className="font-heading text-lg font-semibold">Siap mulai belajar memilih produk</p>
                     <p className="mt-2 text-sm leading-relaxed text-[#475569]">Kondisi dasar Anda terlihat baik. Lanjutkan ke Level 2, lalu bandingkan produk sesuai profil risiko Anda.</p>
-                    <a href="#bandingkan" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Lihat perbandingan produk</a>
+                    <Link href="/katalog" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Lihat perbandingan produk</Link>
                   </div>
                 ) : (
                   <div className="border-l-4 border-[#F59E0B] pl-4">
                     <p className="font-heading text-lg font-semibold">Belum Siap Berinvestasi</p>
                     <p className="mt-2 text-sm leading-relaxed text-[#475569]">Tidak apa-apa. Fondasi dulu: bangun dana darurat sebelum memilih produk.</p>
-                    <a href="#belajar" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Mulai modul Dana Darurat</a>
+                    <Link href="/foundation" className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Mulai modul Dana Darurat</Link>
                   </div>
                 )}
                 {readinessComplete && <p className="mt-4 text-xs text-[#475569]">Hasil bersifat edukatif, bukan nasihat investasi.</p>}
@@ -394,7 +535,7 @@ export function LandingPage() {
                 onChange={(event) => setSort(event.target.value)}
                 className="mt-1 block min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-3"
               >
-                <option value="expense">Expense Ratio terendah</option>
+                <option value="name">Nama produk (A–Z)</option>
                 <option value="minimum">Minimum pembelian terendah</option>
               </select>
             </label>
@@ -414,41 +555,69 @@ export function LandingPage() {
             ))}
           </div>
           <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-[780px] text-left text-sm">
               <thead className="text-xs text-[#475569]">
                 <tr>
                   <th className="p-4">Produk</th>
-                  <th className="p-4">Expense Ratio</th>
                   <th className="p-4">Min. Beli</th>
                   <th className="p-4">Ketersediaan APERD</th>
                   <th className="p-4">Diperbarui</th>
+                  <th className="p-4">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.map((product) => (
-                  <tr key={product.name} className="border-t border-[#E2E8F0] align-top">
-                    <td className="p-4">
-                      <div className="font-semibold">{product.name}</div>
-                      <div className="mt-1 text-xs text-[#475569]">{product.type} · Risiko {product.risk}</div>
+                {loadingProducts && products === FALLBACK_PRODUCTS ? (
+                  <tr className="border-t border-[#E2E8F0]">
+                    <td colSpan={5} className="p-4 text-xs text-[#64748B]">
+                      Memuat ringkasan produk dari katalog...
                     </td>
-                    <td className="num p-4">{product.expense.toFixed(2).replace(".", ",")}%</td>
-                    <td className="num p-4">Rp{product.minimum.toLocaleString("id-ID")}</td>
-                    <td className="p-4">
-                      <div className="flex flex-wrap gap-1.5">
-                        {product.aperds.map(([name, status]) => (
-                          <span key={name} className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[status as keyof typeof statusStyles]}`}>
-                            {name}: {status === "available" ? "Tersedia" : status === "pending" ? "Pending Verifikasi" : "Tidak tersedia"}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="num p-4 text-xs text-[#475569]">{product.updated}</td>
                   </tr>
-                ))}
+                ) : (
+                  filteredProducts.map((product) => (
+                    <tr key={product.id || product.name} className="border-t border-[#E2E8F0] align-top">
+                      <td className="p-4">
+                        <div className="font-semibold">{product.name}</div>
+                        <div className="mt-1 text-xs text-[#475569]">{product.type} · Risiko {product.risk}</div>
+                      </td>
+                      <td className="num p-4">
+                        {product.minimum !== null
+                          ? `Rp${product.minimum.toLocaleString("id-ID")}`
+                          : "Belum disediakan"}
+                      </td>
+                      <td className="p-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {product.aperds.length > 0 ? (
+                            product.aperds.map((aperd) => (
+                              <span key={aperd.name} className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[aperd.status]}`}>
+                                {aperd.name}: {aperd.status === "available" ? "Tersedia" : aperd.status === "pending" ? "Pending Verifikasi" : "Tidak tersedia"}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-xs text-[#64748B]">Lihat detail ketersediaan</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="num p-4 text-xs text-[#475569]">{product.updated}</td>
+                      <td className="p-4">
+                        <Link
+                          href={product.id ? `/katalog/${encodeURIComponent(product.id)}` : "/katalog"}
+                          className="inline-flex min-h-12 items-center text-xs font-semibold text-[#0D9488] hover:underline"
+                        >
+                          Detail →
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-[#475569]">Sumber: Ringkasan Fund Fact Sheet Manajer Investasi · Informasi ketersediaan diperbarui berkala.</p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
+            <p>Sumber: Data katalog &amp; pemetaan APERD OrcaPedia · Informasi ketersediaan diperbarui berkala.</p>
+            <Link href="/katalog" className="font-semibold text-[#0D9488] hover:underline">
+              Lihat seluruh katalog →
+            </Link>
+          </div>
         </section>
 
         <section id="langganan" className="mx-auto max-w-6xl px-4 py-12">
@@ -482,13 +651,13 @@ export function LandingPage() {
             ))}
           </div>
           <div className="mt-6 text-center">
-            <a
+            <Link
               href="/paket"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#0D9488] bg-white px-5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488]/5"
             >
               Lihat perbandingan paket lengkap
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
-            </a>
+            </Link>
           </div>
         </section>
 
@@ -500,10 +669,23 @@ export function LandingPage() {
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#E2E8F0]">
                 Workshop, webinar, dan lisensi kurikulum untuk organisasi—tanpa payroll, pemotongan gaji, atau penjualan produk tertentu.
               </p>
+              <p className="mt-2 text-xs text-[#94A3B8]">
+                Hubungi langsung:{" "}
+                <a
+                  href="mailto:samuelsitompul107@gmail.com?subject=Pengajuan%20Kemitraan%20Edukasi%20B2B%20OrcaPedia"
+                  className="font-semibold text-[#80CBC4] underline underline-offset-4 hover:text-white"
+                >
+                  samuelsitompul107@gmail.com
+                </a>
+              </p>
             </div>
-            <button type="button" onClick={openB2B} className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">
+            <a
+              href="mailto:samuelsitompul107@gmail.com?subject=Pengajuan%20Kemitraan%20Edukasi%20B2B%20OrcaPedia"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 font-semibold text-white transition hover:bg-[#0F766E]"
+            >
+              <Mail className="h-4 w-4" strokeWidth={2} />
               Ajukan Kemitraan Edukasi
-            </button>
+            </a>
           </div>
         </section>
       </main>
@@ -521,42 +703,6 @@ export function LandingPage() {
           <button type="button" onClick={() => setLoggedIn(true)} className={`min-h-12 rounded-xl px-4 font-semibold ${loggedIn ? "bg-[#0F172A] text-white" : "text-[#475569]"}`}>Login</button>
         </div>
       )}
-
-      <dialog ref={dialogRef} className="m-auto w-[92vw] max-w-md rounded-2xl p-0">
-        {!b2bSuccess ? (
-          <form
-            className="grid gap-3 p-6"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setB2bSuccess(true);
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-heading text-lg font-bold">Ajukan kemitraan edukasi</h3>
-              <button type="button" onClick={() => dialogRef.current?.close()} className="grid h-12 w-12 place-items-center" aria-label="Tutup">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <label htmlFor="b2b-institution-name" className="text-sm">Nama institusi
-              <input id="b2b-institution-name" name="institutionName" autoComplete="organization" required className="mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
-            </label>
-            <label htmlFor="b2b-pic-email" className="text-sm">Email PIC
-              <input id="b2b-pic-email" name="picEmail" type="email" autoComplete="email" required className="mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
-            </label>
-            <label htmlFor="b2b-participant-count" className="text-sm">Perkiraan jumlah peserta
-              <input id="b2b-participant-count" name="participantCount" type="number" min={10} required className="num mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
-            </label>
-            <button type="submit" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Kirim pengajuan</button>
-            <p className="text-xs text-[#475569]">Tim kami hanya menghubungi terkait program edukasi.</p>
-          </form>
-        ) : (
-          <div className="p-8 text-center">
-            <CircleCheck className="mx-auto h-10 w-10 text-[#0D9488]" />
-            <p className="mt-3 font-semibold">Pengajuan kemitraan berhasil terkirim</p>
-            <button type="button" onClick={() => dialogRef.current?.close()} className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] px-5 font-semibold">Tutup</button>
-          </div>
-        )}
-      </dialog>
     </div>
   );
 }

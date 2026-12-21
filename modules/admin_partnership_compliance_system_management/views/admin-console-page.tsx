@@ -59,10 +59,16 @@ function mapSessionRoleToAdmin(role: string | null | undefined): AdminRoleCode {
   }
 }
 
-export function AdminConsolePage() {
+export function AdminConsolePage({
+  initialSessionRole = null,
+}: {
+  initialSessionRole?: string | null;
+} = {}) {
   const isPrototype = isPrototypeMode();
   const auth = useAuthSession();
-  const [roleCode, setRoleCode] = useState<AdminRoleCode>("SUPER_ADMIN");
+  const [roleCode, setRoleCode] = useState<AdminRoleCode>(() =>
+    initialSessionRole ? mapSessionRoleToAdmin(initialSessionRole) : "SUPER_ADMIN"
+  );
   const [activeMenu, setActiveMenu] = useState<AdminMenuKey>("dashboard");
   const [b2bActive, setB2bActive] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -430,6 +436,23 @@ export function AdminConsolePage() {
   }
 
   const activeNav = ADMIN_NAV_ITEMS.find((i) => i.key === activeMenu);
+
+  if (!isPrototype && auth.loading && !initialSessionRole) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F9FAFB] text-[#0F172A]">
+        <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur">
+          <div className="mx-auto flex min-h-16 max-w-6xl items-center px-4 py-1.5">
+            <BrandLogo />
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10" aria-busy="true">
+          <div className="h-10 w-64 animate-pulse rounded-xl bg-[#E2E8F0]" />
+          <div className="mt-6 h-64 animate-pulse rounded-2xl bg-[#E2E8F0]" />
+        </main>
+        <ComplianceFooter />
+      </div>
+    );
+  }
 
   if (!isPrototype && !auth.loading && !auth.isStaff) {
     return (

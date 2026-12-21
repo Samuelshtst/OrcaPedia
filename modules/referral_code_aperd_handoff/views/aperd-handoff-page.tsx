@@ -461,6 +461,9 @@ export function AperdHandoffPage({
         redirectNonce: null,
         redirectIssuedAt: json.data.redirectIssuedAt,
       });
+      if (!json.data.isDemoSimulated && json.data.redirectUrl) {
+        window.open(json.data.redirectUrl, "_blank", "noopener,noreferrer");
+      }
       setPhase("RESULT");
     } catch {
       showToast("Terjadi gangguan teknis saat menerbitkan tautan.");

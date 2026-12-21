@@ -14,8 +14,6 @@ import {
   Infinity as InfinityIcon,
   Info,
   LockKeyhole,
-  Pause,
-  Play,
   RefreshCw,
   Route,
   ShieldCheck,
@@ -26,6 +24,7 @@ import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { useAuthSession } from "@/shared/lib/use-auth-status";
+import { PreviewVideoPlayer } from "@/modules/advanced_learning/components/preview-video-player";
 import { FoundationEditorialPanel } from "@/modules/foundation_learning/components/foundation-editorial-panel";
 import { foundationModules, foundationUnits } from "@/modules/foundation_learning/data/foundation-learning";
 import type { FoundationFormat } from "@/modules/foundation_learning/types/foundation-learning";
@@ -76,7 +75,6 @@ export function FoundationLearningPage({
   const [formatFilter, setFormatFilter] = useState<"ALL" | FoundationFormat>("ALL");
   const [learningPathOnly, setLearningPathOnly] = useState(false);
   const [openMedia, setOpenMedia] = useState<number[]>([0]);
-  const [playingMediaIndex, setPlayingMediaIndex] = useState<number | null>(null);
   const [liveAuth, setLiveAuth] = useState<{
     loaded: boolean;
     authenticated: boolean;
@@ -361,6 +359,9 @@ export function FoundationLearningPage({
     const index = foundationUnits.findIndex((unit) => unit.code === selectedUnit.code);
     const previous = foundationUnits[index - 1];
     const next = foundationUnits[index + 1];
+    const selectedProg = liveAuth.progressBySlug[selectedUnit.slug];
+    const selectedDone = selectedProg?.status === "COMPLETED";
+    const selectedInProgress = Boolean(selectedProg) && !selectedDone;
     return (
       <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
         {demoBanner}
@@ -374,6 +375,16 @@ export function FoundationLearningPage({
                 <span className="rounded-full bg-[#F9FAFB] px-2.5 py-1 text-xs font-semibold text-[#475569]">Modul {selectedUnit.moduleCode}</span>
                 {formatBadge(selectedUnit.format)}
                 {selectedUnit.core && <span className="rounded-full border border-[#80CBC4] px-2.5 py-1 text-xs font-semibold">Materi inti</span>}
+                {selectedDone ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0D9488]/10 px-2.5 py-1 text-xs font-semibold text-[#0D9488]">
+                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                    Selesai
+                  </span>
+                ) : selectedInProgress ? (
+                  <span className="rounded-full bg-[#F1F5F9] px-2.5 py-1 text-xs font-semibold tabular-nums text-[#475569]">
+                    Progres · {Math.round(selectedProg.progressPercent)}%
+                  </span>
+                ) : null}
               </div>
               <h1 className="font-heading text-[28px] font-bold leading-tight md:text-4xl">{selectedUnit.title}</h1>
               <p className="mt-3 max-w-2xl text-[#475569]">{selectedUnit.summary}</p>
@@ -415,34 +426,21 @@ export function FoundationLearningPage({
                               {medium.body?.map((paragraph) => <p key={paragraph} className="mb-3 last:mb-0">{paragraph}</p>)}
                             </div>
                           ) : (
-                            <div className="border-t border-[#E2E8F0] p-4">
-                              <div className="flex aspect-video max-h-72 flex-col items-center justify-center gap-3 rounded-xl bg-[#0F172A] px-4 text-center text-white">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setPlayingMediaIndex((cur) =>
-                                      cur === mediumIndex ? null : mediumIndex
-                                    )
-                                  }
-                                  aria-label={
-                                    playingMediaIndex === mediumIndex
-                                      ? `Jeda ${medium.title}`
-                                      : `Putar ${medium.title}`
-                                  }
-                                  className="grid h-14 w-14 place-items-center rounded-full bg-white text-[#0D9488] shadow"
-                                >
-                                  {playingMediaIndex === mediumIndex ? (
-                                    <Pause className="h-6 w-6" strokeWidth={2} />
-                                  ) : (
-                                    <Play className="h-6 w-6 fill-current" strokeWidth={2} />
-                                  )}
-                                </button>
-                                <p className="text-xs text-white/80">
-                                  {playingMediaIndex === mediumIndex
-                                    ? `Sedang memutar simulasi video "${medium.title}" (Level 1 — tanpa batas kuota)`
-                                    : `Klik untuk memutar video edukasi · ±${medium.durationMinutes} menit`}
-                                </p>
-                              </div>
+                            <div className="space-y-3 border-t border-[#E2E8F0] p-4">
+                              <PreviewVideoPlayer
+                                title={medium.title}
+                                hasFullAccess
+                                previewEnabled
+                                previewLimitSeconds={Math.max(60, medium.durationMinutes * 60)}
+                                totalDurationSeconds={Math.max(60, medium.durationMinutes * 60)}
+                              />
+                              <Link
+                                href={`/belajar/progres/${selectedUnit.slug}#video-player`}
+                                className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-[#0D9488] hover:underline"
+                              >
+                                Lacak progres video &amp; kuis
+                                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                              </Link>
                             </div>
                           )
                         )}
@@ -465,6 +463,7 @@ export function FoundationLearningPage({
                 <h2 className="font-heading font-bold">Tentang unit ini</h2>
                 <dl className="mt-4 space-y-3 text-sm">
                   <div className="flex justify-between gap-3"><dt className="text-[#475569]">Kode unit</dt><dd className="font-semibold tabular-nums">{selectedUnit.code}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-[#475569]">Status belajar</dt><dd className={`font-semibold ${selectedDone ? "text-[#0D9488]" : "text-[#0F172A]"}`}>{selectedDone ? "Selesai" : selectedInProgress ? `Progres ${Math.round(selectedProg.progressPercent)}%` : "Belum dimulai"}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#475569]">Estimasi</dt><dd className="font-semibold tabular-nums">±{selectedUnit.durationMinutes} menit</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#475569]">Akses</dt><dd className="font-semibold text-[#0D9488]">Gratis</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#475569]">Diperbarui</dt><dd className="font-semibold">18 Des 2026</dd></div>

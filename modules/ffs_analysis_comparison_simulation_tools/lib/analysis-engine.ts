@@ -1051,7 +1051,7 @@ export async function createFfsComparisonRun(params: {
     };
   }
 
-  const oneYearStart = "2025-11-30";
+  const oneYearStart = "2025-11-28";
   const oneYearEnd = DEMO_DATA_AS_OF;
 
   const rawCols: Array<

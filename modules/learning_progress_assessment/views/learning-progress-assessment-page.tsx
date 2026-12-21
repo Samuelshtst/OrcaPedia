@@ -302,19 +302,15 @@ export function LearningProgressAssessmentPage({
       : 0;
   const quizPassed = progress.attempts.some((attempt) => attempt.passed);
   const componentsProgress = [
-    ...(article
-      ? [progress.articleCompleted ? 100 : Math.min(progress.articlePercent, 99)]
-      : []),
-    ...(video
-      ? [progress.videoCompleted ? 100 : Math.min(watchedVideoPercent, 99)]
-      : []),
+    ...(article ? [progress.articleCompleted ? 100 : 0] : []),
+    ...(video ? [progress.videoCompleted ? 100 : 0] : []),
     quizPassed ? 100 : 0,
   ];
   const completedComponents = componentsProgress.filter((value) => value === 100).length;
   const unitComplete =
     componentsProgress.length > 0 && completedComponents === componentsProgress.length;
   const rawTotalProgress = progressPercent(componentsProgress);
-  // Temuan #4: Jangan pernah tampilkan 100% sebelum seluruh komponen wajib benar-benar selesai
+  // Jangan pernah tampilkan 100% sebelum seluruh komponen wajib benar-benar selesai
   const totalProgress = unitComplete ? 100 : Math.min(99, rawTotalProgress);
 
   const resumeLabel = getResumeLabel(progress, Boolean(video), isGuest);
@@ -608,10 +604,6 @@ export function LearningProgressAssessmentPage({
     videoTimerRef.current = setInterval(() => {
       if (document.visibilityState !== "visible") return;
       const current = progressRef.current;
-      if (current.videoCompleted) {
-        setIsPlaying(false);
-        return;
-      }
       if (current.videoPositionSeconds >= videoDurationSeconds) {
         setIsPlaying(false);
         return;
@@ -623,7 +615,9 @@ export function LearningProgressAssessmentPage({
         : [...current.watchedVideoSeconds, currentPosition].sort((a, b) => a - b);
       const videoPositionSeconds = Math.min(currentPosition + 1, videoDurationSeconds);
       const coveragePct = (watchedVideoSeconds.length / videoDurationSeconds) * 100;
-      const shouldComplete = coveragePct >= VIDEO_COMPLETION_THRESHOLD;
+      const alreadyCompleted = current.videoCompleted;
+      const shouldComplete = alreadyCompleted || coveragePct >= VIDEO_COMPLETION_THRESHOLD;
+      const justCompleted = !alreadyCompleted && shouldComplete;
       const nowIso = new Date().toISOString();
       const nextProgress: LearningProgress = {
         ...current,
@@ -639,7 +633,7 @@ export function LearningProgressAssessmentPage({
       }
 
       if (dbBacked && videoContentId) {
-        if (shouldComplete) {
+        if (justCompleted) {
           videoSyncLastCountRef.current = watchedVideoSeconds.length;
           void sendProgressEvent({
             eventType: "VIDEO_PLAYBACK_ENDED",
@@ -654,7 +648,7 @@ export function LearningProgressAssessmentPage({
           void sendProgressEvent({
             eventType: "VIDEO_PROGRESS_UPDATED",
             contentId: videoContentId,
-            progressPercent: Math.min(99, Math.round(coveragePct)),
+            progressPercent: shouldComplete ? 100 : Math.min(99, Math.round(coveragePct)),
             positionSeconds: videoPositionSeconds,
             watchedDurationSeconds: watchedVideoSeconds.length,
             watchedSegments: compressSegments(watchedVideoSeconds),
@@ -662,9 +656,11 @@ export function LearningProgressAssessmentPage({
         }
       }
 
-      if (shouldComplete) {
-        setIsPlaying(false);
+      if (justCompleted) {
         setToast("Video selesai. Cakupan tonton unik Anda sudah mencapai 90%.");
+      }
+      if (videoPositionSeconds >= videoDurationSeconds) {
+        setIsPlaying(false);
       }
     }, VIDEO_TICK_MS);
 
@@ -699,10 +695,11 @@ export function LearningProgressAssessmentPage({
     if (!section || isGuest || progressRef.current.articleCompleted) return;
     const rect = section.getBoundingClientRect();
     const viewportHeight = window.innerHeight;
+    // Cap di 99% selama tombol "Tandai Selesai" belum diklik
     const depth = Math.max(
       0,
       Math.min(
-        100,
+        99,
         Math.round(((viewportHeight - rect.top) / (rect.height + viewportHeight)) * 100),
       ),
     );
@@ -730,49 +727,23 @@ export function LearningProgressAssessmentPage({
 
   useEffect(() => {
     if (!isReady || isGuest) return;
-    let intentTimeout: number | undefined;
-    const markScrollIntent = () => {
-      articleScrollIntentRef.current = true;
-      window.clearTimeout(intentTimeout);
-      intentTimeout = window.setTimeout(() => {
-        articleScrollIntentRef.current = false;
-      }, 500);
-    };
+    let lastScrollY = window.scrollY;
     const handleScroll = () => {
-      if (!articleScrollIntentRef.current) return;
-      articleScrollStartedRef.current = true;
-      updateArticleProgress();
-      window.clearTimeout(intentTimeout);
-      intentTimeout = window.setTimeout(() => {
-        articleScrollIntentRef.current = false;
-      }, 500);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        target.closest("button, input, select, textarea, a")
-      ) {
+      const currentY = window.scrollY;
+      if (Math.abs(currentY - lastScrollY) === 0 && !articleScrollIntentRef.current) {
         return;
       }
-      if (["ArrowDown", "PageDown", "End", " "].includes(event.key)) {
-        markScrollIntent();
-      }
+      lastScrollY = currentY;
+      articleScrollStartedRef.current = true;
+      updateArticleProgress();
     };
     const handleResize = () => {
       if (articleScrollStartedRef.current) updateArticleProgress();
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("wheel", markScrollIntent, { passive: true });
-    window.addEventListener("touchmove", markScrollIntent, { passive: true });
-    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("resize", handleResize);
     return () => {
-      window.clearTimeout(intentTimeout);
       window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("wheel", markScrollIntent);
-      window.removeEventListener("touchmove", markScrollIntent);
-      window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("resize", handleResize);
     };
   }, [isGuest, isReady, updateArticleProgress]);
@@ -896,9 +867,13 @@ export function LearningProgressAssessmentPage({
       return;
     }
     if (progress.videoPositionSeconds >= videoDurationSeconds) {
-      setToast(
-        "Video mencapai akhir. Pilih posisi lain untuk melanjutkan dan melacak bagian yang belum ditonton.",
-      );
+      const restarted = {
+        ...progress,
+        videoPositionSeconds: 0,
+        lastActivityAt: new Date().toISOString(),
+      };
+      if (!applyProgress(restarted)) return;
+      setIsPlaying(true);
       return;
     }
     const willPlay = !isPlaying;
@@ -1360,7 +1335,15 @@ export function LearningProgressAssessmentPage({
                   {(article.body ?? []).map((paragraph, index) => (
                     <p key={`${index}-${paragraph.slice(0, 20)}`}>{paragraph}</p>
                   ))}
-                  {unit.objectives.length > 0 && <p>{unit.objectives.join(". ")}.</p>}
+                  {unit.objectives.length > 0 && (
+                    <p>
+                      {unit.objectives
+                        .map((item) => item.trim().replace(/\.+$/, ""))
+                        .filter(Boolean)
+                        .join(". ")}
+                      .
+                    </p>
+                  )}
                 </div>
                 <div className="mt-5">
                   <div className="flex justify-between gap-3 text-xs text-[#475569]">
@@ -1406,7 +1389,7 @@ export function LearningProgressAssessmentPage({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 id="video-title" className="flex items-center gap-2 font-heading text-lg font-bold">
-                      <Play className="h-5 w-5 text-[#0D9488]" strokeWidth={2} />Video · {video.title}
+                      <Play className="h-5 w-5 text-[#0D9488]" strokeWidth={2} />Video · {video.title.replace(/^Video:\s*/i, "")}
                     </h2>
                     <p className="mt-1 text-xs text-[#475569]">
                       Wajib · {progress.videoCompleted ? "Selesai" : progress.watchedVideoSeconds.length > 0 ? "Sedang berjalan" : "Belum dimulai"}
@@ -1425,11 +1408,15 @@ export function LearningProgressAssessmentPage({
                       <button
                         type="button"
                         onClick={toggleVideoPlayback}
-                        disabled={progress.videoCompleted || saveError}
+                        disabled={saveError}
                         className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white disabled:opacity-50"
                       >
                         {isPlaying ? <Pause className="h-4 w-4" strokeWidth={2} /> : <Play className="h-4 w-4" strokeWidth={2} />}
-                        {isPlaying ? "Jeda" : "Putar video"}
+                        {isPlaying
+                          ? "Jeda"
+                          : progress.videoCompleted && progress.videoPositionSeconds >= videoDurationSeconds
+                            ? "Putar ulang video"
+                            : "Putar video"}
                       </button>
                       <button
                         type="button"
@@ -1597,8 +1584,15 @@ export function LearningProgressAssessmentPage({
                   ? [
                       {
                         label: "Artikel",
-                        percent: progress.articleCompleted ? 100 : progress.articlePercent,
+                        percent: progress.articleCompleted
+                          ? 100
+                          : Math.min(99, progress.articlePercent),
                         done: progress.articleCompleted,
+                        note:
+                          !progress.articleCompleted &&
+                          progress.articlePercent >= ARTICLE_COMPLETION_THRESHOLD
+                            ? "Belum ditandai selesai"
+                            : undefined,
                       },
                     ]
                   : []),
@@ -1606,19 +1600,32 @@ export function LearningProgressAssessmentPage({
                   ? [
                       {
                         label: "Video",
-                        percent: progress.videoCompleted ? 100 : watchedVideoPercent,
+                        percent: progress.videoCompleted
+                          ? 100
+                          : Math.min(99, watchedVideoPercent),
                         done: progress.videoCompleted,
+                        note: undefined,
                       },
                     ]
                   : []),
-                { label: "Kuis mini", percent: quizPassed ? 100 : 0, done: quizPassed },
+                {
+                  label: "Kuis mini",
+                  percent: quizPassed ? 100 : 0,
+                  done: quizPassed,
+                  note: undefined,
+                },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-3 border-t border-[#E2E8F0] py-3 text-sm first:mt-3">
                   <span className="flex items-center gap-2">
                     <span className={`grid h-5 w-5 place-items-center rounded-full ${item.done && !isGuest ? "bg-[#0D9488] text-white" : "border border-[#E2E8F0] text-transparent"}`}>
                       <Check className="h-3 w-3" strokeWidth={2} />
                     </span>
-                    {item.label}
+                    <span>
+                      <span className="block">{item.label}</span>
+                      {item.note && !isGuest ? (
+                        <span className="block text-[11px] text-[#92400E]">{item.note}</span>
+                      ) : null}
+                    </span>
                   </span>
                   <span className="font-semibold tabular-nums">{isGuest ? "—" : `${item.percent}%`}</span>
                 </div>

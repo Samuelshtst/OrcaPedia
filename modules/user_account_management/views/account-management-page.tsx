@@ -8,6 +8,7 @@ import {
   Check,
   CircleAlert,
   Clock3,
+  LogOut,
   Mail,
   Phone,
   ShieldCheck,
@@ -244,6 +245,29 @@ export function AccountManagementPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState("");
   const [toast, setToast] = useState("");
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (!logoutOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setLogoutOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [logoutOpen]);
+
+  async function handleConfirmLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Tetap lanjutkan pembersihan sesi klien
+    }
+    invalidateAuthSessionCache();
+    setLogoutOpen(false);
+    router.push("/masuk");
+  }
   const [loading, setLoading] = useState(true);
   const [clock, setClock] = useState(0);
   const [otpToastOpen, setOtpToastOpen] = useState(false);
@@ -924,7 +948,7 @@ export function AccountManagementPage() {
           ? "Dibatalkan"
           : latestRequest?.status === "REJECTED"
             ? "Tidak dapat digunakan"
-            : "Kontak saat ini";
+            : "Terverifikasi";
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
@@ -984,6 +1008,14 @@ export function AccountManagementPage() {
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setLogoutOpen(true)}
+              className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-[#92400E] transition-colors hover:bg-[#FFFBEB] lg:mt-2 lg:border-t lg:border-[#E2E8F0] lg:pt-2"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={2} />
+              Keluar Akun
+            </button>
           </nav>
 
           <div className="min-w-0">
@@ -1351,6 +1383,49 @@ export function AccountManagementPage() {
           }}
           onDismiss={() => setOtpToastOpen(false)}
         />
+      )}
+
+      {logoutOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-[#0F172A]/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="account-logout-title"
+          onClick={() => !loggingOut && setLogoutOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2
+              id="account-logout-title"
+              className="font-heading text-xl font-bold text-[#0F172A]"
+            >
+              Keluar dari akun Anda?
+            </h2>
+            <p className="mt-2 text-sm text-[#475569]">
+              Sesi Anda pada perangkat ini akan berakhir. Anda dapat masuk kembali kapan saja.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => setLogoutOpen(false)}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => void handleConfirmLogout()}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0F172A] px-5 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60"
+              >
+                {loggingOut ? "Memproses..." : "Ya, Keluar"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && (

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/shared/lib/prisma";
+import { getCurrentSession } from "@/shared/lib/auth";
+import { buildUnitProgressBySlug } from "@/shared/lib/learning-progress";
 import { resolveEducationAccessContext } from "@/modules/education_article_management/lib/education-access";
 import { resolveLevel3UnlockReason } from "@/modules/education_article_management/types/education-access";
 
@@ -7,7 +9,8 @@ export async function handleListVideos(req: Request) {
   const { searchParams } = new URL(req.url);
   const level = searchParams.get("level");
 
-  const [{ accessContext, purchasedUnitIds }, videos] = await Promise.all([
+  const [session, { accessContext, purchasedUnitIds }, videos] = await Promise.all([
+    getCurrentSession(),
     resolveEducationAccessContext(),
     prisma.educationVideo.findMany({
       where: {
@@ -107,5 +110,18 @@ export async function handleListVideos(req: Request) {
     })
     .filter(Boolean);
 
-  return NextResponse.json({ ok: true, accessContext, items });
+  const progressRows = session
+    ? await prisma.userLearningUnitProgress.findMany({
+        where: { userId: session.user.id },
+        orderBy: { lastActivityAt: "desc" },
+        include: {
+          learningUnit: {
+            select: { slug: true, currentPublishedVersionId: true },
+          },
+        },
+      })
+    : [];
+  const progressBySlug = buildUnitProgressBySlug(progressRows);
+
+  return NextResponse.json({ ok: true, accessContext, progressBySlug, items });
 }

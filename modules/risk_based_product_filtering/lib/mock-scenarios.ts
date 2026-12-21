@@ -323,7 +323,7 @@ export function buildPrototypeRiskFilterResponse(
       financialReadinessLabel: hasProfile
         ? state.readiness === "NOT_READY"
           ? "Belum Siap Berinvestasi"
-          : "Siap Melanjutkan Belajar"
+          : "Siap Mengevaluasi Produk"
         : null,
       isFinanciallyNotReady: hasProfile && state.readiness === "NOT_READY",
       submittedAt: hasProfile ? "2026-12-01T08:00:00.000Z" : null,

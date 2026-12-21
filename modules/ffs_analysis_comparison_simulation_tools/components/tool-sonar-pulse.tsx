@@ -700,7 +700,7 @@ export function RunHistoryPanel({ runs }: { runs: RunHistoryItemDTO[] }) {
                 {run.summary}
               </p>
               <p className="tabular-nums mt-1.5 text-[11px] text-[#475569]">
-                Fingerprint: {run.inputFingerprint} · Environment {run.environment}
+                Fingerprint: {run.inputFingerprint} · Lingkungan {run.environment === "DEMO" ? "Demo" : run.environment}
               </p>
             </div>
           ))}

@@ -237,7 +237,7 @@ export function createDemoArticles(): EducationArticle[] {
           paragraphs: [
             "Volatilitas menggambarkan besarnya perubahan nilai dalam suatu periode. Drawdown mengukur penurunan dari titik puncak ke titik terendah berikutnya.",
             "Dua ilustrasi dengan nilai akhir serupa dapat memiliki perjalanan yang berbeda. Periode pengamatan dan sumber data perlu diperhatikan.",
-            "Angka dalam prototipe ini adalah ilustrasi simulasi, bukan data produk aktual.",
+            "Angka pada contoh ini bersifat ilustratif untuk keperluan pembelajaran, bukan data produk aktual.",
           ],
           level: 3,
           topicCode: "risiko",

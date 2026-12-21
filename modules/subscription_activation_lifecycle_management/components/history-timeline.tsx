@@ -48,7 +48,7 @@ export function HistoryTimeline({
                 Riwayat Status Langganan
               </h2>
               <p className="text-xs text-[#475569]">
-                Catatan append-only yang tersimpan permanen untuk jejak audit.
+                Catatan riwayat permanen yang tidak dapat diubah untuk jejak audit.
               </p>
             </div>
           </div>
@@ -80,7 +80,14 @@ export function HistoryTimeline({
                 </div>
                 <p className="mt-0.5 text-xs text-[#475569]">
                   Sumber: {SOURCE_LABELS[item.sourceType] ?? item.sourceType} ·
-                  Kode: <span className="font-mono text-[11px]">{item.reasonCode}</span>
+                  {({
+                      ORDER_FULFILLMENT: "Aktivasi Pesanan",
+                      ACCOUNT_ACTIVATED_DEFAULT_FREE: "Paket Free Aktif Awal",
+                      SUBSCRIPTION_EXPIRED: "Masa Aktif Berakhir",
+                      PLAN_UPGRADED: "Upgrade Paket",
+                      ADMIN_ADJUSTMENT: "Penyesuaian Admin",
+                      MANUAL_RENEWAL: "Perpanjangan Manual",
+                    } as Record<string, string>)[item.reasonCode] ?? item.reasonCode}
                 </p>
                 {item.note && (
                   <p className="mt-1 text-xs text-slate-600">{item.note}</p>

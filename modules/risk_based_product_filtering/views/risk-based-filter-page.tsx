@@ -219,7 +219,7 @@ export function RiskBasedFilterPage() {
             data?.activeRuleSet?.matchedRule?.publicExplanationCode ??
             "BASELINE_FILTER_INFO",
           ruleSetVersion: data?.activeRuleSet
-            ? `${data.activeRuleSet.ruleSetCode} v${data.activeRuleSet.versionNumber}`
+            ? `${data.activeRuleSet.ruleSetCode === "PRODUCT_FILTER_DEMO_V1" ? "Aturan Filter Profil Risiko" : data.activeRuleSet.ruleSetCode} v${data.activeRuleSet.versionNumber}`
             : null,
         }),
       });
@@ -260,7 +260,7 @@ export function RiskBasedFilterPage() {
         label={
           usePrototype
             ? "KONTROL PROTOTIPE (DEMO / SIMULASI)"
-            : "MODE RUNTIME DATABASE (PB-26)"
+            : "MODE DATA TERVERIFIKASI"
         }
         description={
           usePrototype

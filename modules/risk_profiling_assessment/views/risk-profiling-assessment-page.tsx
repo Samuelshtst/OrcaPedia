@@ -348,7 +348,7 @@ export function RiskProfilingAssessmentPage() {
         navItems={[
           { label: "Dashboard", href: "/dashboard" },
           { label: "Asesmen", href: "/asesmen", active: true },
-          { label: "Belajar", href: "/foundation" },
+          { label: "Belajar", href: "/education" },
           { label: "Katalog", href: "/katalog" },
           { label: "Paket", href: "/paket" },
         ]}

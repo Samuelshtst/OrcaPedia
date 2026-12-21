@@ -129,7 +129,7 @@ export function HandoffSummaryModal({
 
         <p className="mt-3 text-xs text-[#64748B]">
           Persetujuan penerusan data dan tautan rujukan resmi diproses pada
-          langkah berikutnya (PB-29).
+          langkah berikutnya.
         </p>
 
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

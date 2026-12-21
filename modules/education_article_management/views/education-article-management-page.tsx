@@ -509,7 +509,7 @@ export function EducationArticleManagementPage({
       return;
     }
     if (BANNED_CLAIM.test(`${title} ${excerpt} ${body}`)) {
-      setFormError("Teks menyiratkan hasil yang pasti. Ubah menjadi materi edukasi tanpa klaim keuntungan (BR-51).");
+      setFormError("Teks menyiratkan hasil yang pasti. Ubah menjadi materi edukasi tanpa klaim keuntungan.");
       return;
     }
 
@@ -606,7 +606,7 @@ export function EducationArticleManagementPage({
 
   const submitForReview = (article: EducationArticle, version: EducationArticleVersion) => {
     if (BANNED_CLAIM.test(`${version.title} ${version.excerpt} ${version.paragraphs.join(" ")}`)) {
-      setToast("Pengajuan ditolak karena terdapat klaim hasil pasti (BR-51).");
+      setToast("Pengajuan ditolak karena terdapat klaim hasil pasti.");
       return;
     }
     if (version.isSponsored && (!version.sponsorDisclosureReference || !version.sponsorDisclosureApproved)) {
@@ -1269,7 +1269,7 @@ export function EducationArticleManagementPage({
               </div>
 
               <section className="mt-8 rounded-2xl border border-[#E2E8F0] bg-white p-4" aria-labelledby="demo-audit-title">
-                <h2 id="demo-audit-title" className="inline-flex items-center gap-2 font-heading font-bold"><FileClock className="h-4 w-4 text-[#0D9488]" /> Audit terbaru (simulasi PB-30)</h2>
+                <h2 id="demo-audit-title" className="inline-flex items-center gap-2 font-heading font-bold"><FileClock className="h-4 w-4 text-[#0D9488]" /> Audit terbaru (simulasi)</h2>
                 <ul className="mt-3 space-y-2 text-sm leading-5 text-[#475569]">
                   {auditEntries.length ? auditEntries.map((entry, index) => <li key={`${entry}-${index}`}>{entry}</li>) : <li>Belum ada aksi pada sesi ini. Isi artikel tidak dicatat dalam panel ini.</li>}
                 </ul>
@@ -1355,7 +1355,7 @@ export function EducationArticleManagementPage({
                       </label>
                       <label className="flex min-h-12 items-center gap-2 text-xs leading-5 text-[#475569]">
                         <input type="checkbox" checked={dialog.value.sponsorDisclosureApproved} onChange={(event) => setDialog({ ...dialog, value: { ...dialog.value, sponsorDisclosureApproved: event.target.checked } })} className="h-5 w-5 shrink-0 accent-[#0D9488]" />
-                        Disclosure ditandai disetujui dalam simulasi ini. Verifikasi aktual harus melalui PB-30.
+                        Disclosure ditandai disetujui dalam simulasi ini. Verifikasi aktual harus melalui tim kepatuhan.
                       </label>
                     </>
                   )}

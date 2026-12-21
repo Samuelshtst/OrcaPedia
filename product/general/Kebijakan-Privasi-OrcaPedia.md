@@ -2,8 +2,6 @@
 
 **Terakhir diperbarui:** 21 Desember 2026
 
-> **Catatan penggunaan:** Dokumen ini adalah draf awal. Brand guideline OrcaPedia hanya menjelaskan identitas dan gambaran umum layanan, sehingga rincian operasional (data yang benar-benar dikumpulkan, lokasi server, masa simpan, kontak resmi) perlu Anda lengkapi pada bagian bertanda `[Sesuaikan: ...]`. Sebelum dipublikasikan, sebaiknya ditinjau oleh konsultan hukum.
-
 ---
 
 ## 1. Pendahuluan
@@ -46,14 +44,13 @@ Kebijakan ini **tidak** mencakup situs atau aplikasi pihak lain, termasuk APERD,
 
 - **Data perangkat dan teknis**: jenis perangkat, sistem operasi, peramban, alamat IP, bahasa, dan zona waktu.
 - **Data penggunaan**: halaman dan fitur yang diakses, waktu akses, serta interaksi dengan modul edukasi, ruang kerja **Orca FFS Lab**, tabel perbandingan Multi-APERD, dan fitur **Sonar**.
-- **Kuota penggunaan**: pencatatan pemakaian fitur yang memiliki batas kuota. `[Sesuaikan: jelaskan fitur dan level akun yang memiliki kuota.]`
+- **Kuota penggunaan**: pencatatan pemakaian fitur berkuota, seperti **3 unit materi Level 2 per jendela 5 jam** bagi pengguna Free, serta **3 kredit Level 3 dan 3 sesi Orca FFS Lab per periode bulanan** bagi pelanggan Plus.
 - **Cookie dan teknologi serupa**: lihat Bagian 11.
 
 ### 3.3 Data dari pihak ketiga
 
 - **Informasi produk** dari APERD, Manajer Investasi, atau dokumen FFS resmi. Data ini adalah informasi produk, bukan data pribadi Anda.
-- **Penyedia autentikasi** bila Anda memilih masuk melalui akun pihak ketiga. `[Sesuaikan: hapus bila tidak tersedia.]`
-- **Penyedia analitik** yang membantu kami memahami penggunaan layanan.
+- **Penyedia analitik** yang membantu kami memahami penggunaan layanan secara agregat.
 
 ### 3.4 Data yang tidak kami minta
 
@@ -63,7 +60,7 @@ Selama OrcaPedia berperan sebagai platform edukasi dan agregasi, kami **tidak** 
 - nomor kartu, PIN, atau kredensial akun Anda di APERD;
 - dokumen identitas untuk membuka akun investasi (proses tersebut dilakukan di APERD pilihan Anda).
 
-`[Sesuaikan: perbarui bagian ini bila OrcaPedia menambah fitur yang memerlukan verifikasi identitas atau pembayaran.]`
+Pembayaran berlangganan atau pembelian konten edukasi satuan (bukan pembelian reksa dana) diproses melalui penyedia gerbang pembayaran (*payment gateway*) yang bekerja sama dengan OrcaPedia; kami tidak menyimpan nomor kartu penuh, PIN, maupun kredensial perbankan Anda.
 
 ## 4. Tujuan Penggunaan Data
 
@@ -107,7 +104,7 @@ Kami **tidak menjual** data pribadi Anda. Kami membagikan data seperlunya kepada
 | Otoritas berwenang (misalnya OJK atau penegak hukum) | Bila diwajibkan oleh hukum atau perintah yang sah |
 | Calon pengakuisisi atau mitra korporasi | Dalam hal merger, akuisisi, atau restrukturisasi, dengan perlindungan yang setara |
 
-`[Sesuaikan: bila OrcaPedia menerima imbalan referral dari APERD, jelaskan di sini data apa yang digunakan untuk melacak referral tersebut.]`
+Apabila OrcaPedia menggunakan kode/tautan rujukan (*referral*) dari mitra APERD, parameter pelacakan terbatas hanya pada referensi sesi anonim serta produk/APERD yang dipilih; data pribadi tambahan tidak diteruskan kepada APERD tanpa persetujuan eksplisit Anda.
 
 Setiap pihak yang memproses data atas nama kami wajib menjaga keamanan dan kerahasiaannya sesuai kebijakan ini dan hukum yang berlaku.
 
@@ -117,12 +114,12 @@ OrcaPedia menampilkan tautan atau tombol menuju APERD dan situs pihak ketiga lai
 
 ## 8. Transfer Data ke Luar Negeri
 
-Bila data Anda perlu diproses atau disimpan di luar wilayah Indonesia, kami akan memastikan negara tujuan memiliki tingkat pelindungan data yang setara atau lebih tinggi, atau menerapkan pelindungan yang memadai dan mengikat, sesuai UU PDP. `[Sesuaikan: sebutkan lokasi server atau penyedia cloud bila diperlukan.]`
+Bila data Anda perlu diproses atau disimpan di luar wilayah Indonesia, kami akan memastikan negara tujuan memiliki tingkat pelindungan data yang setara atau lebih tinggi, atau menerapkan pelindungan yang memadai dan mengikat, sesuai UU PDP. Infrastruktur aplikasi dan basis data OrcaPedia beroperasi menggunakan layanan cloud **Vercel** dan **Neon PostgreSQL** dengan enkripsi selama transmisi (TLS) dan penyimpanan.
 
 ## 9. Penyimpanan dan Penghapusan Data
 
 - Kami menyimpan data selama akun Anda aktif dan selama diperlukan untuk tujuan pada Bagian 4.
-- Setelah akun ditutup, kami menghapus atau menganonimkan data Anda, kecuali data yang wajib disimpan lebih lama menurut peraturan perundang-undangan. `[Sesuaikan: tentukan jangka waktu retensi, misalnya jumlah hari atau bulan setelah akun ditutup.]`
+- Setelah akun ditutup, kami menghapus atau menganonimkan data pribadi Anda dalam jangka waktu maksimal **30 (tiga puluh) hari kalender**, kecuali data transaksi layanan atau catatan audit keamanan yang wajib disimpan lebih lama berdasarkan ketentuan peraturan perundang-undangan.
 - Data penggunaan yang telah dianonimkan dapat kami simpan untuk analisis dan peningkatan layanan.
 
 ## 10. Keamanan Data
@@ -163,13 +160,13 @@ Sesuai UU PDP, Anda berhak untuk:
 8. **Menggugat dan menerima ganti rugi** atas pelanggaran pemrosesan data pribadi Anda, sesuai peraturan perundang-undangan.
 9. **Memperoleh dan menggunakan data Anda** dalam format yang lazim digunakan atau dapat dibaca sistem elektronik, serta mengirimkannya ke pengendali data lain bila memungkinkan secara aman.
 
-**Cara menggunakan hak Anda:** kirim permintaan ke kontak pada Bagian 15. Kami dapat meminta verifikasi identitas terlebih dahulu dan akan menanggapi dalam jangka waktu yang ditentukan peraturan yang berlaku. `[Sesuaikan: cantumkan target waktu respons internal.]`
+**Cara menggunakan hak Anda:** kirim permintaan ke kontak pada Bagian 15. Kami dapat meminta verifikasi identitas terlebih dahulu dan akan menanggapi dalam jangka waktu maksimal **3×24 jam** sejak permintaan yang terverifikasi kami terima sesuai ketentuan UU PDP.
 
 Menarik persetujuan atau menghapus data tertentu, misalnya hasil profil risiko, dapat membuat sebagian fitur personalisasi tidak dapat digunakan.
 
 ## 13. Pengguna di Bawah Umur
 
-Layanan OrcaPedia ditujukan bagi pengguna yang telah cakap hukum menurut peraturan yang berlaku. `[Sesuaikan: tetapkan usia minimum, mengingat OrcaPedia dapat tampil di lingkungan kampus.]` Kami tidak dengan sengaja mengumpulkan data pribadi anak tanpa persetujuan orang tua atau wali. Jika Anda mengetahui ada data anak yang kami miliki tanpa dasar yang sah, hubungi kami agar dapat segera kami tindak lanjuti.
+Layanan OrcaPedia ditujukan bagi pengguna yang telah cakap hukum dan berusia **minimal 17 (tujuh belas) tahun** (selaras dengan akses di lingkungan kampus dan masyarakat umum). Kami tidak dengan sengaja mengumpulkan data pribadi anak di bawah ketentuan tersebut tanpa persetujuan orang tua atau wali. Jika Anda mengetahui ada data anak yang kami miliki tanpa dasar yang sah, hubungi kami agar dapat segera kami tindak lanjuti.
 
 ## 14. Perubahan Kebijakan Privasi
 
@@ -179,11 +176,11 @@ Kami dapat memperbarui kebijakan ini dari waktu ke waktu, misalnya karena peruba
 
 Untuk pertanyaan, permintaan terkait hak Anda, atau pengaduan seputar data pribadi:
 
-**OrcaPedia**
-Email: `[Sesuaikan: alamat email resmi berdomain @orcapedia.id]`
-Situs web: `[Sesuaikan: alamat situs OrcaPedia]`
-Alamat: `[Sesuaikan: alamat operasional]`
-Petugas Pelindungan Data Pribadi: `[Sesuaikan: nama atau kontak bila sudah ditunjuk]`
+**Tim Pengelola OrcaPedia**
+Email: `samuelsitompul107@gmail.com`
+Situs web: `https://orca-pedia.vercel.app`
+Alamat & jam layanan: Depok, Indonesia · Senin–Jumat, 09.00–17.00 WIB
+Petugas Pelindungan Data Pribadi (DPO): Tim Pelindungan Data Pribadi OrcaPedia (`samuelsitompul107@gmail.com`)
 
 Jika Anda merasa pengaduan Anda belum ditangani dengan baik, Anda dapat mengajukannya kepada otoritas yang berwenang sesuai peraturan perundang-undangan yang berlaku.
 

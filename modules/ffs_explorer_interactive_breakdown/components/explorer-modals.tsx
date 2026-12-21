@@ -129,7 +129,7 @@ export function SourceDocumentModal({
               </p>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               {resolved.resolvedUrl ? (
                 <a
                   href={resolved.resolvedUrl}
@@ -140,13 +140,11 @@ export function SourceDocumentModal({
                   Buka di tab baru
                 </a>
               ) : (
-                <button
-                  type="button"
-                  onClick={onOpenNewTabToast}
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-teal-700"
-                >
-                  Buka di tab baru
-                </button>
+                <p className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs leading-relaxed text-[#475569]">
+                  Mode demo menampilkan pratinjau ringkasan dokumen di sini.
+                  Seluruh metrik yang diekstrak dapat dilihat langsung pada
+                  panel Explorer.
+                </p>
               )}
               <button
                 type="button"

@@ -53,10 +53,11 @@ export function NavLineChart({
 
     const t0 = Math.min(...allPts.map((p) => p.t));
     const t1 = Math.max(...allPts.map((p) => p.t));
-    let lo = Math.min(...allPts.map((p) => p.v));
+    const rawMin = Math.min(...allPts.map((p) => p.v));
+    let lo = rawMin;
     let hi = Math.max(...allPts.map((p) => p.v));
     const pad = (hi - lo) * 0.08 || 1;
-    lo -= pad;
+    lo = rawMin >= 0 ? Math.max(0, lo - pad) : lo - pad;
     hi += pad;
 
     const X = (t: number) => P.l + ((t - t0) / (t1 - t0 || 1)) * (W - P.l - P.r);

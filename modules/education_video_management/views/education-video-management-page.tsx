@@ -560,7 +560,9 @@ export function EducationVideoManagementPage({
         ...processingIds.map((id) => `${formatTime()} · Pemrosesan aset selesai · ${id} · sistem`),
         ...entries,
       ].slice(0, 8));
-      setToast("Pemrosesan selesai. Aset berstatus siap tayang.");
+      if (view === "editorial" || isPrototype) {
+        setToast("Pemrosesan selesai. Aset berstatus siap tayang.");
+      }
     }, 1900);
     return () => {
       window.clearTimeout(updateProgress);
@@ -735,7 +737,7 @@ export function EducationVideoManagementPage({
       return;
     }
     if (BANNED_CLAIM.test(`${title} ${excerpt}`)) {
-      setEditorError("Teks menyiratkan hasil yang pasti. Gunakan deskripsi edukatif tanpa klaim keuntungan (BR-51).");
+      setEditorError("Teks menyiratkan hasil yang pasti. Gunakan deskripsi edukatif tanpa klaim keuntungan.");
       return;
     }
     if (!visibleTopics.some((topic) => topic.code === topicCode)) {
@@ -1361,7 +1363,7 @@ export function EducationVideoManagementPage({
             ? {
               icon: <Clock3 className="mx-auto h-8 w-8 text-[#F59E0B]" />,
               title: "Kuota Level 2 demo telah habis",
-              body: "Isi video tetap terkunci. Kuota dan waktu reset sebenarnya harus disediakan oleh PB-12.",
+              body: "Isi video tetap terkunci. Kuota dan waktu reset mengikuti status langganan Anda.",
               action: <button type="button" onClick={navigateToCatalog} className="mt-4 min-h-12 rounded-xl bg-white/15 px-4 text-sm font-semibold">Kembali ke katalog</button>,
             }
             : null;
@@ -1524,9 +1526,17 @@ export function EducationVideoManagementPage({
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-white p-4 text-sm leading-6 text-[#475569]">
               <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
               <p>
-                {isPrototype
-                  ? "Posisi tontonan dan completion dikelola PB-14. Integrasi tersebut belum tersedia; kemajuan Anda tidak disimpan oleh PB-10."
-                  : "Pustaka ini menampilkan koleksi video edukasi secara mandiri. Untuk belajar terstruktur beserta artikel, kuis, dan pencatatan progres unit, buka halaman Kurikulum Level 1–3."}
+                {isPrototype ? (
+                  "Posisi tontonan dan penyelesaian belajar tidak disimpan di halaman pustaka video prototipe ini."
+                ) : (
+                  <>
+                    Pustaka ini menampilkan koleksi video edukasi secara mandiri. Untuk belajar terstruktur beserta artikel, kuis, dan pencatatan progres unit, buka halaman{" "}
+                    <Link href="/foundation" className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]">
+                      Kurikulum Level 1–3
+                    </Link>
+                    .
+                  </>
+                )}
               </p>
             </div>
 
@@ -1554,14 +1564,14 @@ export function EducationVideoManagementPage({
               <section className="mt-7 rounded-2xl border border-[#E2E8F0] bg-white p-4" aria-labelledby="video-events-heading">
                 <div className="flex items-center gap-2">
                   <FileClock className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
-                  <h2 id="video-events-heading" className="font-heading text-[15px] font-semibold">Aktivitas pemutaran (event demo ke PB-14)</h2>
+                  <h2 id="video-events-heading" className="font-heading text-[15px] font-semibold">Aktivitas pemutaran (simulasi event)</h2>
                 </div>
                 {playbackEvents.length ? (
                   <ul className="mt-3 space-y-1 text-xs text-[#475569]">
                     {playbackEvents.map((event) => <li key={event.id} className="tabular-nums">{event.time} · {event.name} · posisi {formatDuration(event.position)}</li>)}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-xs leading-5 text-[#475569]">Belum ada event. Pada integrasi produksi, PB-10 mengirim event dan PB-14 menyimpan progres.</p>
+                  <p className="mt-2 text-xs leading-5 text-[#475569]">Belum ada aktivitas pemutaran tercatat pada sesi ini.</p>
                 )}
               </section>
             )}
@@ -1575,7 +1585,9 @@ export function EducationVideoManagementPage({
                 <div className="flex justify-between gap-3"><dt>Subtitle</dt><dd className="text-right text-[#0F172A]">{activeTextTrack ? activeTextTrack.languageCode === "id" ? "Bahasa Indonesia" : activeTextTrack.languageCode : "Belum tersedia"}</dd></div>
                 <div className="flex justify-between gap-3"><dt>Pemilik</dt><dd className="text-right text-[#0F172A]">{activeVideo.ownerName}</dd></div>
                 <div className="flex justify-between gap-3"><dt>Reviewer</dt><dd className="text-right text-[#0F172A]">{activeVersion.reviewerName ?? "Belum ditetapkan"}</dd></div>
-                <div className="flex justify-between gap-3"><dt>Status aset</dt><dd className="text-right text-[#0F172A]">{mediaLabels[activeVersion.mediaStatus]}</dd></div>
+                {(view === "editorial" || isPrototype) && (
+                  <div className="flex justify-between gap-3"><dt>Status aset</dt><dd className="text-right text-[#0F172A]">{mediaLabels[activeVersion.mediaStatus]}</dd></div>
+                )}
                 {activeVersion.sources.map((source) => (
                   <div key={source.title} className="border-t border-[#E2E8F0] pt-2">
                     <dt>Sumber</dt>
@@ -1758,7 +1770,7 @@ export function EducationVideoManagementPage({
         </div>
 
         <section className="mt-8 rounded-2xl border border-[#E2E8F0] bg-white p-4">
-          <h2 className="flex items-center gap-2 font-heading font-semibold"><FileClock className="h-4 w-4 text-[#0D9488]" /> Audit terbaru (simulasi PB-30)</h2>
+          <h2 className="flex items-center gap-2 font-heading font-semibold"><FileClock className="h-4 w-4 text-[#0D9488]" /> Audit terbaru (simulasi)</h2>
           {auditEntries.length ? (
             <ul className="mt-3 space-y-1 text-sm text-[#475569]">{auditEntries.map((entry, index) => <li key={`${entry}-${index}`}>{entry}</li>)}</ul>
           ) : (
@@ -1823,7 +1835,7 @@ export function EducationVideoManagementPage({
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="font-semibold">Topik (taksonomi PB-09)</span>
+                  <span className="font-semibold">Topik</span>
                   <select name="topicCode" defaultValue={editorValues.topicCode} className="mt-1 min-h-12 w-full rounded-lg border border-[#E2E8F0] bg-white px-3">
                     {visibleTopics.map((topic) => <option key={topic.code} value={topic.code}>{topic.name}</option>)}
                   </select>
@@ -1840,7 +1852,7 @@ export function EducationVideoManagementPage({
                   <input name="hasExternalMedia" type="checkbox" defaultChecked={editorValues.hasExternalMedia} className="h-5 w-5 accent-[#0D9488]" />
                   Video memakai media eksternal
                 </label>
-                <p className="text-xs leading-5 text-[#475569]">Jika dicentang, sumber HTTPS dan referensi hak penggunaan wajib diisi. Verifikasi aktual tetap menjadi tanggung jawab PB-30.</p>
+                <p className="text-xs leading-5 text-[#475569]">Jika dicentang, sumber HTTPS dan referensi hak penggunaan wajib diisi. Verifikasi aktual dilakukan oleh tim kepatuhan.</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="font-medium">Nama sumber</span>
@@ -1857,7 +1869,7 @@ export function EducationVideoManagementPage({
                 </label>
                 <label className="mt-2 flex min-h-12 items-center gap-2 text-xs leading-5 text-[#475569]">
                   <input name="sourceVerified" type="checkbox" defaultChecked={editorValues.sourceVerified} className="h-5 w-5 accent-[#0D9488]" />
-                  Hak penggunaan diperiksa (simulasi; verifikasi produksi wajib dilakukan PB-30)
+                  Hak penggunaan diperiksa (simulasi; verifikasi produksi oleh tim kepatuhan)
                 </label>
               </section>
               <section className="rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-4">
@@ -1871,13 +1883,13 @@ export function EducationVideoManagementPage({
                     <input name="sponsorName" defaultValue={editorValues.sponsorName} maxLength={180} className="mt-1 min-h-12 w-full rounded-lg border border-[#E2E8F0] px-3" />
                   </label>
                   <label className="block">
-                    <span className="font-medium">Referensi disclosure PB-30</span>
+                    <span className="font-medium">Referensi disclosure</span>
                     <input name="sponsorDisclosureReference" defaultValue={editorValues.sponsorDisclosureReference} maxLength={160} className="mt-1 min-h-12 w-full rounded-lg border border-[#E2E8F0] px-3" />
                   </label>
                 </div>
                 <label className="mt-2 flex min-h-12 items-center gap-2 text-xs leading-5 text-[#475569]">
                   <input name="sponsorDisclosureApproved" type="checkbox" defaultChecked={editorValues.sponsorDisclosureApproved} className="h-5 w-5 accent-[#0D9488]" />
-                  Disclosure disetujui (simulasi saja; status produksi wajib diverifikasi PB-30)
+                  Disclosure disetujui (simulasi; status produksi diverifikasi tim kepatuhan)
                 </label>
               </section>
               {editorError && <p className="rounded-lg border border-[#F59E0B]/40 bg-[#FFF9ED] px-3 py-2 text-sm text-[#854D0E]" role="alert">{editorError}</p>}

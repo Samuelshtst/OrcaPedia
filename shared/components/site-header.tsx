@@ -57,16 +57,20 @@ export function SiteHeader({
   const hasMobileMenu =
     navItems.length > 0 || Boolean(mobileExtraSlot) || showDefaultAuthCta;
 
+  const hasDashboardInNav = navItems.some((item) => item.href === "/dashboard");
+
   const defaultAuthNode = showDefaultAuthCta ? (
     isAuthenticated ? (
       <div className="flex items-center gap-2">
-        <Link
-          href="/dashboard"
-          className="hidden min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB] sm:inline-flex"
-        >
-          <LayoutDashboard className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
-          <span>Dashboard</span>
-        </Link>
+        {!hasDashboardInNav ? (
+          <Link
+            href="/dashboard"
+            className="hidden min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB] sm:inline-flex"
+          >
+            <LayoutDashboard className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+            <span>Dashboard</span>
+          </Link>
+        ) : null}
         <Link
           href="/akun"
           aria-label="Pengaturan Akun"

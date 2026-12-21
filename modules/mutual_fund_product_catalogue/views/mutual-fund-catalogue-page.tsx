@@ -416,7 +416,7 @@ export function MutualFundCataloguePage() {
       {/* Strip Kontrol Simulasi Prototipe (khusus DEMO) */}
       {dataMode === "DEMO" && (
         <DemoBanner
-          label="MODE DEMO / KONTROL SIMULASI PB-24"
+          label="MODE DEMO / KONTROL SIMULASI"
           description="Uji skenario gangguan layanan, kategori kosong, dan validasi produk."
         >
           <button
@@ -479,12 +479,20 @@ export function MutualFundCataloguePage() {
               <span className="hidden sm:inline">{authUser.fullName}</span>
             </Link>
           ) : (
-            <Link
-              href="/masuk"
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
-            >
-              Masuk
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/masuk"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
+              >
+                Masuk
+              </Link>
+              <Link
+                href="/daftar"
+                className="hidden min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0F766E] sm:inline-flex"
+              >
+                Daftar Gratis
+              </Link>
+            </div>
           )
         }
       />

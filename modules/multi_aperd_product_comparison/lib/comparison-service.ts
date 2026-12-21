@@ -102,7 +102,7 @@ export const COMPARISON_DISCLOSURES: ComparisonDisclosureDTO[] = [
 ];
 
 export const COMPARISON_METHODOLOGY_POINTS: string[] = [
-  "Daftar APERD dan status berasal dari data pemetaan terverifikasi (PB-27); kami tidak menebak ketersediaan.",
+  "Daftar APERD dan status berasal dari data pemetaan terverifikasi; kami tidak menebak ketersediaan.",
   "Urutan awal selalu A–Z berdasarkan nama APERD. Komisi, referral, atau sponsor tidak memengaruhi urutan atau tampilan.",
   "Angka hanya dapat diurutkan bila jenis biaya, satuan, mata uang, dasar hitung, dan masa berlakunya setara.",
   "Nilai kosong ditulis \"Belum disediakan\", tidak pernah diganti Rp0 atau perkiraan.",
@@ -1082,7 +1082,7 @@ export async function checkAperdHandoffEligibility(
     validUntil: pb27Check.validUntil,
     reasonCodes,
     handoffNotice: eligible
-      ? "Kelayakan terkonfirmasi. Persetujuan penerusan data dan tautan rujukan resmi diproses pada modul PB-29."
+      ? "Kelayakan terkonfirmasi. Persetujuan penerusan data dan tautan rujukan resmi diproses pada tahap perpindahan ke APERD berikutnya."
       : "APERD ini belum memenuhi syarat penerusan saat ini.",
   };
 }

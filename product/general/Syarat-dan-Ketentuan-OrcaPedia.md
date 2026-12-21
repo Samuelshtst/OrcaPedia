@@ -2,8 +2,6 @@
 
 **Terakhir diperbarui:** 21 Desember 2026
 
-> **Catatan penggunaan:** Dokumen ini adalah draf awal. Brand guideline OrcaPedia hanya menjelaskan identitas dan gambaran umum layanan, sehingga bagian bertanda `[Sesuaikan: ...]` perlu Anda lengkapi sesuai kondisi operasional, model bisnis, dan status perizinan OrcaPedia yang sebenarnya. Sebelum dipublikasikan, dokumen ini sebaiknya ditinjau oleh konsultan hukum, terutama terkait ketentuan OJK, pasar modal, dan perlindungan konsumen.
-
 ---
 
 ## 1. Pendahuluan
@@ -37,12 +35,12 @@ Ketentuan ini adalah dasar dari seluruh S&K. Konsekuensinya diuraikan pada Bagia
 
 1. OrcaPedia menyediakan **informasi dan edukasi**. OrcaPedia **tidak** menghimpun dana masyarakat, **tidak** menerima atau menyalurkan uang Pengguna, dan **bukan** penjual efek.
 2. Transaksi pembelian, penjualan, dan pengelolaan reksa dana dilakukan **di APERD pilihan Pengguna**, dan sepenuhnya tunduk pada ketentuan APERD serta Manajer Investasi terkait.
-3. Konten di OrcaPedia **bukan** nasihat investasi, rekomendasi untuk membeli atau menjual produk tertentu, nasihat pajak, maupun nasihat hukum yang bersifat personal. `[Sesuaikan: tegaskan status perizinan OrcaPedia, termasuk apakah terdaftar sebagai penyelenggara inovasi teknologi sektor keuangan atau perizinan lain yang relevan.]`
+3. Konten di OrcaPedia **bukan** nasihat investasi, rekomendasi untuk membeli atau menjual produk tertentu, nasihat pajak, maupun nasihat hukum yang bersifat personal. OrcaPedia beroperasi sebagai platform edukasi dan agregasi informasi reksa dana—bukan Manajer Investasi, bukan Agen Penjual Efek Reksa Dana (APERD), dan tidak menyelenggarakan transaksi efek maupun penghimpunan dana masyarakat.
 4. OrcaPedia tidak pernah menjanjikan keuntungan pasti dari produk apa pun.
 
 ## 5. Kelayakan dan Akun
 
-1. Anda harus cakap hukum menurut hukum yang berlaku. `[Sesuaikan: tetapkan usia minimum.]`
+1. Anda harus cakap hukum menurut hukum yang berlaku dan berusia **minimal 17 (tujuh belas) tahun** (memiliki kartu identitas resmi atau didampingi persetujuan orang tua/wali apabila berusia di bawah ketentuan tersebut).
 2. Sebagian konten dapat dibaca tanpa akun. Fitur tertentu, seperti menyimpan hasil profil risiko, mengikuti modul, atau memakai Orca FFS Lab, memerlukan akun.
 3. Anda wajib memberikan data yang **benar, akurat, dan terkini**, serta memperbaruinya bila berubah.
 4. Anda bertanggung jawab menjaga kerahasiaan kata sandi. Aktivitas melalui akun Anda dianggap sebagai tindakan Anda, kecuali Anda dapat membuktikan bahwa akses tersebut tidak sah dan telah Anda laporkan segera.
@@ -70,17 +68,17 @@ Simulasi adalah ilustrasi berdasarkan asumsi yang Anda masukkan. Simulasi **buka
 1. Kami menyandingkan informasi produk dari berbagai APERD berizin OJK secara netral untuk membantu Anda memahami perbedaan.
 2. Informasi bersumber dari APERD, Manajer Investasi, atau dokumen resmi, dengan **tanggal pembaruan** dan label sumber data yang ditampilkan bila tersedia.
 3. Keberadaan, urutan, atau tampilan suatu APERD bukan merupakan rekomendasi atau jaminan atas kualitas APERD atau produk tersebut.
-4. `[Sesuaikan: jelaskan secara terbuka apakah OrcaPedia menerima kompensasi, komisi, atau imbalan referral dari APERD, dan bagaimana hal itu tidak memengaruhi urutan atau penilaian yang ditampilkan.]`
+4. Apabila OrcaPedia menjalankan kerja sama rujukan (*referral*) atau sponsor edukasi dengan APERD maupun mitra institusi, setiap bentuk kompensasi komersial diungkapkan secara transparan dan **tidak memengaruhi** objektivitas data, kriteria perbandingan, maupun urutan produk organik. Konten bersponsor selalu diberi label yang jelas.
 
 ### 6.5 Sonar
 
 1. Sonar menampilkan pengingat edukatif, termasuk peringatan lembut berwarna *Warm Amber*, untuk membantu Anda mempertimbangkan risiko dan menjaga kebiasaan finansial yang sehat.
 2. Sonar **tidak** memberikan rekomendasi untuk membeli atau menjual produk tertentu.
-3. Sonar bersifat membantu. `[Sesuaikan: jelaskan apakah pengingat Sonar dapat diabaikan atau dimatikan oleh Pengguna.]`
+3. Sonar bersifat membantu sebagai alat refleksi edukatif; Pengguna dapat menutup atau mengabaikan pengingat tersebut dan tetap memegang kendali penuh atas keputusan belajar maupun langkah finansialnya.
 
 ### 6.6 Level akun dan kuota
 
-Fitur tertentu dapat dibatasi oleh kuota penggunaan berdasarkan level akun, misalnya Level 1 dan Level 2. Informasi kuota dan sisa kuota ditampilkan di dalam Layanan. `[Sesuaikan: jelaskan rincian level, jenis fitur yang berkuota, periode reset, dan apakah ada biaya.]`
+Fitur tertentu dibatasi oleh kuota atau hak akses berdasarkan paket akun: **Free** (Rp0/bulan — Level 1 tanpa batas, Level 2 maksimal 3 unit per jendela 5 jam), **Basic** (Rp5.000/bulan — Level 1–2 tanpa batas kuota), **Plus** (Rp15.000/bulan — hak Basic, 3 kredit konten Level 3/bulan tanpa akumulasi, dan 3 sesi Orca FFS Lab/bulan), serta **Premium** (Rp30.000/bulan — akses penuh Level 1–3, Orca FFS Lab, simulasi lanjutan, dan Sonar Premium Insight). Seluruh paket berbayar berlaku per 1 bulan kalender dengan **perpanjangan manual tanpa auto-debit otomatis**. Konten Level 3 yang dibeli secara satuan tersimpan permanen di **My Library** dan tidak ikut kedaluwarsa saat langganan berakhir.
 
 ## 7. Informasi Produk dan Sumber Data
 
@@ -168,9 +166,9 @@ OrcaPedia tidak bertanggung jawab atas keterlambatan atau kegagalan pelaksanaan 
 
 ## 17. Pengaduan dan Penyelesaian Sengketa
 
-1. **Pengaduan.** Sampaikan pengaduan atau pertanyaan melalui kontak pada Bagian 21. Kami akan menanggapi dan menindaklanjutinya dalam jangka waktu yang wajar. `[Sesuaikan: cantumkan target waktu penyelesaian pengaduan.]`
+1. **Pengaduan.** Sampaikan pengaduan atau pertanyaan melalui kontak pada Bagian 21. Kami menanggapi dan menindaklanjuti pengaduan layanan dalam jangka waktu maksimal **14 (empat belas) hari kerja** sejak informasi pengaduan diterima secara lengkap.
 2. **Musyawarah.** Perselisihan diupayakan diselesaikan terlebih dahulu secara musyawarah untuk mufakat.
-3. **Jalur lanjutan.** Bila musyawarah tidak berhasil, para pihak dapat menempuh penyelesaian melalui `[Sesuaikan: Pengadilan Negeri ... / BANI / lembaga alternatif penyelesaian sengketa sektor jasa keuangan yang berwenang]`.
+3. **Jalur lanjutan.** Bila musyawarah tidak berhasil, para pihak dapat menempuh penyelesaian melalui **Pengadilan Negeri Depok** atau **Lembaga Alternatif Penyelesaian Sengketa Sektor Jasa Keuangan (LAPS SJK)** sesuai ketentuan yang berlaku.
 4. Hak Anda untuk mengadukan masalah kepada otoritas yang berwenang tetap berlaku.
 
 ## 18. Hukum yang Berlaku
@@ -192,10 +190,10 @@ S&K ini diatur dan ditafsirkan berdasarkan hukum Republik Indonesia.
 
 ## 21. Hubungi Kami
 
-**OrcaPedia**
-Email: `[Sesuaikan: alamat email resmi berdomain @orcapedia.id]`
-Situs web: `[Sesuaikan: alamat situs OrcaPedia]`
-Alamat: `[Sesuaikan: alamat operasional dan jam layanan]`
+**Tim Pengelola OrcaPedia**
+Email: `samuelsitompul107@gmail.com`
+Situs web: `https://orca-pedia.vercel.app`
+Alamat & jam layanan: Depok, Indonesia · Senin–Jumat, 09.00–17.00 WIB
 
 ---
 

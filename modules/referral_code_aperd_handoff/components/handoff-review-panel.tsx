@@ -53,7 +53,11 @@ export function HandoffReviewPanel({
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white tabular-nums">
               1
             </span>
-            <span>Situs atau aplikasi APERD terbuka di tab baru.</span>
+            <span>
+              {session.environment === "LIVE"
+                ? "Situs atau aplikasi APERD terbuka di tab baru."
+                : "Ringkasan tautan rujukan simulasi ditampilkan di halaman ini (tanpa mengalihkan ke situs eksternal nyata)."}
+            </span>
           </li>
           <li className="flex gap-2.5">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-white tabular-nums">

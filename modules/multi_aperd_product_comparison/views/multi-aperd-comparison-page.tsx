@@ -18,7 +18,7 @@ import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { SiteHeader } from "@/shared/components/site-header";
-import { useAuthStatus } from "@/shared/lib/use-auth-status";
+import { useAuthSession } from "@/shared/lib/use-auth-status";
 import type {
   ComparisonProviderRowDTO,
   ComparisonSortCode,
@@ -62,7 +62,8 @@ export function MultiAperdComparisonPage({
   backHref?: string;
 }) {
   const router = useRouter();
-  const isAuthenticated = useAuthStatus();
+  const auth = useAuthSession();
+  const isAuthenticated = auth.authenticated;
 
   const [prototypeMode, setPrototypeMode] = useState(false);
   const [protoScenario, setProtoScenario] =
@@ -253,7 +254,7 @@ export function MultiAperdComparisonPage({
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <span>Terdaftar</span>
+              <span>{auth.user?.fullName ?? "Akun Saya"}</span>
             </Link>
           ) : (
             <div className="flex items-center gap-2">

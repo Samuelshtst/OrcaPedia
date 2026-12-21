@@ -444,7 +444,7 @@ export function RegistrationPage() {
                 <div>
                   <label htmlFor="contact" className="mb-1.5 block text-sm font-medium">Email atau nomor HP</label>
                   <div className="relative">
-                    <input id="contact" value={contact} onChange={(event) => setContact(event.target.value)} aria-invalid={Boolean(errors.contact)} aria-describedby="contact-help contact-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-24 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
+                    <input id="contact" name="contact" autoComplete="username" value={contact} onChange={(event) => setContact(event.target.value)} aria-invalid={Boolean(errors.contact)} aria-describedby="contact-help contact-error" className="min-h-12 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 pr-24 text-[15px] focus:border-[#0D9488] focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25" />
                     {contactType && <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md bg-[#E2E8F0] px-2 py-1 text-xs font-medium">{contactType}</span>}
                   </div>
                   <p id="contact-help" className="mt-1.5 text-xs text-[#475569]">Gunakan salah satu. Kode verifikasi dikirim ke sini.</p>

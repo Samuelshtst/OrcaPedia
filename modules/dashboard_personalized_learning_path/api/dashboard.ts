@@ -32,7 +32,7 @@ export async function assignLearningPathForUser(
   });
 
   // Match readiness spesifik terlebih dahulu, lalu fallback
-  let chosen =
+  const chosen =
     templates.find(
       (t) =>
         t.targetReadinessStatusCode &&

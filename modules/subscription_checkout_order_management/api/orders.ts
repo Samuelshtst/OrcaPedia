@@ -13,7 +13,7 @@ const createOrderSchema = z.object({
   packageVersionId: z.string().uuid().optional(),
   purchaseOfferVersionId: z.string().uuid().optional(),
   idempotencyKey: z.string().min(6).max(100),
-  termsVersion: z.string().default("S&K-ORCA-v1.3"),
+  termsVersion: z.string().default("S&K-ORCA-v1.0"),
 });
 
 const transitionOrderSchema = z.object({

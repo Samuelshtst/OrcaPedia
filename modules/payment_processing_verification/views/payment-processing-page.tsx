@@ -212,19 +212,19 @@ export function PaymentProcessingPage() {
           subscriptionAction: "NEW",
           packageVersionId,
           idempotencyKey: `pb17-quick-${Date.now()}`,
-          termsVersion: "S&K-ORCA-v1.3",
+          termsVersion: "S&K-ORCA-v1.0",
         }),
       });
       const orderData = await orderRes.json();
       if (orderData.ok && orderData.order?.id) {
-        showToast(`Pesanan ${orderData.order.orderNumber} dibuat oleh PB-17.`);
+        showToast(`Pesanan ${orderData.order.orderNumber} berhasil dibuat.`);
         setForceMethodSelect(false);
         await fetchContext(orderData.order.id);
       } else {
         showToast(orderData.message ?? "Gagal membuat pesanan simulasi.");
       }
     } catch {
-      showToast("Terjadi gangguan saat menghubungi layanan pesanan PB-17.");
+      showToast("Terjadi gangguan saat menghubungi layanan pesanan.");
     } finally {
       setIsCreatingDemoOrder(false);
     }
@@ -558,7 +558,7 @@ export function PaymentProcessingPage() {
             </h1>
             <p className="mt-2 text-sm text-[#475569]">
               {isPrototype
-                ? "Pembuatan pesanan dilakukan melalui layanan Checkout (PB-17). Pilih paket langganan terlebih dahulu atau buat pesanan simulasi cepat di bawah ini."
+                ? "Pembuatan pesanan dilakukan melalui layanan Checkout. Pilih paket langganan terlebih dahulu atau buat pesanan simulasi cepat di bawah ini."
                 : "Pilih paket langganan terlebih dahulu untuk melanjutkan ke halaman pembayaran."}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -586,7 +586,7 @@ export function PaymentProcessingPage() {
                 href="/checkout"
                 className="inline-flex min-h-[48px] items-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-slate-50"
               >
-                {isPrototype ? "Buka Checkout PB-17" : "Lihat Pesanan"}
+                {isPrototype ? "Buka Checkout" : "Lihat Pesanan"}
               </Link>
             </div>
           </div>

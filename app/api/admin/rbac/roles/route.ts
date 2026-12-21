@@ -9,6 +9,8 @@ import {
   ROLE_LABELS,
 } from "@/modules/admin_partnership_compliance_system_management/lib/rbac";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: Request) {
   const auth = await resolveAdminRoleForRequest(req);
   if (!auth.ok) return NextResponse.json({ ok: false, message: auth.message }, { status: auth.status });

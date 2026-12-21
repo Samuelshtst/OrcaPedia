@@ -1,4 +1,6 @@
-import { AdminConsolePage } from "@/modules/admin_partnership_compliance_system_management/views/admin-console-page";
+import { AdminConsoleGate } from "@/modules/admin_partnership_compliance_system_management/views/admin-console-gate";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Konsol Admin — OrcaPedia",
@@ -7,5 +9,5 @@ export const metadata = {
 };
 
 export default function AdminPage() {
-  return <AdminConsolePage />;
+  return <AdminConsoleGate />;
 }

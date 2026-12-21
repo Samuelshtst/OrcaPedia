@@ -67,6 +67,12 @@ function computePresetDates(
       end.getUTCDate()
     )
   );
+  // Pastikan preset tahunan selalu dimulai pada hari kerja <= tanggal target agar selisih >= 365 hari bursa
+  if (preset === "1T" || preset === "2T" || preset === "3T") {
+    const day = start.getUTCDay();
+    if (day === 0) start.setUTCDate(start.getUTCDate() - 2);
+    else if (day === 6) start.setUTCDate(start.getUTCDate() - 1);
+  }
   return { start: start.toISOString().slice(0, 10), end: asOf };
 }
 
@@ -95,7 +101,7 @@ export function FfsAnalysisPage() {
   // T1: Performance & Risk state
   const [perfProductId, setPerfProductId] = useState("prod-sim-rdpt-samudra");
   const [perfPreset, setPerfPreset] = useState("1T");
-  const [perfStart, setPerfStart] = useState("2025-11-30");
+  const [perfStart, setPerfStart] = useState("2025-11-28");
   const [perfEnd, setPerfEnd] = useState("2026-11-30");
   const [perfPartialGap, setPerfPartialGap] = useState(false);
   const [perfLoading, setPerfLoading] = useState(false);
@@ -105,9 +111,9 @@ export function FfsAnalysisPage() {
 
   // T2: Comparison state
   const [cmpIds, setCmpIds] = useState<string[]>([
-    "prod-sim-rdpt-samudra",
-    "prod-sim-campuran-arunika",
-    "prod-sim-saham-dwipa",
+    "PRD-0004-SIM",
+    "PRD-0007-SIM",
+    "PRD-0010-SIM",
   ]);
   const [cmpSort, setCmpSort] = useState<"name" | "expense_ratio" | "aum">(
     "name"
@@ -141,7 +147,7 @@ export function FfsAnalysisPage() {
   );
 
   // T5: Sonar Guard state
-  const [sngProductId, setSngProductId] = useState("prod-sim-campuran-arunika");
+  const [sngProductId, setSngProductId] = useState("PRD-0007-SIM");
   const [sngShock, setSngShock] = useState(-20);
   const [sngHorizon, setSngHorizon] = useState(12);
   const [sngYieldOn, setSngYieldOn] = useState(false);
@@ -465,8 +471,8 @@ export function FfsAnalysisPage() {
           description={
             <>
               Seluruh produk, NAB, FFS, dan konten pada halaman ini adalah data
-              simulasi, bukan produk atau kinerja nyata. Environment:{" "}
-              <strong>{ctx?.environment ?? "DEMO"}</strong>.
+              simulasi, bukan produk atau kinerja nyata. Lingkungan:{" "}
+              <strong>{ctx?.environment === "DEMO" || !ctx?.environment ? "Demo" : ctx.environment}</strong>.
             </>
           }
         />

@@ -49,20 +49,20 @@ export const CURATED_MONTHLY_RADAR_ITEMS: MonthlyRadarItemDTO[] = [
     category: "PERUBAHAN_FFS",
     categoryLabel: "Perubahan FFS",
     title:
-      "RDPT Samudra Obligasi: pembaruan laporan FFS November 2026 (NAB Rp1.612,77 · AUM Rp3,41 T)",
+      "Sim Pendapatan Tetap Negara: pembaruan laporan FFS November 2026 (data lengkap & terpublikasi)",
     verifiedDate: "2026-11-30",
-    sourceLabel: "Snapshot FFS PUBLISHED terverifikasi (simulasi)",
-    relatedProductId: "prod-sim-rdpt-samudra",
+    sourceLabel: "Snapshot FFS terbit & terverifikasi (simulasi)",
+    relatedProductId: "PRD-0004-SIM",
   },
   {
     id: "radar-2026-11-campuran",
     category: "PERUBAHAN_FFS",
     categoryLabel: "Perubahan FFS",
     title:
-      "RD Campuran Arunika Seimbang: laporan FFS Oktober 2026 berstatus Parsial (sebagian komponen belum tersedia)",
-    verifiedDate: "2026-10-31",
-    sourceLabel: "Snapshot FFS PUBLISHED terverifikasi (simulasi)",
-    relatedProductId: "prod-sim-campuran-arunika",
+      "Sim Campuran Seimbang: pembaruan laporan FFS November 2026 (alokasi aset & top holdings diperbarui)",
+    verifiedDate: "2026-11-30",
+    sourceLabel: "Snapshot FFS terbit & terverifikasi (simulasi)",
+    relatedProductId: "PRD-0007-SIM",
   },
   {
     id: "radar-2026-11-aperd-promo",

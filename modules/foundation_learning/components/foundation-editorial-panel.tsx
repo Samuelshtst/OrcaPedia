@@ -221,7 +221,7 @@ const INITIAL_UNITS: EditorialUnit[] = [
 
 const REVIEW_RUBRICS = [
   "Akurasi konsep dasar reksa dana & ekosistem (MI, Bank Kustodian, APERD)",
-  "Bebas klaim keuntungan pasti atau instruksi jual/beli (BR-51)",
+  "Bebas klaim keuntungan pasti atau instruksi jual/beli",
   "Bahasa ramah pemula dan bebas jargon tanpa penjelasan",
   "Seluruh media valid (Level 1, tayang, dan aset video siap putar)",
 ];

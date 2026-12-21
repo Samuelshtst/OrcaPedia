@@ -44,7 +44,7 @@ export async function handleGetLevel2Quota() {
 
   const subSnap = await getActiveSubscriptionSnapshot({ userId: ctx.user.id, now });
   const unlimited = subSnap.level2Unlimited;
-  const [activeWindow, level2Units, progressRows] = await Promise.all([
+  const [activeWindow, level2Units, progressRows, activeAssignment] = await Promise.all([
     prisma.learningLevel2QuotaWindow.findFirst({
       where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
       include: {
@@ -74,9 +74,27 @@ export async function handleGetLevel2Quota() {
         },
       },
     }),
+    prisma.userLearningPathAssignment.findFirst({
+      where: { userId: ctx.user.id, assignmentStatus: "ACTIVE" },
+      orderBy: { assignedAt: "desc" },
+      include: {
+        template: {
+          include: {
+            items: {
+              include: { learningUnit: { select: { slug: true, levelCode: true } } },
+            },
+          },
+        },
+      },
+    }),
   ]);
 
   const progressBySlug = buildUnitProgressBySlug(progressRows);
+  const learningPathUnitSlugs = activeAssignment
+    ? activeAssignment.template.items
+        .filter((it) => it.learningUnit.levelCode === "LEVEL_2")
+        .map((it) => it.learningUnit.slug)
+    : ["membaca-fund-fact-sheet-bagian-utamanya", "membaca-nab-aum-expense-ratio"];
   const consumedUnitIds = activeWindow?.consumptions.map((c) => c.learningUnitId) ?? [];
   const consumedUnitSlugs =
     activeWindow?.consumptions.map((c) => c.learningUnit.slug) ?? [];
@@ -95,6 +113,7 @@ export async function handleGetLevel2Quota() {
     consumedUnitIds,
     consumedUnitSlugs,
     units: level2Units,
+    learningPathUnitSlugs,
     progressBySlug,
     windowExpiresAt: activeWindow?.windowExpiresAt?.toISOString() ?? null,
   });

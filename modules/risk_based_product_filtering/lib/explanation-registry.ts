@@ -138,7 +138,7 @@ export function formatReadinessLabel(statusCode: string | null): {
     return { label: "Belum Siap Berinvestasi", isNotReady: true };
   }
   if (upper.includes("SIAP")) {
-    return { label: "Siap Melanjutkan Belajar", isNotReady: false };
+    return { label: "Siap Mengevaluasi Produk", isNotReady: false };
   }
   return { label: statusCode, isNotReady: false };
 }

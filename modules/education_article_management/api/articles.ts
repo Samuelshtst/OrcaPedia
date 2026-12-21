@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession, hasRole } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { buildUnitProgressBySlug } from "@/shared/lib/learning-progress";
 import { resolveEducationAccessContext } from "@/modules/education_article_management/lib/education-access";
 import { resolveLevel3UnlockReason } from "@/modules/education_article_management/types/education-access";
 
@@ -25,7 +26,8 @@ export async function handleListArticles(req: Request) {
   const level = searchParams.get("level");
   const topicSlug = searchParams.get("topic");
 
-  const [{ accessContext, purchasedUnitIds }, articles] = await Promise.all([
+  const [session, { accessContext, purchasedUnitIds }, articles] = await Promise.all([
+    getCurrentSession(),
     resolveEducationAccessContext(),
     prisma.educationArticle.findMany({
       where: {
@@ -133,7 +135,20 @@ export async function handleListArticles(req: Request) {
     })
     .filter(Boolean);
 
-  return NextResponse.json({ ok: true, accessContext, items });
+  const progressRows = session
+    ? await prisma.userLearningUnitProgress.findMany({
+        where: { userId: session.user.id },
+        orderBy: { lastActivityAt: "desc" },
+        include: {
+          learningUnit: {
+            select: { slug: true, currentPublishedVersionId: true },
+          },
+        },
+      })
+    : [];
+  const progressBySlug = buildUnitProgressBySlug(progressRows);
+
+  return NextResponse.json({ ok: true, accessContext, progressBySlug, items });
 }
 
 export async function handleCreateArticleDraft(req: Request) {

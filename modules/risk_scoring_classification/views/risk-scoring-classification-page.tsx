@@ -591,7 +591,7 @@ export function RiskScoringClassificationPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-heading text-lg font-bold">{primaryRuleSet?.ruleSetCode ?? "RS-1.0"}</h2>
-                    <p className="mt-1 text-xs text-[#475569] tabular-nums">RISK_PROFILE · v{primaryRuleSet?.version ?? 1}</p>
+                    <p className="mt-1 text-xs text-[#475569] tabular-nums">Penilaian Profil Risiko · Versi {primaryRuleSet?.version ?? 1}</p>
                   </div>
                   <span className="rounded-full bg-[#F59E0B]/15 px-3 py-1 text-xs font-semibold text-[#92400E]">
                     {primaryRuleSet?.status ?? "UNDER_REVIEW"}

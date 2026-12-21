@@ -89,6 +89,34 @@ export function HandoffResultPanel({
           </div>
         </div>
 
+        {redirectResult && (
+          <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-white p-4 text-xs">
+            <p className="font-semibold text-[#0F172A]">
+              {redirectResult.isDemoSimulated
+                ? "Pratinjau Tautan Rujukan Simulasi (Mode Demo)"
+                : "Tautan Resmi Mitra APERD"}
+            </p>
+            <p className="mt-1 break-all font-mono text-[#475569]">
+              {redirectResult.redirectUrl}
+            </p>
+            {redirectResult.isDemoSimulated ? (
+              <p className="mt-1.5 text-[#64748B]">
+                Mode demo tidak membuka situs pihak ketiga nyata. Pada mode live, tombol lanjut akan membuka halaman resmi {session.aperd.shortName} di tab baru.
+              </p>
+            ) : (
+              <a
+                href={redirectResult.redirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E]"
+              >
+                <span>Buka {session.aperd.shortName} di tab baru</span>
+                <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
+
         {redirectResult?.fallbackUrl && (
           <p className="mt-4 rounded-xl border border-[#E2E8F0] bg-white p-3 text-xs text-[#475569]">
             Jika aplikasi {session.aperd.shortName} belum terpasang, tautan

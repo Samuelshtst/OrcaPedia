@@ -9,7 +9,7 @@
  
 ## Konteks umum (baca dulu)
 - `product/general/prd.md`
-- `product/general/brand-guideline-orcapedia.md`
+- `product/general/brand_guideline_orcapedia.md`
 - `product/general/tech-stack.md`
 - `product/general/persona.md`
 

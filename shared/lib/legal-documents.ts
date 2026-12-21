@@ -38,7 +38,7 @@ const LEGAL_DOC_META: Record<LegalDocKey, LegalDocMeta> = {
   faq: {
     key: "faq",
     tabLabel: "FAQ",
-    title: "FAQ Brand Guidelines OrcaPedia",
+    title: "FAQ Pengguna OrcaPedia",
   },
 };
 
@@ -68,7 +68,7 @@ function getLegalDocAbsolutePath(key: LegalDocKey): string {
         process.cwd(),
         "product",
         "general",
-        "FAQ-OrcaPedia-Brand-Guidelines.md"
+        "FAQ-OrcaPedia-Pengguna.md"
       );
   }
 }
@@ -82,12 +82,17 @@ export async function readLegalDocument(
   const raw = await readFile(filePath, "utf8");
   const markdown = raw.replace(/\r\n/g, "\n");
   const updatedMatch = markdown.match(/^\*\*Terakhir diperbarui:\*\*\s*(.+)$/m);
+  const cleanedMarkdown = markdown
+    .replace(/^#\s+.+\n+/, "")
+    .replace(/^\*\*Terakhir diperbarui:\*\*\s*.+\n*/m, "")
+    .replace(/^---\s*\n+/, "")
+    .trimStart();
   return {
     key: meta.key,
     tabLabel: meta.tabLabel,
     title: meta.title,
     updatedAt: updatedMatch ? updatedMatch[1].trim() : null,
-    markdown,
+    markdown: cleanedMarkdown,
   };
 }
 

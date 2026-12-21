@@ -10,6 +10,8 @@ import {
 } from "@/modules/admin_partnership_compliance_system_management/lib/rbac";
 import { auditQuerySchema } from "@/modules/admin_partnership_compliance_system_management/schemas/admin";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: Request) {
   const auth = await resolveAdminRoleForRequest(req);
   if (!auth.ok) return NextResponse.json({ ok: false, message: auth.message }, { status: auth.status });

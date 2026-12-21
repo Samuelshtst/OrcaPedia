@@ -109,7 +109,7 @@ export const FFS_COMPONENT_EXPLANATIONS: Record<
     howToRead:
       "Baca setiap angka bersama periode dan tanggal datanya. Kami tidak menghitung ulang.",
     limitation:
-      "Kinerja masa lalu tidak menjamin kinerja masa depan. Analisis lanjutan ada di PB-23, bukan di Explorer.",
+      "Kinerja masa lalu tidak menjamin kinerja masa depan. Analisis lanjutan tersedia pada halaman Analisis & Simulasi FFS Lab, bukan di Explorer.",
     defaultPageNumber: 3,
     disclaimer: FFS_COMPONENT_DISCLAIMER,
   },

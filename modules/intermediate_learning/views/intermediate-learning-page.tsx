@@ -135,6 +135,7 @@ export function IntermediateLearningPage() {
   const [plan, setPlan] = useState<LearningPlan>("FREE");
   const [condition, setCondition] = useState<LearningServiceCondition>("normal");
   const [dbUnitIdBySlug, setDbUnitIdBySlug] = useState<Record<string, string>>({});
+  const [learningPathUnitSlugs, setLearningPathUnitSlugs] = useState<string[] | null>(null);
   const [progressBySlug, setProgressBySlug] = useState<
     Record<string, { status: string; progressPercent: number }>
   >({});
@@ -203,6 +204,7 @@ export function IntermediateLearningPage() {
       consumedUnitIds?: string[];
       consumedUnitSlugs?: string[];
       units?: Array<{ id: string; slug: string; unitCode: string }>;
+      learningPathUnitSlugs?: string[];
       progressBySlug?: Record<string, { status: string; progressPercent: number }>;
       windowExpiresAt?: string | null;
     };
@@ -218,6 +220,9 @@ export function IntermediateLearningPage() {
         }
       }
       setDbUnitIdBySlug(unitMap);
+      if (Array.isArray(qData.learningPathUnitSlugs)) {
+        setLearningPathUnitSlugs(qData.learningPathUnitSlugs);
+      }
       setProgressBySlug(qData.progressBySlug ?? {});
 
       const matchedBySlug = Array.isArray(qData.consumedUnitSlugs)
@@ -315,7 +320,15 @@ export function IntermediateLearningPage() {
         // Fallback ke sessionStorage lokal bila jaringan gagal
       }
 
-      if (!cancelled) applyLocalFallback();
+      if (!cancelled) {
+        if (isPrototype) {
+          applyLocalFallback();
+        } else {
+          setQuotaError("Koneksi ke layanan kuota sementara terganggu. Muat ulang halaman untuk mencoba kembali.");
+          setQuotaReady(true);
+          setSessionReady(true);
+        }
+      }
     };
 
     void syncFromDb();
@@ -417,14 +430,24 @@ export function IntermediateLearningPage() {
     [progressBySlug],
   );
 
+  const isInActiveLearningPath = (unit: IntermediateLearningUnit) => {
+    if (!isPrototype && learningPathUnitSlugs !== null) {
+      return Boolean(unit.slug && learningPathUnitSlugs.includes(unit.slug));
+    }
+    return unit.inLearningPath;
+  };
+
   const visibleUnits = useMemo(
     () =>
       intermediateLearningUnits.filter(
         (unit) =>
           (topicFilter === "all" || unit.topic === topicFilter) &&
-          (!learningPathOnly || unit.inLearningPath),
+          (!learningPathOnly ||
+            (!isPrototype && learningPathUnitSlugs !== null
+              ? Boolean(unit.slug && learningPathUnitSlugs.includes(unit.slug))
+              : unit.inLearningPath)),
       ),
-    [learningPathOnly, topicFilter],
+    [isPrototype, learningPathOnly, learningPathUnitSlugs, topicFilter],
   );
 
   const saveQuota = (nextQuota: Level2QuotaState) => {
@@ -704,7 +727,7 @@ export function IntermediateLearningPage() {
         )}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section className="order-2 lg:order-1" aria-label="Katalog unit Level 2">
+          <section className="order-2 min-w-0 lg:order-1" aria-label="Katalog unit Level 2">
             {condition === "entitlement-pending" && (
               <div role="status" className="mb-4 flex gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm text-[#475569]">
                 <CircleAlert className="h-5 w-5 shrink-0 text-[#92400E]" />
@@ -732,8 +755,8 @@ export function IntermediateLearningPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex max-w-full gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter topik">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+              <div className="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto pb-1 sm:w-auto" role="group" aria-label="Filter topik">
                 <button
                   type="button"
                   aria-pressed={topicFilter === "all"}
@@ -786,7 +809,7 @@ export function IntermediateLearningPage() {
                   <article key={unit.id} className="flex min-h-[280px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#80CBC4]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#475569]">{getTopicLabel(unit.topic)}</span>
-                      {unit.inLearningPath && (
+                      {isInActiveLearningPath(unit) && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/25 px-2.5 py-1 text-xs font-semibold text-[#0F172A]">
                           <Route className="h-3.5 w-3.5" /> Jalur belajar Anda
                         </span>

@@ -15,7 +15,7 @@ export const foundationUnits: FoundationUnit[] = [
     title: "Pengertian dan tujuan reksa dana",
     summary: "Memahami reksa dana sebagai wadah pengelolaan investasi kolektif.",
     objectives: ["Menjelaskan pengertian reksa dana", "Mengidentifikasi tujuan dan manfaat edukasi reksa dana"],
-    format: "ARTICLE_VIDEO", durationMinutes: 8, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
+    format: "ARTICLE_VIDEO", durationMinutes: 4, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
     media: [
       { type: "ARTICLE", title: "Reksa dana dalam bahasa sederhana", durationMinutes: 4, body: [
         "Reksa dana menghimpun dana dari banyak pemodal untuk dikelola dalam portofolio efek oleh Manajer Investasi.",
@@ -135,7 +135,7 @@ export const foundationUnits: FoundationUnit[] = [
     title: "Kesiapan Finansial & Membangun Dana Darurat",
     summary: "Mengapa kesiapan finansial dinilai terpisah dari profil risiko dan bagaimana menyusun prioritas dana darurat.",
     objectives: ["Membedakan profil risiko dengan status kesiapan finansial", "Mengetahui fungsi dana darurat sebelum menempatkan dana pada instrumen berfluktuasi"],
-    format: "ARTICLE_VIDEO", durationMinutes: 8, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
+    format: "ARTICLE_VIDEO", durationMinutes: 4, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
     media: [
       { type: "ARTICLE", title: "Membangun kesiapan terlebih dahulu", durationMinutes: 4, body: [
         "Memiliki profil risiko Agresif bukan berarti Anda otomatis siap berinvestasi hari ini. Jika dana darurat belum terbentuk atau arus kas bulanan masih defisit, kebutuhan mendadak dapat memaksa pencairan investasi saat pasar sedang turun.",

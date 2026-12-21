@@ -16,7 +16,7 @@ export const PB17_ORDERS_STORAGE_KEY = "orcapedia-pb17-orders-v1";
 export const PB15_HANDOFF_STORAGE_KEY = "orcapedia-demo-package-handoff";
 export const PB16_HANDOFF_STORAGE_KEY = "orcapedia-demo-content-handoff";
 export const PB17_DEMO_USER_ID = "sim-user-nadia-001";
-export const PB17_TERMS_VERSION = "S&K-ORCA-v1.3";
+export const PB17_TERMS_VERSION = "S&K-ORCA-v1.0";
 
 const EDUCATION_DISCLAIMER =
   "Pembayaran ini hanya untuk layanan edukasi OrcaPedia, bukan pembelian unit penyertaan reksa dana. OrcaPedia tidak menghimpun atau menyimpan dana investasi.";
@@ -35,7 +35,7 @@ export const CHECKOUT_SCENARIOS: Record<CheckoutScenarioKey, CheckoutOfferScenar
     name: "Paket Plus",
     subtitle: "Untuk pembelajar yang ingin lanjut ke analisis FFS dan kredit Level 3.",
     priceAmount: 15000,
-    periodLabel: "30 hari",
+    periodLabel: "1 bulan kalender",
     currentUserPlan: "Free",
     versionLabel: "PKG-PLUS v1",
     packageVersionId: "pkg-ver-plus-v1",
@@ -49,7 +49,7 @@ export const CHECKOUT_SCENARIOS: Record<CheckoutScenarioKey, CheckoutOfferScenar
       "Advanced Simulation terbatas & kuis Level 1–3",
     ],
     contextNote:
-      "Masa aktif 30 hari sejak pembayaran terverifikasi dan aktivasi dikonfirmasi. Perpanjangan dilakukan manual — tidak ada auto-debit.",
+      "Masa aktif 1 bulan kalender sejak pembayaran terverifikasi dan aktivasi dikonfirmasi. Perpanjangan dilakukan manual — tidak ada auto-debit.",
     accessScope: "SUBSCRIPTION_PERIOD",
   },
   renewal: {
@@ -61,7 +61,7 @@ export const CHECKOUT_SCENARIOS: Record<CheckoutScenarioKey, CheckoutOfferScenar
     name: "Paket Basic",
     subtitle: "Perpanjangan manual untuk masa aktif 30 hari berikutnya.",
     priceAmount: 5000,
-    periodLabel: "30 hari",
+    periodLabel: "1 bulan kalender",
     currentUserPlan: "Basic",
     versionLabel: "PKG-BASIC v1",
     packageVersionId: "pkg-ver-basic-v1",
@@ -87,7 +87,7 @@ export const CHECKOUT_SCENARIOS: Record<CheckoutScenarioKey, CheckoutOfferScenar
     name: "Paket Plus",
     subtitle: "Upgrade dari Basic ke Plus untuk kredit Level 3 dan Orca FFS Lab.",
     priceAmount: 15000,
-    periodLabel: "30 hari",
+    periodLabel: "1 bulan kalender",
     currentUserPlan: "Basic",
     versionLabel: "PKG-PLUS v1",
     packageVersionId: "pkg-ver-plus-v1",
@@ -823,7 +823,7 @@ export function resolveHandoffScenario(): CheckoutOfferScenario | null {
           subtitle: "Akses penuh Level 1–3, Orca FFS Lab, dan Sonar Premium Insight.",
           priceAmount:
             typeof parsed.priceAmount === "number" ? parsed.priceAmount : 30000,
-          periodLabel: "30 hari",
+          periodLabel: "1 bulan kalender",
           currentUserPlan: parsed.currentUserPlan ?? "Free",
           versionLabel: versionLabel ?? "PKG-PREMIUM v1",
           packageVersionId: parsed.packageVersionId ?? "pkg-ver-premium-v1",

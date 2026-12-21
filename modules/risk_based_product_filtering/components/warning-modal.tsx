@@ -71,7 +71,10 @@ export function WarningModal({
           Label risiko dari sumber untuk{" "}
           <strong>{productName ?? "produk ini"}</strong> adalah{" "}
           <strong>&ldquo;{detail.sourceLabelText}&rdquo;</strong> (skema{" "}
-          {detail.sourceSchemeCode}), dipetakan ke tingkat{" "}
+          {detail.sourceSchemeCode === "ORCA_RISK_SCHEME_V1"
+        ? "Skema Risiko OrcaPedia"
+        : detail.sourceSchemeCode}
+      ), dipetakan ke tingkat{" "}
           <strong className="tabular-nums">
             {detail.mappedRank} dari {detail.maxRankScale}
           </strong>
@@ -80,7 +83,10 @@ export function WarningModal({
           <strong className="tabular-nums">{detail.profileThresholdRank}</strong>{" "}
           (ruleset{" "}
           <span className="tabular-nums">
-            {detail.ruleSetCode} v{detail.ruleSetVersion}
+            {detail.ruleSetCode === "PRODUCT_FILTER_DEMO_V1"
+        ? "Aturan Filter Profil Risiko"
+        : detail.ruleSetCode}{" "}
+      v{detail.ruleSetVersion}
           </span>
           ).
         </p>

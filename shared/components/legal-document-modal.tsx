@@ -32,6 +32,7 @@ function resolveDocLinkTarget(href: string): LegalDocKey | null {
   const normalized = href.trim().toLowerCase();
   if (normalized.includes("kebijakan-privasi-orcapedia.md")) return "privacy";
   if (normalized.includes("syarat-dan-ketentuan-orcapedia.md")) return "terms";
+  if (normalized.includes("faq-orcapedia-pengguna.md")) return "faq";
   if (normalized.includes("faq-orcapedia-brand-guidelines.md")) return "faq";
   return null;
 }

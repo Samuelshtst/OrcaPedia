@@ -99,7 +99,12 @@ export function ResultAndReceiptPanel({
               <div>
                 <dt className="text-xs text-[#475569]">Tingkat Verifikasi</dt>
                 <dd className="font-medium text-[#0D9488]">
-                  {attempt.verificationLevel}
+                  {({
+                    NOT_VERIFIED: "Belum Terverifikasi",
+                    SIGNATURE_VERIFIED: "Tanda Tangan Terverifikasi",
+                    PROVIDER_CONFIRMED: "Terkonfirmasi Penyedia",
+                    REVIEW_CONFIRMED: "Terkonfirmasi Peninjau",
+                  } as Record<string, string>)[attempt.verificationLevel] ?? attempt.verificationLevel}
                 </dd>
               </div>
             </dl>

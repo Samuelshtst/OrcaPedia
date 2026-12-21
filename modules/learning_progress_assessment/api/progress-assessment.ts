@@ -132,8 +132,6 @@ export async function recalculateUnitProgress(
     if (row?.contentProgressStatus === "COMPLETED") {
       sumPct += 100;
       completedContentCount += 1;
-    } else {
-      sumPct += Math.min(99, Math.round(decimalToNumber(row?.progressPercent) ?? 0));
     }
   }
 

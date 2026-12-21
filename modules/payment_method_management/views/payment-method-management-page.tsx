@@ -56,6 +56,28 @@ export function PaymentMethodManagementPage() {
   const [userAlert, setUserAlert] = useState<string | null>(null);
   const [adminRole, setAdminRole] = useState<AdminRole>("ops");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [liveSubscriptionLabel, setLiveSubscriptionLabel] = useState<string | null>(null);
+  const [livePendingOrder, setLivePendingOrder] = useState<{
+    id: string;
+    orderNumber: string;
+    itemName: string;
+    totalAmount: number;
+    orderType: "SUBSCRIPTION" | "CONTENT_PURCHASE";
+  } | null>(null);
+  const [liveChannels, setLiveChannels] = useState<
+    Array<{
+      id: string;
+      methodCode: string;
+      displayName: string;
+      methodType: string;
+      institutionCode: string | null;
+      description: string | null;
+      userFeeAmount: number;
+      feeDisclosure: string | null;
+      lifecycleStatus: string;
+      eligible: boolean;
+    }> | null
+  >(null);
 
   // Dialog revalidasi PB-19
   const [revalOpen, setRevalOpen] = useState(false);
@@ -67,17 +89,110 @@ export function PaymentMethodManagementPage() {
   const loadTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const loaded = loadPaymentMethodStore("demo");
-    setStore(loaded);
-    loadTimerRef.current = window.setTimeout(() => {
-      setIsLoadingList(false);
-    }, 350);
+    if (isPrototype) {
+      const loaded = loadPaymentMethodStore("demo");
+      setStore(loaded);
+      loadTimerRef.current = window.setTimeout(() => {
+        setIsLoadingList(false);
+      }, 350);
+    } else {
+      let cancelled = false;
+      const syncLiveData = async () => {
+        try {
+          const [pmRes, ordRes, subRes] = await Promise.all([
+            fetch("/api/payment-methods?includeAll=true", { cache: "no-store" }),
+            fetch("/api/orders", { cache: "no-store" }),
+            fetch("/api/subscriptions", { cache: "no-store" }),
+          ]);
+          if (cancelled) return;
+          if (pmRes.ok) {
+            const pmData = (await pmRes.json()) as {
+              ok?: boolean;
+              methods?: Array<{
+                id: string;
+                methodCode: string;
+                displayName: string;
+                methodType: string;
+                institutionCode: string | null;
+                description: string | null;
+                userFeeAmount: number;
+                feeDisclosure: string | null;
+                lifecycleStatus: string;
+                eligible: boolean;
+              }>;
+            };
+            if (pmData.ok && Array.isArray(pmData.methods)) {
+              setLiveChannels(pmData.methods);
+            }
+          }
+          if (ordRes.ok) {
+            const ordData = (await ordRes.json()) as {
+              ok?: boolean;
+              orders?: Array<{
+                id: string;
+                orderNumber: string;
+                orderStatus: string;
+                orderType: "SUBSCRIPTION" | "CONTENT_PURCHASE";
+                totalAmount: number;
+                item?: { itemNameSnapshot?: string } | null;
+                itemName?: string;
+              }>;
+            };
+            const list = ordData.orders ?? [];
+            const params = new URLSearchParams(window.location.search);
+            const requestedId = params.get("orderId");
+            const matched =
+              (requestedId ? list.find((o) => o.id === requestedId) : undefined) ??
+              list.find((o) =>
+                ["CREATED", "AWAITING_PAYMENT", "REVIEW_REQUIRED"].includes(o.orderStatus),
+              ) ??
+              null;
+            if (matched) {
+              setLivePendingOrder({
+                id: matched.id,
+                orderNumber: matched.orderNumber,
+                itemName:
+                  matched.itemName ??
+                  matched.item?.itemNameSnapshot ??
+                  (matched.orderType === "SUBSCRIPTION"
+                    ? "Paket Langganan OrcaPedia"
+                    : "Materi Level 3 Satuan"),
+                totalAmount: Number(matched.totalAmount),
+                orderType: matched.orderType,
+              });
+            } else {
+              setLivePendingOrder(null);
+            }
+          }
+          if (subRes.ok) {
+            const subData = (await subRes.json()) as {
+              ok?: boolean;
+              subscription?: { packageName?: string; effectivePackageCode?: string } | null;
+              snapshot?: { packageName?: string } | null;
+            };
+            const pkgName =
+              subData.subscription?.packageName ?? subData.snapshot?.packageName ?? null;
+            if (pkgName) {
+              setLiveSubscriptionLabel(pkgName);
+            }
+          }
+        } catch {
+          // Gunakan katalog default bebas biaya layanan jika jaringan sementara terganggu
+        } finally {
+          if (!cancelled) setIsLoadingList(false);
+        }
+      };
+      void syncLiveData();
+      return () => {
+        cancelled = true;
+      };
+    }
 
     return () => {
       if (loadTimerRef.current) window.clearTimeout(loadTimerRef.current);
       if (revalTimerRef.current) window.clearTimeout(revalTimerRef.current);
     };
-  }, []);
+  }, [isPrototype]);
 
   const pushToast = (message: string, isWarning?: boolean) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -220,6 +335,7 @@ export function PaymentMethodManagementPage() {
           { label: "Checkout", href: "/checkout" },
           { label: "Metode Bayar", href: "/metode-pembayaran", active: true },
         ]}
+        showDefaultAuthCta={!isPrototype && !isStaff}
         rightSlot={
           isPrototype || isStaff ? (
             <div
@@ -405,8 +521,55 @@ export function PaymentMethodManagementPage() {
                 />
               </section>
 
-              {/* Ringkasan Order (read-only dari PB-17) */}
+              {/* Ringkasan Order / Informasi Kanal */}
               <aside className="self-start lg:sticky lg:top-24">
+                {!isPrototype && !livePendingOrder ? (
+                  <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+                    <h2 className="font-heading text-lg font-bold text-[#0F172A]">
+                      Informasi Kanal Pembayaran
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                      Tidak ada pesanan yang sedang menunggu pembayaran saat ini.
+                    </p>
+                    {liveSubscriptionLabel ? (
+                      <div className="mt-3 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/10 px-3.5 py-2.5 text-sm font-semibold text-[#0F766E]">
+                        Paket Aktif: {liveSubscriptionLabel}
+                      </div>
+                    ) : null}
+                    <div className="mt-4 space-y-2 text-xs text-[#475569]">
+                      <div className="flex justify-between gap-2">
+                        <span>Biaya layanan (mode simulasi)</span>
+                        <span className="font-semibold tabular-nums text-[#0F172A]">Rp0</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span>Kanal tersedia</span>
+                        <span className="font-semibold tabular-nums text-[#0F172A]">
+                          {liveChannels
+                            ? `${liveChannels.filter((c) => c.eligible).length} aktif`
+                            : `${evaluatedCatalog.eligible.length} aktif`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-4">
+                      <ManualRenewalBadge />
+                    </div>
+                    <div className="mt-5 grid gap-2">
+                      <Link
+                        href="/paket"
+                        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                      >
+                        <span>Lihat Paket Belajar</span>
+                        <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                      </Link>
+                      <Link
+                        href="/checkout"
+                        className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+                      >
+                        Riwayat Pesanan
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
                 <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
                   <h2 className="font-heading text-lg font-bold text-[#0F172A]">
                     Ringkasan Order
@@ -414,12 +577,23 @@ export function PaymentMethodManagementPage() {
 
                   <div className="mt-3 space-y-2.5 text-sm">
                     <div className="font-medium text-[#0F172A]">
-                      {orderContext.orderName}
+                      {!isPrototype && livePendingOrder
+                        ? livePendingOrder.itemName
+                        : orderContext.orderName}
                     </div>
+                    {!isPrototype && livePendingOrder ? (
+                      <div className="text-xs tabular-nums text-[#64748B]">
+                        No. Pesanan: {livePendingOrder.orderNumber}
+                      </div>
+                    ) : null}
                     <div className="flex justify-between gap-2">
                       <span className="text-[#475569]">Subtotal</span>
                       <span className="font-medium tabular-nums text-[#0F172A]">
-                        {formatRupiah(orderContext.amount)}
+                        {formatRupiah(
+                          !isPrototype && livePendingOrder
+                            ? livePendingOrder.totalAmount
+                            : orderContext.amount,
+                        )}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2">
@@ -428,13 +602,17 @@ export function PaymentMethodManagementPage() {
                         {selectedMethod ? `(${selectedMethod.displayName})` : ""}
                       </span>
                       <span className="font-medium tabular-nums text-[#0F172A]">
-                        {selectedMethod ? formatRupiah(feeAmount) : "—"}
+                        {selectedMethod ? formatRupiah(feeAmount) : "Rp0"}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-base">
                       <strong className="font-bold text-[#0F172A]">Total</strong>
                       <strong className="font-heading font-bold tabular-nums text-[#0F172A]">
-                        {formatRupiah(totalAmount)}
+                        {formatRupiah(
+                          !isPrototype && livePendingOrder
+                            ? livePendingOrder.totalAmount + feeAmount
+                            : totalAmount,
+                        )}
                       </strong>
                     </div>
                   </div>
@@ -443,45 +621,57 @@ export function PaymentMethodManagementPage() {
                     <ManualRenewalBadge />
                   </div>
 
-                  <div className="mt-4 flex min-h-12 items-start gap-2.5 text-sm text-[#0F172A]">
-                    <input
-                      id="pm-terms-accepted"
-                      name="termsAccepted"
-                      type="checkbox"
-                      checked={termsAccepted}
-                      onChange={(event) =>
-                        setTermsAccepted(event.target.checked)
-                      }
-                      className="mt-1 h-4 w-4 shrink-0 accent-[#0D9488]"
-                    />
-                    <span>
-                      <label htmlFor="pm-terms-accepted" className="cursor-pointer">
-                        Saya setuju dengan{" "}
-                      </label>
+                  {!isPrototype && livePendingOrder ? (
+                    <Link
+                      href={`/pembayaran?orderId=${encodeURIComponent(livePendingOrder.id)}`}
+                      className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0B7F75]"
+                    >
+                      <span>Lanjut ke Instruksi Pembayaran</span>
+                      <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                    </Link>
+                  ) : (
+                    <>
+                      <div className="mt-4 flex min-h-12 items-start gap-2.5 text-sm text-[#0F172A]">
+                        <input
+                          id="pm-terms-accepted"
+                          name="termsAccepted"
+                          type="checkbox"
+                          checked={termsAccepted}
+                          onChange={(event) =>
+                            setTermsAccepted(event.target.checked)
+                          }
+                          className="mt-1 h-4 w-4 shrink-0 accent-[#0D9488]"
+                        />
+                        <span>
+                          <label htmlFor="pm-terms-accepted" className="cursor-pointer">
+                            Saya setuju dengan{" "}
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setLegalDoc("terms")}
+                            className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]"
+                          >
+                            Syarat &amp; Ketentuan
+                          </button>{" "}
+                          OrcaPedia.
+                        </span>
+                      </div>
+
                       <button
                         type="button"
-                        onClick={() => setLegalDoc("terms")}
-                        className="font-semibold text-[#0D9488] underline hover:text-[#0F766E]"
+                        disabled={!canProceedPay}
+                        onClick={handleProceedPayment}
+                        className="mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0B7F75] disabled:cursor-not-allowed disabled:bg-[#CBD5E1] md:inline-flex"
                       >
-                        Syarat &amp; Ketentuan
-                      </button>{" "}
-                      OrcaPedia.
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={!canProceedPay}
-                    onClick={handleProceedPayment}
-                    className="mt-3 hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0B7F75] disabled:cursor-not-allowed disabled:bg-[#CBD5E1] md:inline-flex"
-                  >
-                    <span className="tabular-nums">
-                      {selectedMethod
-                        ? `Lanjut Bayar · Total ${formatRupiah(totalAmount)}`
-                        : "Lanjut Bayar"}
-                    </span>
-                    <ArrowRight className="h-4 w-4" strokeWidth={2} />
-                  </button>
+                        <span className="tabular-nums">
+                          {selectedMethod
+                            ? `Lanjut Bayar · Total ${formatRupiah(totalAmount)}`
+                            : "Lanjut Bayar"}
+                        </span>
+                        <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                      </button>
+                    </>
+                  )}
 
                   <p className="mt-3.5 flex items-start gap-2 text-xs leading-relaxed text-[#475569]">
                     <Lock
@@ -494,6 +684,7 @@ export function PaymentMethodManagementPage() {
                     </span>
                   </p>
                 </div>
+                )}
 
                 <div className="mt-3 text-center text-xs text-[#475569]">
                   Ingin melihat alur order &amp; riwayat lengkap?{" "}

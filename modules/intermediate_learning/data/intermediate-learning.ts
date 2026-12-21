@@ -45,7 +45,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
     title: "NAB per unit dan AUM: apa bedanya?",
     summary: "Pahami dua istilah yang sering tertukar dan fungsi masing-masing.",
     durationMinutes: 4,
-    inLearningPath: false,
+    inLearningPath: true,
     article: {
       title: "Membedakan NAB per unit dan AUM",
       paragraphs: [
@@ -69,7 +69,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
     title: "Expense Ratio: biaya yang tidak terlihat",
     summary: "Pelajari bagaimana biaya operasional perlu dibaca dalam konteks.",
     durationMinutes: 4,
-    inLearningPath: true,
+    inLearningPath: false,
     article: {
       title: "Memahami Expense Ratio",
       paragraphs: [
@@ -137,7 +137,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
     title: "Volatilitas dan risiko dalam bahasa sederhana",
     summary: "Kenali perubahan nilai dan cara membaca risikonya secara hati-hati.",
     durationMinutes: 4,
-    inLearningPath: true,
+    inLearningPath: false,
     article: {
       title: "Memahami perubahan nilai",
       paragraphs: [

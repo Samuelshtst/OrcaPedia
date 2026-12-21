@@ -332,19 +332,25 @@ function mapSnapshotDetail(
   const allocationSumDiffersFrom100 =
     allocations.length > 0 && Math.abs(allocationSumPercentage - 100) > 0.05;
 
-  const topHoldings: FfsTopHoldingDTO[] = snap.topHoldings.map((h) => ({
-    id: h.id,
-    rankPosition: h.rankPosition,
-    holdingName: h.holdingName,
-    instrumentIdentifier: h.instrumentIdentifier,
-    holdingType: h.holdingType,
-    portfolioWeightPercentage: toDecimalNumber(h.portfolioWeightPercentage),
-    marketValueAmount: toDecimalNumber(h.marketValueAmount),
-    currencyCode: h.currencyCode,
-    sectorLabel: h.sectorLabel,
-    countryCode: h.countryCode,
-    sourcePageNumber: h.sourcePageNumber,
-  }));
+  const topHoldings: FfsTopHoldingDTO[] = [...snap.topHoldings]
+    .sort(
+      (a, b) =>
+        (toDecimalNumber(b.portfolioWeightPercentage) ?? 0) -
+        (toDecimalNumber(a.portfolioWeightPercentage) ?? 0)
+    )
+    .map((h, idx) => ({
+      id: h.id,
+      rankPosition: idx + 1,
+      holdingName: h.holdingName,
+      instrumentIdentifier: h.instrumentIdentifier,
+      holdingType: h.holdingType,
+      portfolioWeightPercentage: toDecimalNumber(h.portfolioWeightPercentage),
+      marketValueAmount: toDecimalNumber(h.marketValueAmount),
+      currencyCode: h.currencyCode,
+      sectorLabel: h.sectorLabel,
+      countryCode: h.countryCode,
+      sourcePageNumber: h.sourcePageNumber,
+    }));
 
   const reportedReturns: FfsReportedReturnDTO[] = metrics
     .filter(

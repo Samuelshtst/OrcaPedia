@@ -786,7 +786,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                     id="unit-contents-title"
                     className="font-heading text-base font-bold text-[#0F172A]"
                   >
-                    Isi unit (1 canonical learning unit)
+                    Isi unit pembelajaran (artikel &amp; video terpadu)
                   </h2>
                   <span className="text-xs font-semibold text-[#0D9488]">
                     {selectedUnit.hasVideo

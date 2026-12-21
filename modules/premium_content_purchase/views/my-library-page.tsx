@@ -241,7 +241,7 @@ export function MyLibraryPage() {
       <SiteHeader
         navItems={[
           { label: "Dashboard", href: "/dashboard" },
-          { label: "Belajar", href: "/belajar/level-3" },
+          { label: "Belajar", href: "/education" },
           {
             label: "My Library",
             href: "/my-library",

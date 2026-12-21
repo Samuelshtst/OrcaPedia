@@ -109,13 +109,18 @@ export function AttemptHistoryList({
                   <div>
                     <dt className="text-[#475569]">Verifikasi</dt>
                     <dd className="font-semibold text-[#0D9488]">
-                      {att.verificationLevel}
+                      {({
+                        NOT_VERIFIED: "Belum Terverifikasi",
+                        SIGNATURE_VERIFIED: "Tanda Tangan Terverifikasi",
+                        PROVIDER_CONFIRMED: "Terkonfirmasi Penyedia",
+                        REVIEW_CONFIRMED: "Terkonfirmasi Peninjau",
+                      } as Record<string, string>)[att.verificationLevel] ?? att.verificationLevel}
                     </dd>
                   </div>
                 </dl>
 
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#475569]">
-                  Linimasa Status (Append-Only)
+                  Linimasa Status (Riwayat Permanen)
                 </p>
                 <ol className="space-y-2 border-l-2 border-[#E2E8F0] pl-3.5 text-xs">
                   {att.statusHistory.map((h) => (

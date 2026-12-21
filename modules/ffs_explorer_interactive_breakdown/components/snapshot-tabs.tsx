@@ -416,7 +416,7 @@ export function SnapshotTabs({
           </dd>
         </div>
         <div className="grid gap-1 sm:grid-cols-[180px_1fr]">
-          <dt className="text-[#475569]">Data per (data_as_of)</dt>
+          <dt className="text-[#475569]">Tanggal data</dt>
           <dd className="tabular-nums font-medium text-[#0F172A]">
             {asOfLabel}
           </dd>
