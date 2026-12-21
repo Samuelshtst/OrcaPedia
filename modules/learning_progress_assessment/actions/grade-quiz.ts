@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { recalculateUnitProgress } from "@/modules/learning_progress_assessment/api/progress-assessment";
 
 const PASS_SCORE = 70;
 
@@ -36,6 +37,54 @@ const SERVER_ANSWER_KEYS: Record<string, ServerAnswerKey[]> = {
       correctIndex: 1,
       explanation:
         "Tanpa dana darurat yang memadai, kebutuhan mendesak dapat memaksa pencairan saat nilai pasar sedang terkoreksi.",
+    },
+  ],
+  "membaca-nab-aum-expense-ratio": [
+    {
+      correctIndex: 0,
+      explanation:
+        "NAB per unit dipengaruhi tanggal peluncuran dan akumulasi kinerja historis, bukan indikator murah/mahal.",
+    },
+    {
+      correctIndex: 0,
+      explanation:
+        "Expense Ratio mencerminkan rasio biaya operasional tahunan terhadap rata-rata NAB reksa dana.",
+    },
+  ],
+  "top-holdings-asset-allocation-benchmark": [
+    {
+      correctIndex: 0,
+      explanation:
+        "Benchmark membantu menilai kinerja relatif dalam kondisi pasar dan kelas aset yang sama.",
+    },
+    {
+      correctIndex: 0,
+      explanation:
+        "Top Holdings menunjukkan eksposur aset terbesar dan potensi konsentrasi portofolio.",
+    },
+  ],
+  "analisis-fund-fact-sheet-lanjutan": [
+    {
+      correctIndex: 0,
+      explanation:
+        "Maximum Drawdown mengukur penurunan persentase terbesar dari titik tertinggi ke titik terendah pada periode tertentu.",
+    },
+    {
+      correctIndex: 0,
+      explanation:
+        "Return satu periode dapat bias oleh satu siklus pasar dan menyembunyikan volatilitas atau drawdown.",
+    },
+  ],
+  "dampak-makroekonomi-terhadap-rdpt": [
+    {
+      correctIndex: 0,
+      explanation:
+        "Harga obligasi umumnya bergerak berlawanan arah dengan perubahan suku bunga pasar.",
+    },
+    {
+      correctIndex: 0,
+      explanation:
+        "Durasi lebih panjang membuat harga lebih sensitif terhadap perubahan suku bunga.",
     },
   ],
 };
@@ -89,7 +138,10 @@ export async function gradeUnitQuizAction(input: {
           assessmentStatus: "PUBLISHED",
           learningUnitVersion: { learningUnit: { slug: input.slug } },
         },
-        include: { questions: { orderBy: { questionOrder: "asc" } } },
+        include: {
+          learningUnitVersion: { select: { id: true, learningUnitId: true } },
+          questions: { orderBy: { questionOrder: "asc" } },
+        },
       });
 
       if (assessment) {
@@ -115,6 +167,12 @@ export async function gradeUnitQuizAction(input: {
             submissionIdempotencyKey: `sub:${crypto.randomUUID()}`,
           },
         });
+        await recalculateUnitProgress(
+          ctx.user.id,
+          assessment.learningUnitVersion.learningUnitId,
+          assessment.learningUnitVersion.id,
+          now
+        );
         await recordAuditLog({
           eventType: "ASSESSMENT_GRADED",
           moduleCode: "PB-14",

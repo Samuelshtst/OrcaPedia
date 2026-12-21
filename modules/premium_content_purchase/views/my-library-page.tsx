@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -28,13 +28,29 @@ import {
 } from "../data/premium-content-purchase";
 import type {
   LibraryFilter,
+  PurchaseStatusReasonCode,
   UserLearningUnitPurchase,
   UserPackageScenario,
 } from "../types/premium-content-purchase";
 
+const ALLOWED_REASON_CODES = new Set<PurchaseStatusReasonCode>([
+  "VERIFIED_REFUND",
+  "CHARGEBACK_CONFIRMED",
+  "ADMIN_COMPLIANCE_ACTION",
+  "DUPLICATE_RECONCILIATION",
+]);
+
+function toReasonCode(raw: string | null): PurchaseStatusReasonCode | null {
+  if (!raw) return null;
+  return ALLOWED_REASON_CODES.has(raw as PurchaseStatusReasonCode)
+    ? (raw as PurchaseStatusReasonCode)
+    : null;
+}
+
 type LibraryViewMode =
   | "normal"
   | "subscription_expired"
+  | "unauthenticated"
   | "empty"
   | "error"
   | "loading";
@@ -42,21 +58,149 @@ type LibraryViewMode =
 export function MyLibraryPage() {
   const isPrototype = isPrototypeMode();
   const [purchases, setPurchases] = useState<UserLearningUnitPurchase[]>(
-    initialSimulatedPurchases,
+    isPrototype ? initialSimulatedPurchases : [],
   );
-  const [scenario, setScenario] = useState<UserPackageScenario>("BASIC_ACTIVE");
+  const [scenario, setScenario] = useState<UserPackageScenario>(
+    isPrototype ? "BASIC_ACTIVE" : "FREE",
+  );
+  const [packageBadgeLabel, setPackageBadgeLabel] = useState<string>(
+    isPrototype ? getPackageLabel("BASIC_ACTIVE") : "",
+  );
   const [filter, setFilter] = useState<LibraryFilter>("all");
-  const [viewMode, setViewMode] = useState<LibraryViewMode>("normal");
+  const [viewMode, setViewMode] = useState<LibraryViewMode>(
+    isPrototype ? "normal" : "loading",
+  );
   const [supportNoticeId, setSupportNoticeId] = useState<string | null>(null);
 
-  useEffect(() => {
-    setPurchases(loadPurchasesFromStorage());
-    const storedScenario = loadScenarioFromStorage();
-    setScenario(storedScenario);
-    if (storedScenario === "BASIC_EXPIRED") {
-      setViewMode("subscription_expired");
+  const loadFromDb = useCallback(async () => {
+    setViewMode("loading");
+    try {
+      const res = await fetch("/api/my-library", { cache: "no-store" });
+      if (res.status === 401) {
+        setPurchases([]);
+        setPackageBadgeLabel("Pengunjung");
+        setScenario("visitor");
+        setViewMode("unauthenticated");
+        return;
+      }
+      if (!res.ok) {
+        setPurchases([]);
+        setViewMode("error");
+        return;
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        user?: { id?: string } | null;
+        subscription?: {
+          packageCode?: string;
+          packageName?: string;
+          effectiveStatus?: string;
+          isPaidActive?: boolean;
+        } | null;
+        items?: Array<{
+          id: string;
+          learningUnitId: string;
+          unitCode: string;
+          slug: string;
+          title: string | null;
+          unitVersionNumber?: number;
+          unitPublicationStatus?: string;
+          entitlementStatus: "ACTIVE" | "SUSPENDED" | "REVOKED";
+          purchasedAt: string;
+          suspendedAt: string | null;
+          revokedAt: string | null;
+          statusReasonCode: string | null;
+          priceAmount: number;
+          offerVersionNumber?: number;
+          orderNumber: string;
+          paymentReference: string;
+        }>;
+      };
+      if (!data?.ok) {
+        setViewMode("error");
+        return;
+      }
+
+      const sub = data.subscription;
+      if (sub) {
+        setPackageBadgeLabel(sub.packageName ?? sub.packageCode ?? "Free");
+        if (sub.effectiveStatus === "EXPIRED") {
+          setScenario("BASIC_EXPIRED");
+        } else if (sub.packageCode === "PREMIUM") {
+          setScenario("PREMIUM_ACTIVE");
+        } else if (sub.packageCode === "PLUS") {
+          setScenario("PLUS_WITH_CREDITS");
+        } else if (sub.packageCode === "BASIC") {
+          setScenario("BASIC_ACTIVE");
+        } else {
+          setScenario("FREE");
+        }
+      } else {
+        setPackageBadgeLabel("Free");
+        setScenario("FREE");
+      }
+
+      const mapped: UserLearningUnitPurchase[] = (data.items ?? []).map((item) => ({
+        id: item.id,
+        userId: data.user?.id ?? "user",
+        learningUnitId: item.learningUnitId,
+        purchaseOfferVersionId: item.id,
+        sourceOrderId: item.orderNumber,
+        sourceOrderItemId: `${item.orderNumber}-1`,
+        verifiedPaymentEventId: item.id,
+        paymentReference: item.paymentReference,
+        entitlementStatus: item.entitlementStatus,
+        purchasedAt: item.purchasedAt,
+        suspendedAt: item.suspendedAt,
+        revokedAt: item.revokedAt,
+        statusReasonCode: toReasonCode(item.statusReasonCode),
+        statusReasonNote: null,
+        createdAt: item.purchasedAt,
+        updatedAt: item.purchasedAt,
+        unitSlug: item.slug,
+        unitTitle: item.title ?? item.unitCode,
+        unitCode: item.unitCode,
+        unitVersionNumber: item.unitVersionNumber ?? 1,
+        priceAmountSnapshot: item.priceAmount,
+        offerVersionNumber: item.offerVersionNumber ?? 1,
+        contentAvailability:
+          item.unitPublicationStatus && item.unitPublicationStatus !== "PUBLISHED"
+            ? "WITHHELD"
+            : "AVAILABLE",
+      }));
+
+      setPurchases(mapped);
+      if (sub?.effectiveStatus === "EXPIRED") {
+        setViewMode("subscription_expired");
+      } else if (mapped.length === 0) {
+        setViewMode("empty");
+      } else {
+        setViewMode("normal");
+      }
+    } catch {
+      setPurchases([]);
+      setViewMode("error");
     }
   }, []);
+
+  useEffect(() => {
+    if (isPrototype) {
+      setPurchases(loadPurchasesFromStorage());
+      const storedScenario = loadScenarioFromStorage();
+      setScenario(storedScenario);
+      setPackageBadgeLabel(getPackageLabel(storedScenario));
+      if (storedScenario === "BASIC_EXPIRED") {
+        setViewMode("subscription_expired");
+      }
+      return;
+    }
+    void loadFromDb();
+    const onFocus = () => {
+      void loadFromDb();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [isPrototype, loadFromDb]);
 
   const visibleSource = useMemo(
     () => (viewMode === "empty" ? [] : purchases),
@@ -112,9 +256,10 @@ export function MyLibraryPage() {
         ]}
         rightSlot={
           <span className="inline-flex min-h-10 items-center rounded-full border border-[#E2E8F0] bg-[#F9FAFB] px-3 text-xs font-semibold text-[#0F172A]">
-            {getPackageLabel(
-              isSubscriptionExpiredBanner ? "BASIC_EXPIRED" : scenario,
-            )}
+            {packageBadgeLabel ||
+              getPackageLabel(
+                isSubscriptionExpiredBanner ? "BASIC_EXPIRED" : scenario,
+              )}
           </span>
         }
       />
@@ -280,7 +425,13 @@ export function MyLibraryPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setViewMode("normal")}
+                  onClick={() => {
+                    if (isPrototype) {
+                      setViewMode("normal");
+                    } else {
+                      void loadFromDb();
+                    }
+                  }}
                   className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white hover:bg-[#1E293B]"
                 >
                   <RefreshCw className="h-4 w-4" strokeWidth={2} />
@@ -291,9 +442,33 @@ export function MyLibraryPage() {
           </section>
         )}
 
+        {/* Unauthenticated State */}
+        {viewMode === "unauthenticated" && (
+          <section className="mt-5 rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+            <Library
+              className="mx-auto h-9 w-9 text-[#0D9488]"
+              strokeWidth={2}
+            />
+            <h2 className="mt-3 font-heading text-xl font-bold text-[#0F172A]">
+              Masuk untuk melihat My Library
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#475569]">
+              Daftar materi Level 3 yang Anda beli satuan tersimpan pada akun Anda. Silakan masuk terlebih dahulu untuk menampilkannya.
+            </p>
+            <Link
+              href="/masuk?reason=required"
+              className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+            >
+              Masuk
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </Link>
+          </section>
+        )}
+
         {/* Empty State (WF-16 D3 / AF-13) */}
         {viewMode !== "loading" &&
           viewMode !== "error" &&
+          viewMode !== "unauthenticated" &&
           filteredItems.length === 0 && (
             <section className="mt-5 rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-8 text-center">
               <Library
@@ -323,6 +498,7 @@ export function MyLibraryPage() {
         {/* Ownership Cards Grid (WF-16 D2) */}
         {viewMode !== "loading" &&
           viewMode !== "error" &&
+          viewMode !== "unauthenticated" &&
           filteredItems.length > 0 && (
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {filteredItems.map((item) => {

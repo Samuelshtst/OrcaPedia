@@ -265,8 +265,9 @@ export function WorkspacePanel({
         </div>
 
         <p className="mt-3 text-xs text-[#475569]">
-          Pratinjau workspace (fitur analisis interaktif penuh dikelola
-          Analisis bersifat edukatif, bukan nasihat jual-beli.
+          Pratinjau workspace interaktif. Gunakan FFS Explorer atau Analisis &amp;
+          Simulasi FFS untuk bedah lengkap. Seluruh analisis bersifat edukatif,
+          bukan nasihat jual-beli.
         </p>
       </div>
 

@@ -93,6 +93,8 @@ type LearningUnit = {
   level: "Level 1" | "Level 2";
   status: "complete" | "current" | "locked";
   rationale: string;
+  slug?: string;
+  levelCode?: string;
 };
 
 const SESSION_KEY = "orcapedia-demo-session";
@@ -236,6 +238,40 @@ export function DashboardPersonalizedLearningPathPage() {
     return () => window.clearInterval(timer);
   }, [router, secondsLeft]);
 
+  useEffect(() => {
+    if (!sessionReady) return;
+    const refreshDashboard = async () => {
+      try {
+        const dashRes = await fetch("/api/dashboard", { cache: "no-store" });
+        if (dashRes.ok) {
+          const dashJson = (await dashRes.json()) as DashboardApiResponse;
+          if (dashJson?.ok) {
+            setDashboardData(dashJson);
+            if (dashJson.user?.fullName) {
+              setUserName(dashJson.user.fullName);
+            }
+          }
+        }
+      } catch {
+        // Biarkan data terakhir tetap tampil
+      }
+    };
+    const onFocus = () => {
+      void refreshDashboard();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshDashboard();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [sessionReady]);
+
   const isLiveDb = scenario === "LIVE_DB" && Boolean(dashboardData);
 
   const profile = useMemo(() => {
@@ -271,6 +307,8 @@ export function DashboardPersonalizedLearningPathPage() {
         title: item.title,
         level,
         status,
+        slug: item.slug,
+        levelCode: item.levelCode,
         rationale:
           level === "Level 1"
             ? "Dasar pemahaman reksa dana (gratis tanpa batas)."
@@ -368,10 +406,31 @@ export function DashboardPersonalizedLearningPathPage() {
     window.setTimeout(() => router.replace("/masuk"), 700);
   };
 
-  const openLearning = (title: string) => {
-    if (title === "Mengenal Fund Fact Sheet" || title === "Kinerja dan Benchmark" || title === "Expense Ratio dan Biaya" || title === "Volatilitas dan Jangka Waktu") {
+  const openLearning = (unit: LearningUnit) => {
+    if (unit.slug) {
+      if (
+        unit.level === "Level 2" &&
+        !isLevel2Unlimited &&
+        quotaRemaining === 0
+      ) {
+        router.push("/belajar/level-2");
+        return;
+      }
+      router.push(`/belajar/progres/${unit.slug}`);
+      return;
+    }
+    const title = unit.title;
+    if (
+      title === "Mengenal Fund Fact Sheet" ||
+      title === "Kinerja dan Benchmark" ||
+      title === "Expense Ratio dan Biaya" ||
+      title === "Volatilitas dan Jangka Waktu"
+    ) {
       router.push("/belajar/level-2");
-    } else if (title === "Mengenal Risiko Reksa Dana" || title === "Memahami Risiko Reksa Dana") {
+    } else if (
+      title === "Mengenal Risiko Reksa Dana" ||
+      title === "Memahami Risiko Reksa Dana"
+    ) {
       router.push("/belajar/progres/risiko-likuiditas-dan-horizon");
     } else {
       router.push("/foundation");
@@ -550,7 +609,7 @@ export function DashboardPersonalizedLearningPathPage() {
               <span className="rounded-full bg-white/10 px-2.5 py-1">{nextUnit?.level ?? (isReadinessPath ? "Level 1" : "Level 2")}</span>
               <span>{nextUnit?.level === "Level 1" ? "Gratis" : isLevel2Unlimited ? "Unlimited" : "Kuota Level 2"}</span>
             </div>
-            <button type="button" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold" onClick={() => openLearning(nextUnit?.title ?? (isReadinessPath ? "Membangun Dana Darurat" : "Mengenal Fund Fact Sheet"))}>
+            <button type="button" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold" onClick={() => openLearning(nextUnit ?? { title: isReadinessPath ? "Membangun Dana Darurat" : "Mengenal Fund Fact Sheet", level: isReadinessPath ? "Level 1" : "Level 2", status: "current", rationale: "" })}>
               {scenario === "quota0" ? "Lihat info kuota" : isReadinessPath ? "Mulai belajar" : "Lanjutkan"} <ChevronRight className="h-4 w-4" />
             </button>
           </article>
@@ -581,7 +640,7 @@ export function DashboardPersonalizedLearningPathPage() {
                 <button
                   key={item.title}
                   type="button"
-                  onClick={() => openLearning(item.title)}
+                  onClick={() => openLearning(item)}
                   className="group flex min-h-16 w-full gap-3 rounded-xl px-2 text-left hover:bg-[#F9FAFB]"
                 >
                   <div className="relative flex w-8 shrink-0 justify-center">

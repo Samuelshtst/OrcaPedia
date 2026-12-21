@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { AlertTriangle, Building2, FileCheck2, X } from "lucide-react";
 import type {
   CatalogueProductDTO,
@@ -278,13 +279,29 @@ export function AperdAvailabilityModal({
           sepenuhnya di APERD berizin OJK pilihan Anda.
         </p>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white hover:bg-[#1E293B]"
-        >
-          Mengerti
-        </button>
+        <div className="mt-5 flex flex-col gap-2">
+          <Link
+            href={`/katalog/${encodeURIComponent(product.id)}/aperd`}
+            onClick={onClose}
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white hover:bg-[#0F766E]"
+          >
+            Lihat ketersediaan APERD
+          </Link>
+          <Link
+            href={`/katalog/${encodeURIComponent(product.id)}/bandingkan`}
+            onClick={onClose}
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+          >
+            Bandingkan APERD
+          </Link>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl px-4 text-sm font-semibold text-[#475569] hover:bg-[#F1F5F9]"
+          >
+            Tutup
+          </button>
+        </div>
       </div>
     </div>
   );

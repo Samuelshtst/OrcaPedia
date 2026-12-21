@@ -22,6 +22,7 @@ export type Level2QuotaState = {
 
 export type IntermediateLearningUnit = {
   id: string;
+  slug?: string;
   topic: LearningTopic;
   title: string;
   summary: string;

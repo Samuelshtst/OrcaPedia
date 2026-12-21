@@ -16,6 +16,7 @@ export const intermediateLearningTopics: {
 export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   {
     id: "l2-unit-01",
+    slug: "membaca-fund-fact-sheet-bagian-utamanya",
     topic: "ffs",
     title: "Membaca Fund Fact Sheet: bagian utamanya",
     summary: "Kenali bagian penting di FFS dan urutan membacanya.",
@@ -39,6 +40,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-02",
+    slug: "membaca-nab-aum-expense-ratio",
     topic: "ffs",
     title: "NAB per unit dan AUM: apa bedanya?",
     summary: "Pahami dua istilah yang sering tertukar dan fungsi masing-masing.",
@@ -62,6 +64,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-03",
+    slug: "expense-ratio-biaya-tak-terlihat",
     topic: "fees",
     title: "Expense Ratio: biaya yang tidak terlihat",
     summary: "Pelajari bagaimana biaya operasional perlu dibaca dalam konteks.",
@@ -85,6 +88,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-04",
+    slug: "top-holdings-asset-allocation-benchmark",
     topic: "ffs",
     title: "Top Holdings dan alokasi aset",
     summary: "Baca isi portofolio dan pahami konsentrasinya.",
@@ -104,6 +108,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-05",
+    slug: "kinerja-historis-periode-benchmark",
     topic: "performance",
     title: "Kinerja historis: periode dan benchmark",
     summary: "Pahami mengapa periode dan pembanding memberi konteks pada angka.",
@@ -127,6 +132,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-06",
+    slug: "volatilitas-dan-risiko-sederhana",
     topic: "fees",
     title: "Volatilitas dan risiko dalam bahasa sederhana",
     summary: "Kenali perubahan nilai dan cara membaca risikonya secara hati-hati.",
@@ -150,6 +156,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-07",
+    slug: "membandingkan-dua-rd-pasar-uang",
     topic: "cases",
     title: "Membandingkan dua RD Pasar Uang",
     summary: "Studi kasus simulasi dengan kriteria yang sama untuk kedua produk.",
@@ -173,6 +180,7 @@ export const intermediateLearningUnits: IntermediateLearningUnit[] = [
   },
   {
     id: "l2-unit-08",
+    slug: "rd-pendapatan-tetap-saat-suku-bunga-berubah",
     topic: "cases",
     title: "RD Pendapatan Tetap saat suku bunga berubah",
     summary: "Pelajari hubungan suku bunga dan nilai efek utang melalui contoh.",

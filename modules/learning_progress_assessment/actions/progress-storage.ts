@@ -6,8 +6,8 @@ import type {
 
 const STORAGE_PREFIX = "orcapedia-learning-progress-demo-v1";
 
-export function getProgressStorageKey(unitSlug: string) {
-  return `${STORAGE_PREFIX}:${unitSlug}`;
+export function getProgressStorageKey(unitSlug: string, userId?: string) {
+  return `${STORAGE_PREFIX}:${userId ?? "anon"}:${unitSlug}`;
 }
 
 export function createInitialProgress(unitSlug: string): LearningProgress {
@@ -36,7 +36,7 @@ function isAttempt(value: unknown): value is AssessmentAttempt {
       attempt.status === "GRADED" ||
       attempt.status === "ABANDONED") &&
     Array.isArray(attempt.answers) &&
-    attempt.answers.length === 2 &&
+    attempt.answers.length >= 1 &&
     attempt.answers.every((answer) => answer === null || Number.isInteger(answer)) &&
     typeof attempt.startedAt === "string" &&
     Number.isFinite(Date.parse(attempt.startedAt)) &&
@@ -53,7 +53,7 @@ function isAttempt(value: unknown): value is AssessmentAttempt {
       (typeof attempt.scorePercent === "number" &&
         Number.isFinite(attempt.scorePercent) &&
         typeof attempt.correctAnswers === "number" &&
-        attempt.correctAnswers <= 2 &&
+        attempt.correctAnswers <= attempt.answers.length &&
         typeof attempt.passed === "boolean"))
   );
 }

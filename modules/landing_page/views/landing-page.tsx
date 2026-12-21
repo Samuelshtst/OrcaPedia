@@ -385,9 +385,15 @@ export function LandingPage() {
               <p className="text-sm font-semibold text-[#0D9488]">Bandingkan produk</p>
               <h2 className="font-heading mt-1 text-xl font-bold md:text-2xl">Perbandingan produk lintas APERD</h2>
             </div>
-            <label className="text-sm text-[#475569]">
+            <label htmlFor="landing-product-sort" className="text-sm text-[#475569]">
               Urutkan
-              <select value={sort} onChange={(event) => setSort(event.target.value)} className="mt-1 block min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-3">
+              <select
+                id="landing-product-sort"
+                name="productSort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+                className="mt-1 block min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-3"
+              >
                 <option value="expense">Expense Ratio terendah</option>
                 <option value="minimum">Minimum pembelian terendah</option>
               </select>
@@ -531,14 +537,14 @@ export function LandingPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <label className="text-sm">Nama institusi
-              <input required className="mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
+            <label htmlFor="b2b-institution-name" className="text-sm">Nama institusi
+              <input id="b2b-institution-name" name="institutionName" autoComplete="organization" required className="mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
             </label>
-            <label className="text-sm">Email PIC
-              <input required type="email" className="mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
+            <label htmlFor="b2b-pic-email" className="text-sm">Email PIC
+              <input id="b2b-pic-email" name="picEmail" type="email" autoComplete="email" required className="mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
             </label>
-            <label className="text-sm">Perkiraan jumlah peserta
-              <input required type="number" min={10} className="num mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
+            <label htmlFor="b2b-participant-count" className="text-sm">Perkiraan jumlah peserta
+              <input id="b2b-participant-count" name="participantCount" type="number" min={10} required className="num mt-1 min-h-12 w-full rounded-xl border border-[#E2E8F0] px-3" />
             </label>
             <button type="submit" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 font-semibold text-white">Kirim pengajuan</button>
             <p className="text-xs text-[#475569]">Tim kami hanya menghubungi terkait program edukasi.</p>

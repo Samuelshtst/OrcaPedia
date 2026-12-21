@@ -11,6 +11,7 @@ import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
 import { CATEGORY_LABELS } from "@/modules/mutual_fund_product_catalogue/types/catalogue";
 import { resolveCatalogueRuntimeContext } from "@/modules/mutual_fund_product_catalogue/lib/catalogue-engine";
+import { ensureDemoCatalogueDataSeeded } from "@/modules/mutual_fund_product_catalogue/lib/demo-bootstrap";
 import {
   getAperdMasterById,
   listAperdMasters,
@@ -492,6 +493,7 @@ export async function listProductAperdAvailability(
   }
   const { status: statusFilter, sort } = parsed.data;
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   // Validasi canonical product (PB-24) — isolasi environment & dataMode
   const product = await prisma.mutualFundProduct.findFirst({
@@ -672,6 +674,7 @@ export async function getProductAperdTerms(
   source: AperdSourceSummaryDTO | null;
 }> {
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
   const mapping = await prisma.productAperdAvailability.findFirst({
     where: {
       productId,
@@ -752,6 +755,7 @@ export async function getAvailabilityEligibilityForHandoff(
   override?: RuntimeContextOverride
 ): Promise<HandoffEligibilityCheckDTO> {
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
   const aperd = getAperdMasterById(aperdId, ctx.environment);
   const product = await prisma.mutualFundProduct.findFirst({
     where: {
@@ -885,6 +889,7 @@ export async function listAdminProductAperdMappings(
     throw new AperdAvailabilityError("INVALID_QUERY", "Filter admin tidak valid.", 400);
   }
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const where: Prisma.ProductAperdAvailabilityWhereInput = {
     environment: ctx.environment,
@@ -1003,6 +1008,7 @@ export async function getAdminMappingDetail(
 ): Promise<AdminMappingDetailDTO> {
   await assertOperatorOrAdmin(actor, "GET_MAPPING_DETAIL", mappingId);
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const row = await prisma.productAperdAvailability.findFirst({
     where: {
@@ -1142,6 +1148,7 @@ export async function createProductAperdMapping(
   }
 
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const product = await prisma.mutualFundProduct.findFirst({
     where: {
@@ -1260,6 +1267,7 @@ export async function attachProductAperdSourceRef(
     );
   }
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const mapping = await prisma.productAperdAvailability.findFirst({
     where: {
@@ -1377,6 +1385,7 @@ export async function submitProductAperdVerification(
     );
   }
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   // Idempotency check
   if (parsed.data.idempotencyKey) {
@@ -1559,6 +1568,7 @@ export async function markMappingOutdated(
     throw new AperdAvailabilityError("VALIDATION_ERROR", "Catatan tidak valid.", 400);
   }
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const mapping = await prisma.productAperdAvailability.findFirst({
     where: {
@@ -1640,6 +1650,7 @@ export async function publishProductAperdTermsVersion(
     );
   }
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const mapping = await prisma.productAperdAvailability.findFirst({
     where: {
@@ -1781,6 +1792,7 @@ export async function revokeProductAperdSourceRef(
     throw new AperdAvailabilityError("VALIDATION_ERROR", "Alasan pencabutan tidak valid.", 400);
   }
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
 
   const src = await prisma.productAperdSourceRef.findUnique({
     where: { id: sourceRefId },
@@ -1824,6 +1836,7 @@ export async function refreshProductAperdAvailability(
   override?: RuntimeContextOverride
 ): Promise<{ ok: boolean; validUntil: string | null; reasonCode: string }> {
   const ctx = getRuntimeContext(override);
+  await ensureDemoCatalogueDataSeeded(ctx);
   const mapping = await prisma.productAperdAvailability.findFirst({
     where: { id: mappingId, environment: ctx.environment },
     include: {

@@ -23,6 +23,7 @@ import { SiteHeader } from "@/shared/components/site-header";
 import { ComplianceFooter } from "@/shared/components/compliance-footer";
 import { DemoBanner } from "@/shared/components/demo-banner";
 import { isPrototypeMode } from "@/shared/lib/app-mode";
+import { PreviewVideoPlayer } from "@/modules/advanced_learning/components/preview-video-player";
 import {
   consumeLevel2Unit,
   currentLevel2Quota,
@@ -133,6 +134,7 @@ export function IntermediateLearningPage() {
   const [now, setNow] = useState<number | null>(null);
   const [plan, setPlan] = useState<LearningPlan>("FREE");
   const [condition, setCondition] = useState<LearningServiceCondition>("normal");
+  const [dbUnitIdBySlug, setDbUnitIdBySlug] = useState<Record<string, string>>({});
   const [topicFilter, setTopicFilter] = useState<"all" | IntermediateLearningUnit["topic"]>("all");
   const [learningPathOnly, setLearningPathOnly] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -233,17 +235,38 @@ export function IntermediateLearningPage() {
                 ok?: boolean;
                 packageCode?: string;
                 consumedUnitIds?: string[];
+                consumedUnitSlugs?: string[];
+                units?: Array<{ id: string; slug: string; unitCode: string }>;
                 windowExpiresAt?: string | null;
               };
               if (!cancelled && qData?.ok) {
                 if (qData.packageCode && isPlan(qData.packageCode)) {
                   setPlan(qData.packageCode);
                 }
-                const serverIds = Array.isArray(qData.consumedUnitIds)
+                const unitMap: Record<string, string> = {};
+                if (Array.isArray(qData.units)) {
+                  for (const u of qData.units) {
+                    unitMap[u.slug] = u.id;
+                  }
+                }
+                setDbUnitIdBySlug(unitMap);
+
+                const matchedBySlug = Array.isArray(qData.consumedUnitSlugs)
+                  ? intermediateLearningUnits
+                      .filter(
+                        (unit) =>
+                          unit.slug && qData.consumedUnitSlugs!.includes(unit.slug),
+                      )
+                      .map((unit) => unit.id)
+                  : [];
+                const matchedById = Array.isArray(qData.consumedUnitIds)
                   ? qData.consumedUnitIds.filter((id) =>
                       intermediateLearningUnits.some((unit) => unit.id === id),
                     )
                   : [];
+                const serverIds = Array.from(
+                  new Set([...matchedBySlug, ...matchedById]),
+                );
                 const resetAt = qData.windowExpiresAt
                   ? new Date(qData.windowExpiresAt).getTime()
                   : null;
@@ -397,7 +420,7 @@ export function IntermediateLearningPage() {
     setDialog({ kind: "reader", unitId: unit.id, access });
   };
 
-  const confirmOpen = (unit: IntermediateLearningUnit) => {
+  const confirmOpen = async (unit: IntermediateLearningUnit) => {
     const access = getUnitAccess(unit.id);
     if (access !== "new") {
       if (access === "waiting") setDialog({ kind: "exhausted" });
@@ -407,6 +430,57 @@ export function IntermediateLearningPage() {
         setDialog({ kind: "reader", unitId: unit.id, access });
       }
       return;
+    }
+
+    const dbUnitId = unit.slug ? dbUnitIdBySlug[unit.slug] : undefined;
+    if (!isPrototype && !hasUnlimitedAccess && dbUnitId) {
+      try {
+        const res = await fetch("/api/level-2/quota", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ learningUnitId: dbUnitId }),
+        });
+        if (res.status === 429) {
+          const data = (await res.json().catch(() => null)) as {
+            windowExpiresAt?: string | null;
+          } | null;
+          setQuota({
+            consumedUnitIds: intermediateLearningUnits
+              .slice(0, LEVEL2_QUOTA_LIMIT)
+              .map((u) => u.id),
+            resetAt: data?.windowExpiresAt
+              ? new Date(data.windowExpiresAt).getTime()
+              : Date.now() + LEVEL2_COOLDOWN_MS,
+          });
+          setDialog({ kind: "exhausted" });
+          return;
+        }
+        if (res.ok) {
+          const data = (await res.json()) as {
+            granted?: boolean;
+            windowExpiresAt?: string | null;
+          };
+          if (data.granted) {
+            const mergedIds = Array.from(
+              new Set([...quota.consumedUnitIds, unit.id]),
+            );
+            setQuota({
+              consumedUnitIds: mergedIds,
+              resetAt: data.windowExpiresAt
+                ? new Date(data.windowExpiresAt).getTime()
+                : quota.resetAt,
+            });
+            setNow(Date.now());
+            setReaderTab("article");
+            setDialog({ kind: "reader", unitId: unit.id, access: "new" });
+            return;
+          }
+        }
+      } catch {
+        setQuotaError("Status kuota belum dapat disinkronkan. Coba lagi sebentar lagi.");
+        setDialog({ kind: "unavailable" });
+        return;
+      }
     }
 
     const nextQuota = consumeLevel2Unit(
@@ -689,7 +763,9 @@ export function IntermediateLearningPage() {
                   <h2 className="font-heading text-lg font-bold">Akses tanpa batas</h2>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-[#475569]">
-                  Paket {planLabels[plan]} aktif pada skenario simulasi ini. Semua unit Level 2 dapat dibuka tanpa kuota.
+                  {isPrototype
+                    ? `Paket ${planLabels[plan]} aktif pada skenario simulasi ini. Semua unit Level 2 dapat dibuka tanpa kuota.`
+                    : `Paket ${planLabels[plan]} Anda aktif. Semua unit Level 2 dapat dibuka tanpa kuota.`}
                 </p>
                 <Link href="/paket" className="mt-3 inline-flex min-h-12 items-center text-sm font-semibold text-[#0D9488] hover:underline">
                   Informasi paket belajar
@@ -744,7 +820,9 @@ export function IntermediateLearningPage() {
                     Unit yang sudah dibuka tetap dapat dibaca ulang. <Link href="/foundation" className="font-semibold text-[#0D9488] underline">Level 1 selalu gratis.</Link>
                   </p>
                 )}
-                <p className="mt-3 text-xs text-[#64748B]">Angka dan waktu di kartu ini hanya simulasi browser, bukan status kuota server.</p>
+                {isPrototype && (
+                  <p className="mt-3 text-xs text-[#64748B]">Angka dan waktu di kartu ini hanya simulasi browser, bukan status kuota server.</p>
+                )}
               </section>
             )}
           </aside>
@@ -802,7 +880,7 @@ export function IntermediateLearningPage() {
                 {dialog.kind === "confirm" ? "Batal" : "Mengerti"}
               </button>
               {dialog.kind === "confirm" && selectedUnit && (
-                <button autoFocus type="button" onClick={() => confirmOpen(selectedUnit)} className="min-h-12 rounded-xl bg-[#0F172A] px-5 font-semibold text-white hover:bg-[#0D9488]">
+                <button autoFocus type="button" onClick={() => void confirmOpen(selectedUnit)} className="min-h-12 rounded-xl bg-[#0F172A] px-5 font-semibold text-white hover:bg-[#0D9488]">
                   Buka unit
                 </button>
               )}
@@ -873,23 +951,33 @@ export function IntermediateLearningPage() {
               </section>
             ) : selectedUnit.video ? (
               <section role="tabpanel" className="mt-5">
-                <div className="grid aspect-video place-items-center rounded-xl bg-[#0F172A] p-6 text-center text-white">
-                  <div>
-                    <CirclePlay className="mx-auto h-12 w-12 text-[#80CBC4]" />
-                    <h3 className="mt-3 font-heading font-bold">{selectedUnit.video.title}</h3>
-                    <p className="mt-1 text-sm text-white/70">Video simulasi · ±{selectedUnit.video.durationMinutes} menit</p>
-                    <p className="mt-2 text-xs text-white/60">Pemutar video belum terhubung ke layanan media.</p>
-                  </div>
-                </div>
+                <PreviewVideoPlayer
+                  key={selectedUnit.id}
+                  title={selectedUnit.video.title}
+                  hasFullAccess={true}
+                  previewEnabled={true}
+                  previewLimitSeconds={null}
+                  totalDurationSeconds={selectedUnit.video.durationMinutes * 60}
+                />
               </section>
             ) : null}
             <p className="mt-5 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-xs leading-5 text-[#475569]">
               Materi ini edukasi, bukan nasihat investasi. Kinerja masa lalu tidak menjamin kinerja masa depan.
               {selectedUnit.video ? " Berpindah antara artikel dan video tidak memakai slot tambahan." : ""}
             </p>
-            <button type="button" onClick={() => setDialog(null)} className="mt-5 min-h-12 w-full rounded-xl bg-[#0F172A] px-5 font-semibold text-white hover:bg-[#0D9488] sm:w-auto">
-              Kembali ke katalog
-            </button>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+              <button type="button" onClick={() => setDialog(null)} className="min-h-12 w-full rounded-xl bg-[#0F172A] px-5 font-semibold text-white hover:bg-[#0D9488] sm:w-auto">
+                Kembali ke katalog
+              </button>
+              {selectedUnit.slug && (
+                <Link
+                  href={`/belajar/progres/${selectedUnit.slug}`}
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#0D9488] bg-white px-5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488] hover:text-white sm:w-auto"
+                >
+                  Kerjakan kuis &amp; catat progres
+                </Link>
+              )}
+            </div>
           </article>
         )}
       </dialog>

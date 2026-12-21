@@ -83,14 +83,18 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
   );
   const [accessFilter, setAccessFilter] = useState<AccessFilter>("all");
 
-  // PB-16 simulated state
-  const [scenario, setScenario] = useState<UserPackageScenario>("BASIC_ACTIVE");
+  // PB-16 state (hanya pakai fixture demo di mode prototype)
+  const [scenario, setScenario] = useState<UserPackageScenario>(
+    isPrototype ? "BASIC_ACTIVE" : "FREE",
+  );
   const [condition, setCondition] = useState<PurchaseSystemCondition>("normal");
   const [purchases, setPurchases] = useState<UserLearningUnitPurchase[]>(
-    initialSimulatedPurchases,
+    isPrototype ? initialSimulatedPurchases : [],
   );
   const [pendingOrders, setPendingOrders] = useState<PendingContentOrder[]>([]);
-  const [plusCreditsRemaining, setPlusCreditsRemaining] = useState<number>(2);
+  const [plusCreditsRemaining, setPlusCreditsRemaining] = useState<number>(
+    isPrototype ? 2 : 0,
+  );
   const [plusUnlockedUnits, setPlusUnlockedUnits] = useState<string[]>([]);
   const [dialog, setDialog] = useState<PurchaseDialogState>(null);
   const [statusNotice, setStatusNotice] = useState<string>("");
@@ -98,10 +102,12 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
 
   useEffect(() => {
     let cancelled = false;
-    setPurchases(loadPurchasesFromStorage());
-    setPendingOrders(loadPendingOrdersFromStorage());
-    setPlusCreditsRemaining(loadPlusCreditsFromStorage());
-    setPlusUnlockedUnits(loadPlusUnlockedUnitsFromStorage());
+    if (isPrototype) {
+      setPurchases(loadPurchasesFromStorage());
+      setPendingOrders(loadPendingOrdersFromStorage());
+      setPlusCreditsRemaining(loadPlusCreditsFromStorage());
+      setPlusUnlockedUnits(loadPlusUnlockedUnitsFromStorage());
+    }
 
     const syncFromDb = async () => {
       try {
@@ -169,7 +175,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
               paymentReference: string;
             }>;
           };
-          if (!cancelled && libData?.ok && Array.isArray(libData.items) && libData.items.length > 0) {
+          if (!cancelled && libData?.ok && Array.isArray(libData.items)) {
             const mappedPurchases: UserLearningUnitPurchase[] = libData.items.map((item) => ({
               id: item.id,
               userId: DEMO_USER_ID,
@@ -209,7 +215,7 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isPrototype]);
 
   const selectedUnit = unitSlug
     ? advancedLearningUnits.find((unit) => unit.slug === unitSlug)
@@ -901,9 +907,18 @@ export function AdvancedLearningPage({ unitSlug }: AdvancedLearningPageProps) {
                     </h2>
                     <p className="mt-1 text-sm leading-6 text-[#475569]">
                       {hasFullAccess
-                        ? "Anda dapat melanjutkan ke latihan pemahaman dan pencatatan progres belajar di PB-14."
+                        ? "Uji pemahaman Anda pada materi ini dan simpan progres belajar ke riwayat akun Anda."
                         : "Kuis dan kunci jawaban tersedia setelah akses penuh dikonfirmasi melalui layanan pembelajaran."}
                     </p>
+                    {hasFullAccess && (
+                      <Link
+                        href={`/belajar/progres/${selectedUnit.slug}`}
+                        className="mt-3 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-4 text-sm font-semibold text-white transition hover:bg-[#0B7F75]"
+                      >
+                        Kerjakan kuis &amp; catat progres
+                        <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                      </Link>
+                    )}
                   </div>
                 </div>
               </section>

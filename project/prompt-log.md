@@ -689,3 +689,42 @@
   - Memverifikasi `db/schema.prisma` tetap menggunakan `provider = "postgresql"`.
   - Mencatat kebijakan kerja baru pengguna: seluruh commit & push berikutnya dilakukan langsung ke branch `main`.
 - **Status verifikasi:** Seluruh branch selesai di-merge ke `main`, `origin/main` tersinkronisasi, hanya tersisa branch `main` di lokal dan remote.
+
+
+## 2026-12-21 — Eksekusi Rencana Perbaikan Bug Terpadu (6 Fase)
+
+- **Prompt pengguna:** Menyetujui artefak `implementation_plan.md` untuk mengeksekusi rencana perbaikan bug terpadu dari 5 temuan E2E live deployment + 4 temuan QA manual (akun Premium `Kurniawan Aji`) + 3 celah lanjutan hasil audit cakupan, dengan commit & push langsung ke branch `main`.
+- **Perubahan yang dilakukan (45 file kode di `C:\OrcaPedia`, tanpa perubahan `db/schema.prisma`):**
+  1. **Fase 1 — Pipeline Asesmen, Penilaian & Hasil Profil (`PB-05`, `PB-06`, `PB-07`):**
+     - Menambahkan `export const dynamic = "force-dynamic";` pada `/api/risk-assessment`, `/api/risk-assessment/submit`, `/api/risk-scoring`, dan `/api/profile-result`.
+     - Menyambungkan `risk-profiling-assessment-page.tsx`, `risk-scoring-classification-page.tsx`, dan `financial-readiness-profile-result-page.tsx` ke API database (menghapus bug pencocokan `option.id` vs `option.code`, menghapus fallback `Konservatif` / `Belum Siap Berinvestasi` dan ID *hardcoded* `RPA-482910`).
+     - Memperbarui `modules/risk_scoring_classification/api/scoring.ts` (`handleRetryRiskScoring`) agar idempoten menjalankan `evaluateFinancialReadiness` + `assignLearningPathForUser`.
+     - Menghapus `role="radio"` bersarang pada `<label>` di `/asesmen` dengan memakai native `<input id="risk-opt-..." type="radio" />` + `htmlFor` + `focus-within:ring-2`.
+  2. **Fase 2 — Progres Unit, Guardrail 99%, & Sinkronisasi Dashboard (`PB-14`, `PB-08`):**
+     - Menambahkan `export const dynamic = "force-dynamic";` pada `/api/learning-progress/[slug]`, `/api/learning-progress/[slug]/quiz`, dan `/api/dashboard`.
+     - Memperbarui `progress-assessment.ts` (`recalculateUnitProgress`, pencegahan auto-complete artikel sebelum `ARTICLE_COMPLETED`, pembatasan `<= 99%` saat unit belum selesai, evaluasi akses Level 2/3, dan sinkronisasi `readingProgressPercent`/`watchedSegments`/`lastActivityAt`/`bodyContent`).
+     - Memperbarui `grade-quiz.ts`, `progress-storage.ts`, dan `app/belajar/progres/[slug]/page.tsx` (`force-dynamic`, lookup unit **DB-first** untuk Level 1–3).
+     - Menyambungkan `learning-progress-assessment-page.tsx` ke API DB (membatasi tampilan progres maksimal `99%` sebelum `unitComplete`, breadcrumb/nav dinamis per level, dan atribut `id`/`name` pada slider video) serta memperbarui `dashboard-personalized-learning-path-page.tsx` untuk navigasi langsung ke `/belajar/progres/${unit.slug}` dan refresh saat `focus`/`visibilitychange`.
+  3. **Fase 3 — Auto-Ready FFS Lab (`PB-21`):**
+     - Menambahkan `export const dynamic = "force-dynamic";` pada `/api/ffs-lab`.
+     - Menambahkan `useEffect` ber-guard `autoReadyRef` di `ffs-lab-access-page.tsx` untuk memanggil `POST /api/ffs-lab/sessions/${id}/ready` (`auto-ready-${id}`) pada mode `live_like_demo` saat status `INITIALIZING` agar tidak macet di spinner, serta memperbaiki kalimat terpotong di `workspace-panel.tsx`.
+  4. **Fase 4 — Pemetaan APERD, Cold-Start Bootstrap & Handoff (`PB-24`, `PB-27`, `PB-25`):**
+     - Menambahkan `export const dynamic = "force-dynamic";` pada `/api/aperd-availability/[productId]`, `/api/product-detail/[id]`, dan `/api/multi-aperd-comparison/[productId]`.
+     - Mengarahkan tombol `"Cek ketersediaan APERD"` di `mutual-fund-catalogue-page.tsx` langsung ke `/katalog/[id]/aperd`, menambahkan tautan APERD & perbandingan pada `catalogue-modals.tsx`, serta menavigasi `handleConfirmHandoff()` di `aperd-availability-page.tsx` menuju `/katalog/[id]/lanjut?aperdId=...&entry=PRODUCT_DETAIL`.
+     - Memperluas mapping APERD terverifikasi di `demo-bootstrap.ts` & `db/seed.ts` untuk 11/12 produk (`PRD-0001-SIM` s.d. `PRD-0011-SIM`; `PRD-0012-SIM` tetap kosong untuk uji empty state) dan memanggil `ensureDemoCatalogueDataSeeded(ctx)` pada `availability-engine.ts`.
+  5. **Fase 5 — Konsistensi Akun Baru & Premium, Video Level 2, & Pembersihan Copy Demo (`PB-11`, `PB-12`, `PB-13`, `PB-16`, `PB-10`, `PB-09`):**
+     - Menambahkan `export const dynamic = "force-dynamic";` pada `/api/foundation/units`, `/api/my-library`, dan `/api/level-2/quota`.
+     - Menghapus `opened: true` *hardcoded* pada `LU-01`/`LU-02` di `foundation-learning.ts` serta menyinkronkan `foundation.ts` & `foundation-learning-page.tsx` ke progres dan paket DB.
+     - Menyinkronkan `purchases.ts` & `my-library-page.tsx` ke DB (menghapus fixture `initialSimulatedPurchases` & badge `Basic` default pada `live_like_demo`, menambahkan state `unauthenticated` dan allowlist `PurchaseStatusReasonCode`).
+     - Memperbaiki `advanced-learning-page.tsx` agar membersihkan data demo saat `/api/my-library` mengembalikan `0` item (menghilangkan panel `LU-37` `"Akses ditahan"` dan `My Library (2)` palsu bagi akun Premium) serta mengganti teks mati `PB-14` menjadi CTA `"Kerjakan kuis & catat progres"` → `/belajar/progres/${selectedUnit.slug}`.
+     - Menambahkan `slug` pada unit Level 2 (`intermediate-learning.ts`), mengembalikan `units` & `consumedUnitSlugs` dari `level2-quota.ts`, mengganti placeholder statis video Level 2 dengan `PreviewVideoPlayer`, menyambungkan `confirmOpen()` ke `POST /api/level-2/quota`, dan menambahkan CTA ke `/belajar/progres/[slug]`.
+     - Meng-gate copy simulasi, badge `Jalur belajar demo`, teks `PB-10`/`PB-14`, dan panel debug event pada `education-video-management-page.tsx` serta kalimat simulasi footer pada `education-article-management-page.tsx` ke mode prototipe.
+  6. **Fase 6 — Aksesibilitas Landing Page (`PB-01`):**
+     - Menambahkan `id`, `name`, `htmlFor`, dan `autoComplete` pada 4 field form (`#landing-product-sort`, `#b2b-institution-name`, `#b2b-pic-email`, `#b2b-participant-count`) di `modules/landing_page/views/landing-page.tsx`.
+- **Skema database (`db/schema.prisma`):** Tidak ada perubahan (`git diff --stat db/schema.prisma` kosong, tetap `provider = "postgresql"`).
+- **Status verifikasi:**
+  - Uji E2E end-to-end pada database SQLite sementara terisolasi (`run-e2e.ps1` + `e2e-bugfix-verify.mjs`, `next dev --webpack -p 3015`): **40/40 pemeriksaan lulus** (`EXIT: 0`), mencakup akun baru `FREE` kosong, asesmen Moderat+ADEQUATE & Agresif+NO_EMERGENCY (`LP-READINESS v1`), progres LU-01 + guardrail `ARTICLE_PROGRESS_UPDATED 100%` (tetap `<= 99%`) → `ARTICLE_COMPLETED` (`3/3` / `100%`), sinkronisasi Dashboard (`20%`) & Foundation, SSR `/belajar/progres/kesiapan-finansial-dan-dana-darurat` (`200 OK`), upgrade `PREMIUM` + Level 3 `OPEN` + `/api/my-library` tetap `items=[]`, FFS Lab `INITIALIZING` → `ACTIVE` idempoten, katalog 12 produk + `PRD-0001-SIM` (`>= 2` APERD) + `PRD-0012-SIM` (empty state), serta `/api/level-2/quota` (`units` & `consumedUnitSlugs`). File sementara dibersihkan dan Prisma Client PostgreSQL dipulihkan.
+  - `npx prisma generate --schema db/schema.prisma`: lulus (`EXIT: 0`, Prisma v6.19.3).
+  - `npx tsc --noEmit`: lulus (`EXIT: 0`).
+  - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`EXIT: 0`, `89/89` halaman statis & seluruh route API yang diubah tercatat dinamis `ƒ`).
+  - Audit statis pada view yang diubah: bersih (0 teks `PB-14`/`PB-10`/`skenario simulasi`/`Jalur belajar demo` tanpa gating, 4/4 field landing memiliki `id`/`name`, 0 `role="radio"` pada `<label>`).

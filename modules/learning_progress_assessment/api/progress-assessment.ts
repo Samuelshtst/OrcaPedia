@@ -5,6 +5,11 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import { resolveEducationAccessContext } from "@/modules/education_article_management/lib/education-access";
+import { resolveLevel3UnlockReason } from "@/modules/education_article_management/types/education-access";
+
+const ARTICLE_COMPLETION_THRESHOLD = 90;
+const VIDEO_COMPLETION_THRESHOLD = 90;
 
 const progressEventSchema = z.object({
   eventId: z.string().min(6).max(120).optional(),
@@ -26,14 +31,208 @@ const progressEventSchema = z.object({
 
 const quizSubmitSchema = z.object({
   assessmentId: z.string().uuid(),
-  answers: z.array(
-    z.object({
-      questionId: z.string().uuid(),
-      selectedOptionCode: z.string().min(1),
-    })
-  ).min(1),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().uuid(),
+        selectedOptionCode: z.string().min(1),
+      })
+    )
+    .min(1),
   submissionIdempotencyKey: z.string().min(6).max(120).optional(),
 });
+
+export type UnitProgressSummary = {
+  status: "IN_PROGRESS" | "COMPLETED";
+  progressPercent: number;
+  requiredTotal: number;
+  requiredCompleted: number;
+  completedAt: string | null;
+  lastActivityAt: string;
+};
+
+/**
+ * Hitung ulang agregasi UserLearningUnitProgress secara equal-weighting (DT-14 §5.1).
+ * Mencakup seluruh konten wajib (`isRequired: true`) DAN assessment wajib (`PUBLISHED`,
+ * `isRequiredForUnitCompletion: true`). Nilai progressPercent dibatasi maks 99 selama `!unitDone`.
+ */
+export async function recalculateUnitProgress(
+  userId: string,
+  learningUnitId: string,
+  learningUnitVersionId: string,
+  now = new Date()
+): Promise<UnitProgressSummary> {
+  const [requiredContents, requiredAssessments, existingUnitProg] =
+    await Promise.all([
+      prisma.learningUnitVersionContent.findMany({
+        where: { learningUnitVersionId, isRequired: true },
+        select: { id: true },
+      }),
+      prisma.learningAssessment.findMany({
+        where: {
+          learningUnitVersionId,
+          assessmentStatus: "PUBLISHED",
+          isRequiredForUnitCompletion: true,
+        },
+        select: {
+          id: true,
+          requiresPassForCompletion: true,
+        },
+      }),
+      prisma.userLearningUnitProgress.findUnique({
+        where: {
+          userId_learningUnitVersionId: { userId, learningUnitVersionId },
+        },
+      }),
+    ]);
+
+  const [contentRows, gradedAttempts] = await Promise.all([
+    requiredContents.length > 0
+      ? prisma.userLearningContentProgress.findMany({
+          where: {
+            userId,
+            learningUnitVersionContentId: {
+              in: requiredContents.map((c) => c.id),
+            },
+          },
+          select: {
+            learningUnitVersionContentId: true,
+            contentProgressStatus: true,
+            progressPercent: true,
+          },
+        })
+      : Promise.resolve([]),
+    requiredAssessments.length > 0
+      ? prisma.learningAssessmentAttempt.findMany({
+          where: {
+            userId,
+            assessmentId: { in: requiredAssessments.map((a) => a.id) },
+            attemptStatus: "GRADED",
+          },
+          select: {
+            assessmentId: true,
+            passed: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const contentMap = new Map(
+    contentRows.map((r) => [r.learningUnitVersionContentId, r])
+  );
+
+  let sumPct = 0;
+  let completedContentCount = 0;
+  for (const c of requiredContents) {
+    const row = contentMap.get(c.id);
+    if (row?.contentProgressStatus === "COMPLETED") {
+      sumPct += 100;
+      completedContentCount += 1;
+    } else {
+      sumPct += Math.min(99, Math.round(decimalToNumber(row?.progressPercent) ?? 0));
+    }
+  }
+
+  let completedAssessmentCount = 0;
+  for (const a of requiredAssessments) {
+    const done = gradedAttempts.some(
+      (att) =>
+        att.assessmentId === a.id &&
+        (a.requiresPassForCompletion ? att.passed === true : true)
+    );
+    if (done) {
+      sumPct += 100;
+      completedAssessmentCount += 1;
+    }
+  }
+
+  const requiredTotal = requiredContents.length + requiredAssessments.length;
+  const requiredCompleted = completedContentCount + completedAssessmentCount;
+  const unitDone = requiredTotal > 0 && requiredCompleted === requiredTotal;
+  const rawAvg = requiredTotal > 0 ? sumPct / requiredTotal : 0;
+  const progressPercent = unitDone ? 100 : Math.min(99, Math.floor(rawAvg));
+  const completedAt = unitDone
+    ? (existingUnitProg?.completedAt ?? now)
+    : existingUnitProg?.progressStatus === "COMPLETED"
+      ? (existingUnitProg.completedAt ?? now)
+      : null;
+  const finalStatus: "IN_PROGRESS" | "COMPLETED" = unitDone
+    ? "COMPLETED"
+    : "IN_PROGRESS";
+
+  const saved = await prisma.userLearningUnitProgress.upsert({
+    where: {
+      userId_learningUnitVersionId: { userId, learningUnitVersionId },
+    },
+    update: {
+      progressStatus: finalStatus,
+      progressPercent,
+      requiredComponentsTotal: requiredTotal,
+      requiredComponentsCompleted: requiredCompleted,
+      lastActivityAt: now,
+      completedAt: finalStatus === "COMPLETED" ? (completedAt ?? now) : null,
+    },
+    create: {
+      userId,
+      learningUnitId,
+      learningUnitVersionId,
+      progressStatus: finalStatus,
+      progressPercent,
+      requiredComponentsTotal: requiredTotal,
+      requiredComponentsCompleted: requiredCompleted,
+      startedAt: now,
+      lastActivityAt: now,
+      completedAt: finalStatus === "COMPLETED" ? now : null,
+      completionPolicyVersion: "DEC-14-BASELINE-V1",
+    },
+  });
+
+  return {
+    status: saved.progressStatus,
+    progressPercent: decimalToNumber(saved.progressPercent) ?? 0,
+    requiredTotal: saved.requiredComponentsTotal,
+    requiredCompleted: saved.requiredComponentsCompleted,
+    completedAt: saved.completedAt?.toISOString() ?? null,
+    lastActivityAt: saved.lastActivityAt.toISOString(),
+  };
+}
+
+async function resolveUnitAccessState(
+  userId: string | null,
+  unit: { id: string; unitCode: string; slug: string; levelCode: string | null }
+): Promise<"OPEN" | "LEVEL_2_LOCKED" | "LEVEL_3_LOCKED"> {
+  if (!unit.levelCode || unit.levelCode === "LEVEL_1") {
+    return "OPEN";
+  }
+
+  const { accessContext } = await resolveEducationAccessContext();
+
+  if (unit.levelCode === "LEVEL_3") {
+    const unlock = resolveLevel3UnlockReason(accessContext, {
+      slug: unit.slug,
+      learningUnitCode: unit.unitCode,
+    });
+    return unlock ? "OPEN" : "LEVEL_3_LOCKED";
+  }
+
+  // LEVEL_2
+  if (!userId) return "LEVEL_2_LOCKED";
+  if (accessContext.level2Unlimited) return "OPEN";
+
+  const existingConsumption = await prisma.learningLevel2QuotaConsumption.findFirst({
+    where: {
+      userId,
+      learningUnitId: unit.id,
+      consumptionStatus: "CONSUMED",
+      quotaWindow: { windowStatus: "ACTIVE" },
+    },
+    select: { id: true },
+  });
+  if (existingConsumption) return "OPEN";
+
+  const remaining = accessContext.level2Quota?.remaining ?? 3;
+  return remaining > 0 ? "OPEN" : "LEVEL_2_LOCKED";
+}
 
 export async function handleGetLearningProgress(slug: string) {
   const ctx = await getCurrentSession();
@@ -46,8 +245,17 @@ export async function handleGetLearningProgress(slug: string) {
           contents: {
             orderBy: { displayOrder: "asc" },
             include: {
-              articleVersion: { select: { id: true, title: true, estimatedReadMinutes: true } },
-              videoVersion: { select: { id: true, title: true, durationSeconds: true } },
+              articleVersion: {
+                select: {
+                  id: true,
+                  title: true,
+                  estimatedReadMinutes: true,
+                  bodyContent: true,
+                },
+              },
+              videoVersion: {
+                select: { id: true, title: true, durationSeconds: true },
+              },
             },
           },
           assessments: {
@@ -84,16 +292,21 @@ export async function handleGetLearningProgress(slug: string) {
     );
   }
 
+  const accessState = await resolveUnitAccessState(ctx?.user.id ?? null, unit);
   const version = unit.currentPublishedVersion;
   const assessment = version.assessments[0] ?? null;
 
-  let unitProgress = null;
+  let unitProgress: UnitProgressSummary | null = null;
   let contentProgressList: Array<{
     contentId: string;
+    contentType: string;
     status: string;
     progressPercent: number;
+    readingProgressPercent: number | null;
     playbackPositionSeconds: number | null;
     watchedDurationSeconds: number | null;
+    watchedSegments: Array<[number, number]> | null;
+    lastActivityAt: string;
   }> = [];
   let attemptHistory: Array<{
     id: string;
@@ -101,6 +314,7 @@ export async function handleGetLearningProgress(slug: string) {
     status: string;
     scorePercent: number | null;
     passed: boolean | null;
+    startedAt: string;
     gradedAt: string | null;
   }> = [];
 
@@ -129,6 +343,8 @@ export async function handleGetLearningProgress(slug: string) {
         : Promise.resolve([]),
     ]);
 
+    const contentTypeMap = new Map(version.contents.map((c) => [c.id, c.contentType]));
+
     unitProgress = uProg
       ? {
           status: uProg.progressStatus,
@@ -136,15 +352,22 @@ export async function handleGetLearningProgress(slug: string) {
           requiredTotal: uProg.requiredComponentsTotal,
           requiredCompleted: uProg.requiredComponentsCompleted,
           completedAt: uProg.completedAt?.toISOString() ?? null,
+          lastActivityAt: uProg.lastActivityAt.toISOString(),
         }
       : null;
 
     contentProgressList = cProgs.map((cp) => ({
       contentId: cp.learningUnitVersionContentId,
+      contentType: contentTypeMap.get(cp.learningUnitVersionContentId) ?? "ARTICLE",
       status: cp.contentProgressStatus,
       progressPercent: decimalToNumber(cp.progressPercent) ?? 0,
+      readingProgressPercent: decimalToNumber(cp.readingProgressPercent),
       playbackPositionSeconds: cp.playbackPositionSeconds,
       watchedDurationSeconds: cp.watchedDurationSeconds,
+      watchedSegments: Array.isArray(cp.watchedSegments)
+        ? (cp.watchedSegments as Array<[number, number]>)
+        : null,
+      lastActivityAt: cp.lastActivityAt.toISOString(),
     }));
 
     attemptHistory = attempts.map((a) => ({
@@ -153,13 +376,17 @@ export async function handleGetLearningProgress(slug: string) {
       status: a.attemptStatus,
       scorePercent: decimalToNumber(a.scorePercent),
       passed: a.passed,
+      startedAt: a.startedAt.toISOString(),
       gradedAt: a.gradedAt?.toISOString() ?? null,
     }));
   }
 
+  const isOpen = accessState === "OPEN";
+
   return NextResponse.json({
     ok: true,
     authenticated: Boolean(ctx),
+    accessState,
     unit: {
       id: unit.id,
       unitCode: unit.unitCode,
@@ -177,27 +404,32 @@ export async function handleGetLearningProgress(slug: string) {
           c.contentType === "ARTICLE"
             ? c.articleVersion?.title
             : c.videoVersion?.title,
+        bodyContent:
+          isOpen && c.contentType === "ARTICLE"
+            ? (c.articleVersion?.bodyContent ?? null)
+            : null,
         durationSeconds: c.videoVersion?.durationSeconds ?? null,
       })),
     },
-    assessment: assessment
-      ? {
-          id: assessment.id,
-          assessmentCode: assessment.assessmentCode,
-          title: assessment.title,
-          instructions: assessment.instructions,
-          passScorePercent: decimalToNumber(assessment.passScorePercent) ?? 70,
-          questions: assessment.questions.map((q) => ({
-            id: q.id,
-            questionCode: q.questionCode,
-            questionOrder: q.questionOrder,
-            questionType: q.questionType,
-            questionText: q.questionText,
-            points: decimalToNumber(q.points) ?? 50,
-            options: q.options,
-          })),
-        }
-      : null,
+    assessment:
+      isOpen && assessment
+        ? {
+            id: assessment.id,
+            assessmentCode: assessment.assessmentCode,
+            title: assessment.title,
+            instructions: assessment.instructions,
+            passScorePercent: decimalToNumber(assessment.passScorePercent) ?? 70,
+            questions: assessment.questions.map((q) => ({
+              id: q.id,
+              questionCode: q.questionCode,
+              questionOrder: q.questionOrder,
+              questionType: q.questionType,
+              questionText: q.questionText,
+              points: decimalToNumber(q.points) ?? 50,
+              options: q.options,
+            })),
+          }
+        : null,
     unitProgress,
     contentProgress: contentProgressList,
     attemptHistory,
@@ -223,7 +455,13 @@ export async function handleRecordProgressEvent(req: Request, slug: string) {
     where: { slug },
     include: {
       currentPublishedVersion: {
-        include: { contents: true },
+        include: {
+          contents: {
+            include: {
+              videoVersion: { select: { durationSeconds: true } },
+            },
+          },
+        },
       },
     },
   });
@@ -232,6 +470,17 @@ export async function handleRecordProgressEvent(req: Request, slug: string) {
   }
 
   const version = unit.currentPublishedVersion;
+  let contentRow: (typeof version.contents)[number] | null = null;
+  if (parsed.data.contentId) {
+    contentRow = version.contents.find((c) => c.id === parsed.data.contentId) ?? null;
+    if (!contentRow) {
+      return NextResponse.json(
+        { ok: false, message: "Komponen konten tidak cocok dengan versi unit ini." },
+        { status: 400 }
+      );
+    }
+  }
+
   const now = new Date();
   const eventId = parsed.data.eventId ?? crypto.randomUUID();
 
@@ -255,123 +504,119 @@ export async function handleRecordProgressEvent(req: Request, slug: string) {
     },
   });
 
-  if (parsed.data.contentId) {
+  if (contentRow) {
     const existing = await prisma.userLearningContentProgress.findUnique({
       where: {
         userId_learningUnitVersionContentId: {
           userId: ctx.user.id,
-          learningUnitVersionContentId: parsed.data.contentId,
+          learningUnitVersionContentId: contentRow.id,
         },
       },
     });
     const prevPct = decimalToNumber(existing?.progressPercent) ?? 0;
-    const incomingPct =
-      parsed.data.eventType === "ARTICLE_COMPLETED" ||
-      parsed.data.eventType === "VIDEO_PLAYBACK_ENDED"
-        ? 100
-        : (parsed.data.progressPercent ?? prevPct);
-    const nextPct = Math.max(prevPct, incomingPct);
-    const completed = nextPct >= 100 || existing?.contentProgressStatus === "COMPLETED";
+    const prevReadingPct = decimalToNumber(existing?.readingProgressPercent) ?? prevPct;
+    const alreadyDone = existing?.contentProgressStatus === "COMPLETED";
 
-    await prisma.userLearningContentProgress.upsert({
-      where: {
-        userId_learningUnitVersionContentId: {
-          userId: ctx.user.id,
-          learningUnitVersionContentId: parsed.data.contentId,
+    if (contentRow.contentType === "ARTICLE") {
+      const nextReadingPct = Math.max(
+        prevReadingPct,
+        parsed.data.progressPercent ?? prevReadingPct
+      );
+      // DT-14: Artikel HANYA selesai pada ARTICLE_COMPLETED setelah kedalaman baca >= 90%
+      const completed =
+        alreadyDone ||
+        (parsed.data.eventType === "ARTICLE_COMPLETED" &&
+          nextReadingPct >= ARTICLE_COMPLETION_THRESHOLD);
+      const nextPct = completed ? 100 : Math.min(99, nextReadingPct);
+
+      await prisma.userLearningContentProgress.upsert({
+        where: {
+          userId_learningUnitVersionContentId: {
+            userId: ctx.user.id,
+            learningUnitVersionContentId: contentRow.id,
+          },
         },
-      },
-      update: {
-        progressPercent: completed ? 100 : nextPct,
-        contentProgressStatus: completed ? "COMPLETED" : "IN_PROGRESS",
-        completedAt: completed ? (existing?.completedAt ?? now) : null,
-        playbackPositionSeconds:
-          parsed.data.positionSeconds ?? existing?.playbackPositionSeconds ?? null,
-        watchedDurationSeconds:
-          parsed.data.watchedDurationSeconds ?? existing?.watchedDurationSeconds ?? null,
-        watchedSegments: parsed.data.watchedSegments ?? undefined,
-        lastActivityAt: now,
-      },
-      create: {
-        userId: ctx.user.id,
-        learningUnitVersionContentId: parsed.data.contentId,
-        progressPercent: completed ? 100 : nextPct,
-        contentProgressStatus: completed ? "COMPLETED" : "IN_PROGRESS",
-        completedAt: completed ? now : null,
-        playbackPositionSeconds: parsed.data.positionSeconds ?? null,
-        watchedDurationSeconds: parsed.data.watchedDurationSeconds ?? null,
-        watchedSegments: parsed.data.watchedSegments ?? undefined,
-        startedAt: now,
-        lastActivityAt: now,
-      },
-    });
+        update: {
+          progressPercent: nextPct,
+          readingProgressPercent: completed ? 100 : nextReadingPct,
+          contentProgressStatus: completed ? "COMPLETED" : "IN_PROGRESS",
+          completedAt: completed ? (existing?.completedAt ?? now) : null,
+          lastActivityAt: now,
+        },
+        create: {
+          userId: ctx.user.id,
+          learningUnitVersionContentId: contentRow.id,
+          progressPercent: nextPct,
+          readingProgressPercent: completed ? 100 : nextReadingPct,
+          contentProgressStatus: completed ? "COMPLETED" : "IN_PROGRESS",
+          completedAt: completed ? now : null,
+          startedAt: now,
+          lastActivityAt: now,
+        },
+      });
+    } else {
+      // VIDEO
+      const durationSec = contentRow.videoVersion?.durationSeconds ?? null;
+      const incomingWatched =
+        parsed.data.watchedDurationSeconds ?? existing?.watchedDurationSeconds ?? null;
+      const maxWatched =
+        durationSec && incomingWatched !== null
+          ? Math.min(durationSec, incomingWatched)
+          : incomingWatched;
+      const coveragePct =
+        durationSec && durationSec > 0 && maxWatched !== null
+          ? Math.min(100, Math.round((maxWatched / durationSec) * 100))
+          : (parsed.data.progressPercent ?? prevPct);
+
+      const completed =
+        alreadyDone ||
+        parsed.data.eventType === "VIDEO_PLAYBACK_ENDED" ||
+        coveragePct >= VIDEO_COMPLETION_THRESHOLD;
+      const nextPct = completed ? 100 : Math.min(99, Math.max(prevPct, coveragePct));
+
+      await prisma.userLearningContentProgress.upsert({
+        where: {
+          userId_learningUnitVersionContentId: {
+            userId: ctx.user.id,
+            learningUnitVersionContentId: contentRow.id,
+          },
+        },
+        update: {
+          progressPercent: nextPct,
+          contentProgressStatus: completed ? "COMPLETED" : "IN_PROGRESS",
+          completedAt: completed ? (existing?.completedAt ?? now) : null,
+          playbackPositionSeconds:
+            parsed.data.positionSeconds ?? existing?.playbackPositionSeconds ?? null,
+          watchedDurationSeconds: maxWatched ?? existing?.watchedDurationSeconds ?? null,
+          watchedSegments: parsed.data.watchedSegments ?? undefined,
+          lastActivityAt: now,
+        },
+        create: {
+          userId: ctx.user.id,
+          learningUnitVersionContentId: contentRow.id,
+          progressPercent: nextPct,
+          contentProgressStatus: completed ? "COMPLETED" : "IN_PROGRESS",
+          completedAt: completed ? now : null,
+          playbackPositionSeconds: parsed.data.positionSeconds ?? null,
+          watchedDurationSeconds: maxWatched ?? null,
+          watchedSegments: parsed.data.watchedSegments ?? undefined,
+          startedAt: now,
+          lastActivityAt: now,
+        },
+      });
+    }
   }
 
-  // Hitung ulang agregasi unit progress secara equal-weighting (DEC-14-01)
-  const requiredContents = version.contents.filter((c) => c.isRequired);
-  const progressRows = await prisma.userLearningContentProgress.findMany({
-    where: {
-      userId: ctx.user.id,
-      learningUnitVersionContentId: { in: requiredContents.map((c) => c.id) },
-    },
-  });
-  const pctMap = new Map(
-    progressRows.map((r) => [
-      r.learningUnitVersionContentId,
-      decimalToNumber(r.progressPercent) ?? 0,
-    ])
+  const unitProgress = await recalculateUnitProgress(
+    ctx.user.id,
+    unit.id,
+    version.id,
+    now
   );
-  const total = requiredContents.length;
-  const completedCount = requiredContents.filter(
-    (c) => (pctMap.get(c.id) ?? 0) >= 100
-  ).length;
-  const avgPct =
-    total > 0
-      ? Math.round(
-          (requiredContents.reduce((acc, c) => acc + (pctMap.get(c.id) ?? 0), 0) /
-            total) *
-            100
-        ) / 100
-      : 0;
-  const unitDone = total > 0 && completedCount === total;
-
-  const updatedUnitProgress = await prisma.userLearningUnitProgress.upsert({
-    where: {
-      userId_learningUnitVersionId: {
-        userId: ctx.user.id,
-        learningUnitVersionId: version.id,
-      },
-    },
-    update: {
-      progressStatus: unitDone ? "COMPLETED" : "IN_PROGRESS",
-      progressPercent: unitDone ? 100 : avgPct,
-      requiredComponentsTotal: total,
-      requiredComponentsCompleted: completedCount,
-      lastActivityAt: now,
-      completedAt: unitDone ? now : null,
-    },
-    create: {
-      userId: ctx.user.id,
-      learningUnitId: unit.id,
-      learningUnitVersionId: version.id,
-      progressStatus: unitDone ? "COMPLETED" : "IN_PROGRESS",
-      progressPercent: unitDone ? 100 : avgPct,
-      requiredComponentsTotal: total,
-      requiredComponentsCompleted: completedCount,
-      startedAt: now,
-      lastActivityAt: now,
-      completedAt: unitDone ? now : null,
-      completionPolicyVersion: "DEC-14-BASELINE-V1",
-    },
-  });
 
   return NextResponse.json({
     ok: true,
-    unitProgress: {
-      status: updatedUnitProgress.progressStatus,
-      progressPercent: decimalToNumber(updatedUnitProgress.progressPercent) ?? 0,
-      requiredTotal: updatedUnitProgress.requiredComponentsTotal,
-      requiredCompleted: updatedUnitProgress.requiredComponentsCompleted,
-    },
+    unitProgress,
   });
 }
 
@@ -400,6 +645,9 @@ export async function handleSubmitQuiz(req: Request, slug: string) {
       learningUnitVersion: { learningUnit: { slug } },
     },
     include: {
+      learningUnitVersion: {
+        select: { id: true, learningUnitId: true },
+      },
       questions: {
         orderBy: { questionOrder: "asc" },
         include: { options: true },
@@ -417,12 +665,21 @@ export async function handleSubmitQuiz(req: Request, slug: string) {
     include: { answers: true },
   });
   if (existing) {
+    const unitProgress = await recalculateUnitProgress(
+      ctx.user.id,
+      assessment.learningUnitVersion.learningUnitId,
+      assessment.learningUnitVersion.id
+    );
     return NextResponse.json({
       ok: true,
       idempotentHit: true,
       attemptId: existing.id,
+      attemptNumber: existing.attemptNumber,
       scorePercent: decimalToNumber(existing.scorePercent) ?? 0,
+      passScorePercent: decimalToNumber(assessment.passScorePercent) ?? 70,
       passed: existing.passed ?? false,
+      gradedAt: existing.gradedAt?.toISOString() ?? null,
+      unitProgress,
     });
   }
 
@@ -463,7 +720,9 @@ export async function handleSubmitQuiz(req: Request, slug: string) {
   }
 
   const scorePercent =
-    pointsPossible > 0 ? Math.round((pointsEarned / pointsPossible) * 10000) / 100 : 0;
+    pointsPossible > 0
+      ? Math.round((pointsEarned / pointsPossible) * 10000) / 100
+      : 0;
   const passThreshold = decimalToNumber(assessment.passScorePercent) ?? 70;
   const passed = scorePercent >= passThreshold;
 
@@ -500,6 +759,13 @@ export async function handleSubmitQuiz(req: Request, slug: string) {
     },
   });
 
+  const unitProgress = await recalculateUnitProgress(
+    ctx.user.id,
+    assessment.learningUnitVersion.learningUnitId,
+    assessment.learningUnitVersion.id,
+    now
+  );
+
   await recordAuditLog({
     eventType: "ASSESSMENT_GRADED",
     moduleCode: "PB-14",
@@ -518,5 +784,6 @@ export async function handleSubmitQuiz(req: Request, slug: string) {
     passed,
     gradedAt: now.toISOString(),
     details: gradedDetails,
+    unitProgress,
   });
 }

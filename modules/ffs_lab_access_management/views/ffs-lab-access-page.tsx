@@ -72,6 +72,7 @@ export function FfsLabAccessPage() {
   const [idleRemaining, setIdleRemaining] = useState<number>(1800);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoReadyRef = useRef<string | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -201,6 +202,52 @@ export function FfsLabAccessPage() {
     }, 1000);
     return () => clearInterval(timer);
   }, [activeSession, isPreviewMode, fetchServerContext]);
+
+  // Auto-ready untuk mode live_like_demo agar sesi INITIALIZING tidak macet selamanya
+  useEffect(() => {
+    if (
+      isPrototypeMode() ||
+      isPreviewMode ||
+      !activeSession ||
+      activeSession.sessionStatus !== "INITIALIZING" ||
+      busyAction
+    ) {
+      return;
+    }
+    if (autoReadyRef.current === activeSession.id) {
+      return;
+    }
+    autoReadyRef.current = activeSession.id;
+    const targetSessionId = activeSession.id;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/ffs-lab/sessions/${targetSessionId}/ready`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              readyEventRef: `auto-ready-${targetSessionId}`,
+            }),
+          }
+        );
+        const data = (await res.json().catch(() => null)) as {
+          result?: string;
+          reasonCode?: string;
+        } | null;
+        if (data?.result === "FAILED" || data?.result === "REVOKED") {
+          setLastOutcomeReason(data.reasonCode ?? "QUOTA_EXHAUSTED");
+        }
+        await fetchServerContext();
+      } catch {
+        // Biarkan pengguna mencoba ulang via muat ulang halaman
+        autoReadyRef.current = null;
+      }
+    }, 1100);
+
+    return () => window.clearTimeout(timer);
+  }, [activeSession, busyAction, fetchServerContext, isPreviewMode]);
 
   const selectedProduct = useMemo(
     () =>

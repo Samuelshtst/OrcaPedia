@@ -1272,7 +1272,8 @@ export function EducationArticleManagementPage({
       <ComplianceFooter
         extraNote={
           <p>
-            Materi ini untuk edukasi, bukan nasihat investasi atau instruksi transaksi. Data artikel dan akses pada halaman ini adalah simulasi.
+            Materi ini untuk edukasi, bukan nasihat investasi atau instruksi transaksi.
+            {isPrototype ? " Data artikel dan akses pada halaman ini adalah simulasi." : ""}
           </p>
         }
       />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -65,6 +65,75 @@ export function FoundationLearningPage({
   const [learningPathOnly, setLearningPathOnly] = useState(false);
   const [openMedia, setOpenMedia] = useState<number[]>([0]);
   const [playingMediaIndex, setPlayingMediaIndex] = useState<number | null>(null);
+  const [liveAuth, setLiveAuth] = useState<{
+    loaded: boolean;
+    authenticated: boolean;
+    fullName: string | null;
+    packageName: string | null;
+    progressBySlug: Record<string, { status: string; progressPercent: number }>;
+    learningPathSlugs: string[];
+    learningPathUnits: Array<{
+      unitCode: string;
+      slug: string;
+      title: string;
+      progressStatus: string;
+      progressPercent: number;
+    }>;
+  }>({
+    loaded: false,
+    authenticated: false,
+    fullName: null,
+    packageName: null,
+    progressBySlug: {},
+    learningPathSlugs: [],
+    learningPathUnits: [],
+  });
+
+  const isPrototype = isPrototypeMode();
+  const { isStaff: sessionIsStaff } = useAuthSession();
+
+  const fetchFoundationStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/foundation/units", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        authenticated?: boolean;
+        user?: { fullName?: string } | null;
+        subscription?: { packageName?: string } | null;
+        progressBySlug?: Record<string, { status: string; progressPercent: number }>;
+        learningPathSlugs?: string[];
+        learningPathUnits?: Array<{
+          unitCode: string;
+          slug: string;
+          title: string;
+          progressStatus: string;
+          progressPercent: number;
+        }>;
+      };
+      if (!data?.ok) return;
+      setLiveAuth({
+        loaded: true,
+        authenticated: Boolean(data.authenticated),
+        fullName: data.user?.fullName ?? null,
+        packageName: data.subscription?.packageName ?? null,
+        progressBySlug: data.progressBySlug ?? {},
+        learningPathSlugs: data.learningPathSlugs ?? [],
+        learningPathUnits: data.learningPathUnits ?? [],
+      });
+    } catch {
+      // Tetap gunakan tampilan katalog publik gratis
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchFoundationStatus();
+    const onFocus = () => {
+      void fetchFoundationStatus();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [fetchFoundationStatus]);
 
   const selectedUnit = useMemo(
     () => (slug ? foundationUnits.find((unit) => unit.slug === slug) ?? null : foundationUnits[0]),
@@ -72,11 +141,14 @@ export function FoundationLearningPage({
   );
   const filteredUnits = useMemo(() => foundationUnits.filter((unit) =>
     (formatFilter === "ALL" || unit.format === formatFilter) &&
-    (!learningPathOnly || unit.inLearningPath),
-  ), [formatFilter, learningPathOnly]);
+    (!learningPathOnly ||
+      (isPrototype
+        ? unit.inLearningPath
+        : liveAuth.learningPathSlugs.length > 0
+          ? liveAuth.learningPathSlugs.includes(unit.slug)
+          : unit.inLearningPath)),
+  ), [formatFilter, isPrototype, learningPathOnly, liveAuth.learningPathSlugs]);
 
-  const isPrototype = isPrototypeMode();
-  const { isStaff: sessionIsStaff } = useAuthSession();
   const isStaff = isPrototype
     ? scenario === "content-manager" || scenario === "reviewer"
     : sessionIsStaff;
@@ -133,16 +205,20 @@ export function FoundationLearningPage({
           : []),
       ]}
       rightSlot={
-        <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#475569]">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#475569] sm:text-sm">
           <UserRound className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
           <span>
-            {scenario === "anonymous"
-              ? "Pengunjung"
-              : isStaff
-                ? scenario === "reviewer"
-                  ? "Reviewer"
-                  : "Content Manager"
-                : "Pengguna Free"}
+            {isPrototype
+              ? scenario === "anonymous"
+                ? "Pengunjung"
+                : isStaff
+                  ? scenario === "reviewer"
+                    ? "Reviewer"
+                    : "Content Manager"
+                  : "Pengguna Free"
+              : liveAuth.authenticated
+                ? `${liveAuth.fullName ?? "Pengguna"}${liveAuth.packageName ? ` · ${liveAuth.packageName}` : ""}`
+                : "Pengunjung"}
           </span>
         </div>
       }
@@ -337,6 +413,42 @@ export function FoundationLearningPage({
             <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />{banner}
           </div>
         )}
+        {!isPrototype && liveAuth.learningPathUnits.length > 0 && (
+          <section className="mt-6 rounded-2xl border border-[#80CBC4]/50 bg-white p-5" aria-labelledby="lp-units-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488]">Terhubung ke Dashboard</p>
+                <h2 id="lp-units-heading" className="mt-1 font-heading text-lg font-bold text-[#0F172A]">
+                  Unit Level 1 di Jalur Belajar Anda
+                </h2>
+              </div>
+              <Link href="/dashboard" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-[#0D9488] hover:underline">
+                Lihat progres Dashboard <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </Link>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {liveAuth.learningPathUnits.map((u) => {
+                const done = u.progressStatus === "COMPLETED";
+                const started = u.progressStatus === "IN_PROGRESS";
+                return (
+                  <Link
+                    key={u.slug}
+                    href={`/belajar/progres/${u.slug}`}
+                    className="flex min-h-[104px] flex-col justify-between rounded-xl border border-[#E2E8F0] p-4 transition hover:border-[#0D9488]"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#475569] tabular-nums">{u.unitCode}</span>
+                      <span className={`rounded-full px-2 py-0.5 font-semibold ${done ? "bg-[#0D9488]/10 text-[#0D9488]" : started ? "bg-[#80CBC4]/25 text-[#0F172A]" : "bg-[#F1F5F9] text-[#475569]"}`}>
+                        {done ? "Selesai" : started ? `${Math.round(u.progressPercent)}%` : "Belum dimulai"}
+                      </span>
+                    </div>
+                    <p className="mt-2 font-heading text-sm font-bold text-[#0F172A]">{u.title}</p>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2" aria-label="Filter format">
             {([
@@ -369,12 +481,21 @@ export function FoundationLearningPage({
                   </div>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {units.map((unit) => (
+                  {units.map((unit) => {
+                    const dbProg = liveAuth.progressBySlug[unit.slug];
+                    const isCompleted = dbProg?.status === "COMPLETED";
+                    const isOpened =
+                      Boolean(dbProg) || (isPrototype && unit.opened);
+                    const inPath = isPrototype
+                      ? unit.inLearningPath && scenario !== "anonymous"
+                      : liveAuth.authenticated &&
+                        liveAuth.learningPathSlugs.includes(unit.slug);
+                    return (
                     <article key={unit.code} className="flex min-h-[280px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 transition hover:border-[#80CBC4] hover:shadow-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         {formatBadge(unit.format)}
                         {unit.core && <span className="rounded-full border border-[#80CBC4] px-2 py-1 text-[11px] font-semibold">Materi inti</span>}
-                        {unit.inLearningPath && scenario !== "anonymous" && <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/25 px-2 py-1 text-[11px] font-semibold"><Route className="h-3 w-3" strokeWidth={2} />Di jalur belajar Anda</span>}
+                        {inPath && <span className="inline-flex items-center gap-1 rounded-full bg-[#80CBC4]/25 px-2 py-1 text-[11px] font-semibold"><Route className="h-3 w-3" strokeWidth={2} />Di jalur belajar Anda</span>}
                       </div>
                       <h3 className="mt-4 font-heading text-lg font-bold leading-snug">{unit.title}</h3>
                       <p className="mt-2 flex-1 text-sm leading-6 text-[#475569]">{unit.summary}</p>
@@ -383,13 +504,22 @@ export function FoundationLearningPage({
                           <p className="font-semibold text-[#0D9488]">Gratis</p>
                           <p className="mt-1 tabular-nums">{unit.media.length} media · ±{unit.durationMinutes} menit · {unit.code}</p>
                         </div>
-                        {unit.opened && <span className="hidden text-[11px] font-semibold text-[#475569] sm:block">Sudah dibuka</span>}
+                        {isCompleted ? (
+                          <span className="hidden rounded-full bg-[#0D9488]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0D9488] sm:block">
+                            Selesai
+                          </span>
+                        ) : isOpened ? (
+                          <span className="hidden text-[11px] font-semibold tabular-nums text-[#475569] sm:block">
+                            {dbProg ? `Sudah dibuka · ${Math.round(dbProg.progressPercent)}%` : "Sudah dibuka"}
+                          </span>
+                        ) : null}
                       </div>
                       <Link href={`/foundation/${unit.slug}`} className="mt-4 inline-flex min-h-12 items-center justify-center rounded-xl border border-[#0D9488] text-sm font-bold text-[#0D9488] hover:bg-[#0D9488] hover:text-white">
-                        {unit.opened ? "Buka lagi" : "Mulai belajar"}
+                        {isCompleted ? "Buka lagi" : isOpened ? "Lanjutkan belajar" : "Mulai belajar"}
                       </Link>
                     </article>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             );

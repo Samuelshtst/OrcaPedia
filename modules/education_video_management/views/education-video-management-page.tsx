@@ -1277,7 +1277,7 @@ export function EducationVideoManagementPage({
                       <Badge className={`${levelStyles[version.level]} border-transparent`}>Level {version.level}</Badge>
                       <Badge className="border-[#E2E8F0] bg-[#F9FAFB] text-[#475569]">{topicName(version.topicCode)}</Badge>
                       {isLoggedIn && isLearningPathVideo(video) && (
-                        <Badge className="border-transparent bg-[#80CBC4]/30 text-[#0F172A]"><Route className="h-3 w-3" /> Jalur belajar demo</Badge>
+                        <Badge className="border-transparent bg-[#80CBC4]/30 text-[#0F172A]"><Route className="h-3 w-3" strokeWidth={2} /> {isPrototype ? "Jalur belajar demo" : "Di jalur belajar Anda"}</Badge>
                       )}
                       {version.isSponsored && <Badge className="border-transparent bg-[#F59E0B]/15 text-[#854D0E]">Materi sponsor</Badge>}
                     </div>
@@ -1502,7 +1502,11 @@ export function EducationVideoManagementPage({
             <p className="mt-5 max-w-[68ch] text-base leading-7 text-[#1E293B]">{activeVersion.excerpt}</p>
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-white p-4 text-sm leading-6 text-[#475569]">
               <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0D9488]" />
-              <p>Posisi tontonan dan completion dikelola PB-14. Integrasi tersebut belum tersedia; kemajuan Anda tidak disimpan oleh PB-10.</p>
+              <p>
+                {isPrototype
+                  ? "Posisi tontonan dan completion dikelola PB-14. Integrasi tersebut belum tersedia; kemajuan Anda tidak disimpan oleh PB-10."
+                  : "Pustaka ini menampilkan koleksi video edukasi secara mandiri. Untuk belajar terstruktur beserta artikel, kuis, dan pencatatan progres unit, buka halaman Kurikulum Level 1–3."}
+              </p>
             </div>
 
             {(activeAccess === "full" || activeAccess === "preview") && (
@@ -1525,19 +1529,21 @@ export function EducationVideoManagementPage({
               </section>
             )}
 
-            <section className="mt-7 rounded-2xl border border-[#E2E8F0] bg-white p-4" aria-labelledby="video-events-heading">
-              <div className="flex items-center gap-2">
-                <FileClock className="h-4 w-4 text-[#0D9488]" />
-                <h2 id="video-events-heading" className="font-heading text-[15px] font-semibold">Aktivitas pemutaran (event demo ke PB-14)</h2>
-              </div>
-              {playbackEvents.length ? (
-                <ul className="mt-3 space-y-1 text-xs text-[#475569]">
-                  {playbackEvents.map((event) => <li key={event.id} className="tabular-nums">{event.time} · {event.name} · posisi {formatDuration(event.position)}</li>)}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs leading-5 text-[#475569]">Belum ada event. Pada integrasi produksi, PB-10 mengirim event dan PB-14 menyimpan progres.</p>
-              )}
-            </section>
+            {isPrototype && (
+              <section className="mt-7 rounded-2xl border border-[#E2E8F0] bg-white p-4" aria-labelledby="video-events-heading">
+                <div className="flex items-center gap-2">
+                  <FileClock className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
+                  <h2 id="video-events-heading" className="font-heading text-[15px] font-semibold">Aktivitas pemutaran (event demo ke PB-14)</h2>
+                </div>
+                {playbackEvents.length ? (
+                  <ul className="mt-3 space-y-1 text-xs text-[#475569]">
+                    {playbackEvents.map((event) => <li key={event.id} className="tabular-nums">{event.time} · {event.name} · posisi {formatDuration(event.position)}</li>)}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-xs leading-5 text-[#475569]">Belum ada event. Pada integrasi produksi, PB-10 mengirim event dan PB-14 menyimpan progres.</p>
+                )}
+              </section>
+            )}
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">

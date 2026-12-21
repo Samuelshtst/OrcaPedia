@@ -3,6 +3,8 @@ import {
   handleRecordProgressEvent,
 } from "@/modules/learning_progress_assessment/api/progress-assessment";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _req: Request,
   context: { params: Promise<{ slug: string }> }

@@ -41,17 +41,29 @@ export async function handleGetLevel2Quota() {
 
   const subSnap = await getActiveSubscriptionSnapshot({ userId: ctx.user.id, now });
   const unlimited = subSnap.level2Unlimited;
-  const activeWindow = await prisma.learningLevel2QuotaWindow.findFirst({
-    where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
-    include: {
-      consumptions: {
-        where: { consumptionStatus: "CONSUMED" },
-        orderBy: { consumedAt: "asc" },
+  const [activeWindow, level2Units] = await Promise.all([
+    prisma.learningLevel2QuotaWindow.findFirst({
+      where: { userId: ctx.user.id, windowStatus: "ACTIVE" },
+      include: {
+        consumptions: {
+          where: { consumptionStatus: "CONSUMED" },
+          orderBy: { consumedAt: "asc" },
+          include: {
+            learningUnit: { select: { slug: true } },
+          },
+        },
       },
-    },
-  });
+    }),
+    prisma.learningUnit.findMany({
+      where: { levelCode: "LEVEL_2", publicationStatus: "PUBLISHED" },
+      select: { id: true, slug: true, unitCode: true },
+      orderBy: { unitCode: "asc" },
+    }),
+  ]);
 
   const consumedUnitIds = activeWindow?.consumptions.map((c) => c.learningUnitId) ?? [];
+  const consumedUnitSlugs =
+    activeWindow?.consumptions.map((c) => c.learningUnit.slug) ?? [];
   const limit = activeWindow?.quotaLimit ?? LEVEL2_QUOTA_LIMIT;
 
   return NextResponse.json({
@@ -65,6 +77,8 @@ export async function handleGetLevel2Quota() {
     used: consumedUnitIds.length,
     remaining: unlimited ? null : Math.max(0, limit - consumedUnitIds.length),
     consumedUnitIds,
+    consumedUnitSlugs,
+    units: level2Units,
     windowExpiresAt: activeWindow?.windowExpiresAt?.toISOString() ?? null,
   });
 }

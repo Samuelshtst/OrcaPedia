@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -44,6 +45,7 @@ export function AperdAvailabilityPage({
   productId: string;
   backHref?: string;
 }) {
+  const router = useRouter();
   const isPrototype = isPrototypeMode();
   const { authenticated: isAuthenticated, isStaff } = useAuthSession();
   const [activeTab, setActiveTab] = useState<"user" | "admin">("user");
@@ -159,8 +161,8 @@ export function AperdAvailabilityPage({
         void fetchRuntimeAvailability();
         return;
       }
-      showToast(
-        `Kelayakan terkonfirmasi. Anda dapat melanjutkan rujukan ke ${item.aperd.shortName}.`
+      router.push(
+        `/katalog/${encodeURIComponent(productId)}/lanjut?aperdId=${encodeURIComponent(item.aperd.id)}&entry=PRODUCT_DETAIL`
       );
     } catch {
       showToast("Gagal memeriksa kelayakan handoff saat ini.");

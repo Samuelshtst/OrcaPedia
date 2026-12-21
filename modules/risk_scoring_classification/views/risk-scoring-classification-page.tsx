@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -23,9 +23,57 @@ type ViewMode = "user" | "operator";
 type OperatorTab = "jobs" | "ruleset" | "detail";
 type ProcessingStatus = "processing" | "completed" | "slow" | "configuration" | "failed";
 
-const SESSION_KEY = "orcapedia-demo-session";
-const ATTEMPT_KEY = "orcapedia-risk-assessment";
-const SCORING_JOB_KEY = "orcapedia-risk-scoring-job";
+type OperatorRuleSet = {
+  id: string;
+  ruleSetCode: string;
+  version: number;
+  status: string;
+  scoreScaleMin: number | null;
+  scoreScaleMax: number | null;
+  bands: Array<{
+    riskCategory: string;
+    scoreMin: number | null;
+    scoreMax: number | null;
+    minInclusive: boolean;
+    maxInclusive: boolean;
+  }>;
+};
+
+type OperatorJob = {
+  resultId: string;
+  attemptId: string;
+  ruleSetCode: string;
+  totalScore: number | null;
+  riskCategory: string;
+  calculatedAt: string;
+  contributions: Array<{
+    category: string;
+    questionCode: string;
+    contribution: number | null;
+  }>;
+};
+
+type ScoringApiResponse = {
+  ok: boolean;
+  userSurface: {
+    status: "no_attempt" | "draft_only" | "processing" | "completed";
+    attemptId: string | null;
+    calculatedAt?: string;
+  };
+  operatorData: {
+    ruleSets: OperatorRuleSet[];
+    jobs: OperatorJob[];
+  } | null;
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  INVESTMENT_GOAL: "Tujuan",
+  INVESTMENT_HORIZON: "Jangka waktu",
+  LOSS_TOLERANCE: "Toleransi penurunan",
+  FINANCIAL_CONDITION: "Kondisi finansial",
+  INVESTMENT_EXPERIENCE: "Pengalaman",
+  INVESTMENT_KNOWLEDGE: "Pengetahuan",
+};
 
 const fixtureJobs = [
   { id: "RPA-482910", ruleset: "RS-1.0", status: "Diproses", time: "08:42", retryable: false },
@@ -34,97 +82,193 @@ const fixtureJobs = [
   { id: "RPA-482811", ruleset: "—", status: "Konfigurasi-belum-siap", time: "08:05", retryable: true },
 ];
 
+function formatShortTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+function formatAttemptDisplay(id: string | null): string {
+  if (!id) return "—";
+  if (id.length <= 16) return id;
+  return id.slice(0, 8).toUpperCase();
+}
+
 export function RiskScoringClassificationPage() {
   const isPrototype = isPrototypeMode();
   const { isStaff } = useAuthSession();
   const router = useRouter();
+  const autoRetryTriggeredRef = useRef(false);
+
   const [viewMode, setViewMode] = useState<ViewMode>("user");
   const [activeTab, setActiveTab] = useState<OperatorTab>("jobs");
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>("processing");
   const [completedStep, setCompletedStep] = useState(2);
   const [retrying, setRetrying] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
-  const [userName, setUserName] = useState("Raka");
+  const [userName, setUserName] = useState("Pengguna");
   const [draftOnly, setDraftOnly] = useState(false);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [operatorData, setOperatorData] = useState<ScoringApiResponse["operatorData"]>(null);
   const [toast, setToast] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [bands, setBands] = useState({ conservative: 39, moderate: 69 });
   const [jobFilter, setJobFilter] = useState<string>("Semua");
 
-  const filteredJobs = useMemo(
-    () =>
-      jobFilter === "Semua"
-        ? fixtureJobs
-        : fixtureJobs.filter((j) => j.status === jobFilter),
-    [jobFilter]
-  );
+  const applyServerState = useCallback((data: ScoringApiResponse) => {
+    setOperatorData(data.operatorData ?? null);
+    const surface = data.userSurface;
+    setAttemptId(surface.attemptId ?? null);
 
-  useEffect(() => {
-    const rawSession = window.sessionStorage.getItem(SESSION_KEY);
-    if (!rawSession) {
-      router.replace("/masuk?reason=required");
-      return;
+    if (surface.status === "no_attempt" || surface.status === "draft_only") {
+      setDraftOnly(true);
+      setProcessingStatus("processing");
+      setCompletedStep(1);
+    } else if (surface.status === "completed") {
+      setDraftOnly(false);
+      setProcessingStatus("completed");
+      setCompletedStep(4);
+    } else {
+      setDraftOnly(false);
+      setProcessingStatus("processing");
+      setCompletedStep(2);
     }
+  }, []);
 
-    try {
-      const session = JSON.parse(rawSession) as { name?: string; expiresAt: number };
-      if (session.expiresAt <= Date.now()) {
-        window.sessionStorage.removeItem(SESSION_KEY);
-        router.replace("/masuk?reason=ended");
-        return;
-      }
-      if (typeof session.name === "string" && session.name.trim()) setUserName(session.name);
-
-      const rawAttempt = window.sessionStorage.getItem(ATTEMPT_KEY);
-      if (!rawAttempt) {
-        setDraftOnly(true);
+  const triggerScoringRetry = useCallback(async () => {
+    const res = await fetch("/api/risk-scoring", { method: "POST" });
+    if (res.status === 401) {
+      router.replace("/masuk?reason=ended");
+      return false;
+    }
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string };
+    if (!res.ok || !body.ok) {
+      if (body.code === "CONFIGURATION_NOT_READY") {
+        setProcessingStatus("configuration");
       } else {
-        const attempt = JSON.parse(rawAttempt) as { status?: string; submittedAt?: number };
-        if (attempt.status !== "SUBMITTED" || !attempt.submittedAt) setDraftOnly(true);
+        setProcessingStatus("failed");
       }
-
-      const rawJob = window.sessionStorage.getItem(SCORING_JOB_KEY);
-      if (rawJob) {
-        const job = JSON.parse(rawJob) as { status?: ProcessingStatus };
-        if (job.status === "completed") setProcessingStatus("completed");
-      }
-      setSessionReady(true);
-    } catch {
-      window.sessionStorage.removeItem(SESSION_KEY);
-      router.replace("/masuk?reason=required");
+      return false;
     }
-  }, [router]);
+    const refreshed = await fetch("/api/risk-scoring", { cache: "no-store" });
+    if (refreshed.ok) {
+      const data = (await refreshed.json()) as ScoringApiResponse;
+      applyServerState(data);
+    }
+    return true;
+  }, [applyServerState, router]);
 
   useEffect(() => {
-    if (!sessionReady || draftOnly || processingStatus !== "processing") return;
-    const timers = [
-      window.setTimeout(() => setCompletedStep(3), 600),
-      window.setTimeout(() => setCompletedStep(4), 1400),
-      window.setTimeout(() => {
-        setProcessingStatus("completed");
-        window.sessionStorage.setItem(SCORING_JOB_KEY, JSON.stringify({ status: "completed", attemptId: "RPA-482910" }));
-      }, 2200),
-    ];
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [draftOnly, processingStatus, sessionReady]);
+    let cancelled = false;
 
-  const retry = () => {
+    const load = async () => {
+      try {
+        const [sessionRes, scoreRes] = await Promise.all([
+          fetch("/api/auth/session", { cache: "no-store" }),
+          fetch("/api/risk-scoring", { cache: "no-store" }),
+        ]);
+
+        if (cancelled) return;
+
+        if (sessionRes.status === 401 || scoreRes.status === 401) {
+          router.replace("/masuk?reason=required");
+          return;
+        }
+
+        if (sessionRes.ok) {
+          const sData = (await sessionRes.json()) as {
+            authenticated?: boolean;
+            user?: { fullName?: string } | null;
+          };
+          if (!sData?.authenticated) {
+            router.replace("/masuk?reason=required");
+            return;
+          }
+          if (sData.user?.fullName?.trim()) {
+            setUserName(sData.user.fullName.trim());
+          }
+        }
+
+        if (scoreRes.ok) {
+          const data = (await scoreRes.json()) as ScoringApiResponse;
+          applyServerState(data);
+
+          if (data.userSurface.status === "processing" && !autoRetryTriggeredRef.current) {
+            autoRetryTriggeredRef.current = true;
+            setCompletedStep(3);
+            await triggerScoringRetry();
+          }
+        } else {
+          setProcessingStatus("failed");
+        }
+        setSessionReady(true);
+      } catch {
+        if (!cancelled) {
+          setProcessingStatus("failed");
+          setSessionReady(true);
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [applyServerState, router, triggerScoringRetry]);
+
+  const retry = async () => {
     if (retrying) return;
     setRetrying(true);
     setProcessingStatus("processing");
     setCompletedStep(2);
-    window.setTimeout(() => {
-      setCompletedStep(4);
-      setProcessingStatus("completed");
+    try {
+      await triggerScoringRetry();
+    } finally {
       setRetrying(false);
-      window.sessionStorage.setItem(SCORING_JOB_KEY, JSON.stringify({ status: "completed", attemptId: "RPA-482910" }));
-    }, 1100);
+    }
   };
 
+  const displayJobs = useMemo(() => {
+    if (operatorData && operatorData.jobs.length > 0) {
+      return operatorData.jobs.map((j) => ({
+        id: formatAttemptDisplay(j.attemptId),
+        fullId: j.attemptId,
+        ruleset: j.ruleSetCode,
+        status: "Berhasil",
+        time: formatShortTime(j.calculatedAt),
+        retryable: false,
+      }));
+    }
+    if (isPrototype) {
+      return fixtureJobs.map((j) => ({ ...j, fullId: j.id }));
+    }
+    return [];
+  }, [isPrototype, operatorData]);
+
+  const filteredJobs = useMemo(
+    () =>
+      jobFilter === "Semua"
+        ? displayJobs
+        : displayJobs.filter((j) => j.status === jobFilter),
+    [displayJobs, jobFilter]
+  );
+
+  const primaryRuleSet = operatorData?.ruleSets[0] ?? null;
+  const primaryJob = operatorData?.jobs[0] ?? null;
+
   const bandValidation = useMemo(() => {
-    const valid = Number.isFinite(bands.conservative) && Number.isFinite(bands.moderate) &&
-      bands.conservative >= 0 && bands.moderate > bands.conservative && bands.moderate <= 100;
-    return valid ? "Band valid: tidak ada gap atau overlap" : "Band tidak valid: periksa batas rentang";
+    const valid =
+      Number.isFinite(bands.conservative) &&
+      Number.isFinite(bands.moderate) &&
+      bands.conservative >= 0 &&
+      bands.moderate > bands.conservative &&
+      bands.moderate <= 100;
+    return valid
+      ? "Band valid: tidak ada gap atau overlap"
+      : "Band tidak valid: periksa batas rentang";
   }, [bands]);
 
   if (!sessionReady) {
@@ -154,7 +298,7 @@ export function RiskScoringClassificationPage() {
               <div className="flex rounded-xl border border-[#E2E8F0] bg-[#F9FAFB] p-1" aria-label="Pilih tampilan">
                 <button
                   type="button"
-                  className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "user" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                  className={`min-h-12 rounded-lg px-3 text-xs font-semibold sm:text-sm ${viewMode === "user" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
                   onClick={() => setViewMode("user")}
                   aria-pressed={viewMode === "user"}
                 >
@@ -162,7 +306,7 @@ export function RiskScoringClassificationPage() {
                 </button>
                 <button
                   type="button"
-                  className={`min-h-12 rounded-lg px-3 text-xs sm:text-sm font-semibold ${viewMode === "operator" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
+                  className={`min-h-12 rounded-lg px-3 text-xs font-semibold sm:text-sm ${viewMode === "operator" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}
                   onClick={() => setViewMode("operator")}
                   aria-pressed={viewMode === "operator"}
                 >
@@ -203,10 +347,14 @@ export function RiskScoringClassificationPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 {isPrototype && (
-              <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
-            )}
+                  <span className="inline-flex rounded-full bg-[#0D9488]/10 px-3 py-1 text-xs font-semibold text-[#0D9488]">SIMULASI</span>
+                )}
                 <h1 className="mt-4 font-heading text-[28px] font-bold leading-tight md:text-4xl">
-                  {draftOnly ? "Selesaikan asesmen terlebih dahulu" : processingStatus === "completed" ? "Penilaian selesai" : "Memproses jawaban Anda"}
+                  {draftOnly
+                    ? "Selesaikan asesmen terlebih dahulu"
+                    : processingStatus === "completed"
+                      ? "Penilaian selesai"
+                      : "Memproses jawaban Anda"}
                 </h1>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-[#475569] md:text-base">
                   {draftOnly
@@ -216,7 +364,7 @@ export function RiskScoringClassificationPage() {
                       : "Jawaban Anda sudah terkunci dan aman. Biasanya selesai dalam hitungan detik."}
                 </p>
               </div>
-              <ShieldCheck className="hidden h-12 w-12 text-[#80CBC4] sm:block" aria-hidden="true" />
+              <ShieldCheck className="hidden h-12 w-12 text-[#80CBC4] sm:block" strokeWidth={2} aria-hidden="true" />
             </div>
 
             {!draftOnly && (
@@ -234,7 +382,7 @@ export function RiskScoringClassificationPage() {
                     return (
                       <div key={label} className="flex items-center gap-3">
                         <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${done ? "border-[#0D9488] bg-[#0D9488] text-white" : current ? "border-[#0D9488] bg-white text-[#0D9488]" : "border-[#CBD5E1] bg-white text-[#94A3B8]"}`}>
-                          {done ? <Check className="h-4 w-4" /> : current ? <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#0D9488]" /> : <span className="h-2 w-2 rounded-full bg-[#CBD5E1]" />}
+                          {done ? <Check className="h-4 w-4" strokeWidth={2} /> : current ? <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#0D9488]" /> : <span className="h-2 w-2 rounded-full bg-[#CBD5E1]" />}
                         </span>
                         <span className={`text-sm ${done || current ? "font-semibold text-[#0F172A]" : "text-[#475569]"}`}>{label}</span>
                       </div>
@@ -256,7 +404,7 @@ export function RiskScoringClassificationPage() {
                 )}
                 {processingStatus === "failed" && (
                   <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-sm text-[#92400E]">
-                    <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                    <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
                     <span>Penilaian belum dapat diselesaikan. Tidak ada hasil sementara yang ditampilkan.</span>
                   </div>
                 )}
@@ -264,16 +412,29 @@ export function RiskScoringClassificationPage() {
             )}
 
             {draftOnly ? (
-              <button type="button" className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 font-semibold text-white" onClick={() => router.push("/asesmen")}>
-                Lanjutkan ke asesmen <ChevronRight className="h-4 w-4" />
+              <button
+                type="button"
+                className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 font-semibold text-white"
+                onClick={() => router.push("/asesmen")}
+              >
+                Lanjutkan ke asesmen <ChevronRight className="h-4 w-4" strokeWidth={2} />
               </button>
             ) : processingStatus === "completed" ? (
-              <button type="button" className="mt-8 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 font-semibold text-white" onClick={() => router.push("/hasil-profil")}>
-                Lihat hasil profil <ChevronRight className="h-4 w-4" />
+              <button
+                type="button"
+                className="mt-8 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 font-semibold text-white"
+                onClick={() => router.push("/hasil-profil")}
+              >
+                Lihat hasil profil <ChevronRight className="h-4 w-4" strokeWidth={2} />
               </button>
-            ) : processingStatus === "failed" ? (
-              <button type="button" disabled={retrying} className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] px-5 font-semibold disabled:opacity-50" onClick={retry}>
-                <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} /> Cek status lagi
+            ) : processingStatus === "failed" || processingStatus === "configuration" ? (
+              <button
+                type="button"
+                disabled={retrying}
+                className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] px-5 font-semibold disabled:opacity-50"
+                onClick={() => void retry()}
+              >
+                <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} strokeWidth={2} /> Cek status lagi
               </button>
             ) : null}
 
@@ -281,9 +442,11 @@ export function RiskScoringClassificationPage() {
               Alat personalisasi edukasi, bukan pengganti asesmen resmi APERD dan bukan nasihat investasi.
             </div>
           </section>
-          <p className="mt-5 text-center text-xs text-[#475569]">
-            ID attempt <span className="font-semibold tabular-nums">RPA-482910</span>
-          </p>
+          {attemptId && (
+            <p className="mt-5 text-center text-xs text-[#475569]">
+              ID attempt <span className="font-semibold tabular-nums" title={attemptId}>{formatAttemptDisplay(attemptId)}</span>
+            </p>
+          )}
 
           {isPrototype && (
             <details className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2">
@@ -347,7 +510,7 @@ export function RiskScoringClassificationPage() {
                 className={`flex min-h-12 items-center gap-2 border-b-2 px-4 text-sm font-semibold ${activeTab === tab ? "border-[#0D9488] text-[#0D9488]" : "border-transparent text-[#475569]"}`}
                 onClick={() => setActiveTab(tab)}
               >
-                <Icon className="h-4 w-4" /> {label}
+                <Icon className="h-4 w-4" strokeWidth={2} /> {label}
               </button>
             ))}
           </div>
@@ -382,21 +545,40 @@ export function RiskScoringClassificationPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredJobs.map((job) => (
-                      <tr key={job.id} className="border-t border-[#E2E8F0]">
-                        <td className="px-5 py-4 font-semibold tabular-nums">{job.id}</td>
-                        <td className="px-5 py-4">{job.ruleset}</td>
-                        <td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${job.status === "Berhasil" ? "bg-[#0D9488]/10 text-[#0D9488]" : job.status === "Gagal" ? "bg-[#F59E0B]/15 text-[#92400E]" : "bg-[#E2E8F0] text-[#475569]"}`}>{job.status}</span></td>
-                        <td className="px-5 py-4 tabular-nums">{job.time}</td>
-                        <td className="px-5 py-4">
-                          {job.retryable ? (
-                            <button type="button" className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold" onClick={() => { setToast("Retry berhasil; hasil tidak dibuat ganda"); setTimeout(() => setToast(""), 2600); }}>
-                              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} /> Retry
-                            </button>
-                          ) : <span className="text-xs text-[#94A3B8]">—</span>}
+                    {filteredJobs.length === 0 ? (
+                      <tr className="border-t border-[#E2E8F0]">
+                        <td colSpan={5} className="px-5 py-8 text-center text-sm text-[#475569]">
+                          Belum ada job penilaian untuk filter ini.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      filteredJobs.map((job) => (
+                        <tr key={job.fullId} className="border-t border-[#E2E8F0]">
+                          <td className="px-5 py-4 font-semibold tabular-nums" title={job.fullId}>{job.id}</td>
+                          <td className="px-5 py-4">{job.ruleset}</td>
+                          <td className="px-5 py-4">
+                            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${job.status === "Berhasil" ? "bg-[#0D9488]/10 text-[#0D9488]" : job.status === "Gagal" ? "bg-[#F59E0B]/15 text-[#92400E]" : "bg-[#E2E8F0] text-[#475569]"}`}>
+                              {job.status}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 tabular-nums">{job.time}</td>
+                          <td className="px-5 py-4">
+                            {job.retryable ? (
+                              <button
+                                type="button"
+                                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold"
+                                onClick={() => {
+                                  setToast("Retry berhasil; hasil tidak dibuat ganda");
+                                  setTimeout(() => setToast(""), 2600);
+                                }}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} /> Retry
+                              </button>
+                            ) : <span className="text-xs text-[#94A3B8]">—</span>}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -407,34 +589,55 @@ export function RiskScoringClassificationPage() {
             <section className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_0.6fr]">
               <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="font-heading text-lg font-bold">RS-1.0</h2><p className="mt-1 text-xs text-[#475569]">RISK_PROFILE · v1</p></div>
-                  <span className="rounded-full bg-[#F59E0B]/15 px-3 py-1 text-xs font-semibold text-[#92400E]">UNDER_REVIEW</span>
+                  <div>
+                    <h2 className="font-heading text-lg font-bold">{primaryRuleSet?.ruleSetCode ?? "RS-1.0"}</h2>
+                    <p className="mt-1 text-xs text-[#475569] tabular-nums">RISK_PROFILE · v{primaryRuleSet?.version ?? 1}</p>
+                  </div>
+                  <span className="rounded-full bg-[#F59E0B]/15 px-3 py-1 text-xs font-semibold text-[#92400E]">
+                    {primaryRuleSet?.status ?? "UNDER_REVIEW"}
+                  </span>
                 </div>
-                <div className="mt-6">
-                  <p className="text-sm font-semibold">Rentang klasifikasi</p>
-                  <div className="mt-4 flex gap-3">
-                    <label className="text-xs text-[#475569]">Konservatif maks.
-                      <input type="number" min={0} max={99} value={bands.conservative} onChange={(event) => setBands((value) => ({ ...value, conservative: Number(event.target.value) }))} className="mt-2 block min-h-12 w-24 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
-                    </label>
-                    <label className="text-xs text-[#475569]">Moderat maks.
-                      <input type="number" min={1} max={100} value={bands.moderate} onChange={(event) => setBands((value) => ({ ...value, moderate: Number(event.target.value) }))} className="mt-2 block min-h-12 w-24 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
-                    </label>
+                {primaryRuleSet ? (
+                  <div className="mt-6 space-y-3 text-sm">
+                    <p className="font-semibold">Rentang klasifikasi aktif (skala {primaryRuleSet.scoreScaleMin ?? 0}–{primaryRuleSet.scoreScaleMax ?? 24})</p>
+                    {primaryRuleSet.bands.map((b) => (
+                      <div key={b.riskCategory} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] px-4 py-3">
+                        <span className="font-semibold">{b.riskCategory}</span>
+                        <span className="tabular-nums text-[#475569]">
+                          {b.minInclusive ? "[" : "("}{b.scoreMin ?? 0}, {b.scoreMax ?? 0}{b.maxInclusive ? "]" : ")"}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#E2E8F0]" aria-label="Skala skor 0 sampai 100">
-                    <div className="float-left h-full bg-[#80CBC4]" style={{ width: `${Math.max(0, bands.conservative + 1)}%` }} />
-                    <div className="float-left h-full bg-[#0D9488]/70" style={{ width: `${Math.max(0, bands.moderate - bands.conservative)}%` }} />
-                    <div className="float-left h-full bg-[#0F172A]" style={{ width: `${Math.max(0, 100 - bands.moderate)}%` }} />
+                ) : (
+                  <div className="mt-6">
+                    <p className="text-sm font-semibold">Rentang klasifikasi</p>
+                    <div className="mt-4 flex gap-3">
+                      <label htmlFor="band-conservative" className="text-xs text-[#475569]">Konservatif maks.
+                        <input id="band-conservative" name="conservativeMax" type="number" min={0} max={99} value={bands.conservative} onChange={(event) => setBands((value) => ({ ...value, conservative: Number(event.target.value) }))} className="mt-2 block min-h-12 w-24 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
+                      </label>
+                      <label htmlFor="band-moderate" className="text-xs text-[#475569]">Moderat maks.
+                        <input id="band-moderate" name="moderateMax" type="number" min={1} max={100} value={bands.moderate} onChange={(event) => setBands((value) => ({ ...value, moderate: Number(event.target.value) }))} className="mt-2 block min-h-12 w-24 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
+                      </label>
+                    </div>
+                    <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#E2E8F0]" aria-label="Skala skor 0 sampai 100">
+                      <div className="float-left h-full bg-[#80CBC4]" style={{ width: `${Math.max(0, bands.conservative + 1)}%` }} />
+                      <div className="float-left h-full bg-[#0D9488]/70" style={{ width: `${Math.max(0, bands.moderate - bands.conservative)}%` }} />
+                      <div className="float-left h-full bg-[#0F172A]" style={{ width: `${Math.max(0, 100 - bands.moderate)}%` }} />
+                    </div>
+                    <div className={`mt-4 flex items-center gap-2 text-sm ${bandValidation.startsWith("Band valid") ? "text-[#0D9488]" : "text-[#92400E]"}`}>
+                      {bandValidation.startsWith("Band valid") ? <Check className="h-4 w-4" strokeWidth={2} /> : <CircleAlert className="h-4 w-4" strokeWidth={2} />} {bandValidation}
+                    </div>
                   </div>
-                  <div className={`mt-4 flex items-center gap-2 text-sm ${bandValidation.startsWith("Band valid") ? "text-[#0D9488]" : "text-[#92400E]"}`}>
-                    {bandValidation.startsWith("Band valid") ? <Check className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />} {bandValidation}
-                  </div>
-                </div>
+                )}
               </div>
               <aside className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
                 <h2 className="font-heading text-lg font-bold">Checklist validasi</h2>
                 <ul className="mt-4 space-y-3 text-sm">
                   {["Mapping 6/6", "Tiga kategori", "Tidak ada gap", "Tidak ada overlap"].map((item) => (
-                    <li key={item} className={`flex items-center gap-2 ${bandValidation.startsWith("Band valid") ? "text-[#0F172A]" : "text-[#475569]"}`}><Check className="h-4 w-4 text-[#0D9488]" /> {item}</li>
+                    <li key={item} className={`flex items-center gap-2 ${bandValidation.startsWith("Band valid") ? "text-[#0F172A]" : "text-[#475569]"}`}>
+                      <Check className="h-4 w-4 text-[#0D9488]" strokeWidth={2} /> {item}
+                    </li>
                   ))}
                 </ul>
                 <p className="mt-5 border-t border-[#E2E8F0] pt-4 text-xs leading-5 text-[#475569]">Ruleset PUBLISHED tidak dapat diedit. Perubahan metodologi memerlukan versi baru.</p>
@@ -444,15 +647,32 @@ export function RiskScoringClassificationPage() {
 
           {activeTab === "detail" && (
             <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-6">
-              <h2 className="font-heading text-lg font-bold">Kontribusi per aspek — RPA-482910</h2>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {["Tujuan", "Jangka waktu", "Toleransi penurunan", "Kondisi finansial", "Pengalaman", "Pengetahuan"].map((label, index) => (
-                  <article key={label} className="rounded-xl border border-[#E2E8F0] p-4">
-                    <p className="text-sm font-semibold">{label}</p>
-                    <p className="mt-2 text-2xl font-bold tabular-nums">{[8, 7, 9, 6, 5, 7][index]} <span className="text-xs font-normal text-[#475569]">poin</span></p>
-                  </article>
-                ))}
-              </div>
+              <h2 className="font-heading text-lg font-bold">
+                Kontribusi per aspek — {primaryJob ? formatAttemptDisplay(primaryJob.attemptId) : "Belum ada data"}
+              </h2>
+              {primaryJob ? (
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {primaryJob.contributions.map((d) => (
+                    <article key={d.questionCode} className="rounded-xl border border-[#E2E8F0] p-4">
+                      <p className="text-sm font-semibold">{CATEGORY_LABELS[d.category] ?? d.category}</p>
+                      <p className="mt-2 text-2xl font-bold tabular-nums">
+                        {d.contribution ?? 0} <span className="text-xs font-normal text-[#475569]">poin</span>
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              ) : isPrototype ? (
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {["Tujuan", "Jangka waktu", "Toleransi penurunan", "Kondisi finansial", "Pengalaman", "Pengetahuan"].map((label, index) => (
+                    <article key={label} className="rounded-xl border border-[#E2E8F0] p-4">
+                      <p className="text-sm font-semibold">{label}</p>
+                      <p className="mt-2 text-2xl font-bold tabular-nums">{[8, 7, 9, 6, 5, 7][index]} <span className="text-xs font-normal text-[#475569]">poin</span></p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-[#475569]">Belum ada hasil evaluasi untuk ditampilkan.</p>
+              )}
               <p className="mt-5 text-xs text-[#475569]">Rincian ini hanya untuk konsol operator dan tidak menampilkan jawaban mentah.</p>
             </section>
           )}

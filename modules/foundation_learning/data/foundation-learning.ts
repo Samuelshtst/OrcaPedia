@@ -15,7 +15,7 @@ export const foundationUnits: FoundationUnit[] = [
     title: "Pengertian dan tujuan reksa dana",
     summary: "Memahami reksa dana sebagai wadah pengelolaan investasi kolektif.",
     objectives: ["Menjelaskan pengertian reksa dana", "Mengidentifikasi tujuan dan manfaat edukasi reksa dana"],
-    format: "ARTICLE_VIDEO", durationMinutes: 8, core: true, inLearningPath: true, opened: true, status: "PUBLISHED",
+    format: "ARTICLE_VIDEO", durationMinutes: 8, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
     media: [
       { type: "ARTICLE", title: "Reksa dana dalam bahasa sederhana", durationMinutes: 4, body: [
         "Reksa dana menghimpun dana dari banyak pemodal untuk dikelola dalam portofolio efek oleh Manajer Investasi.",
@@ -30,7 +30,7 @@ export const foundationUnits: FoundationUnit[] = [
     title: "Mekanisme kerja reksa dana",
     summary: "Mengikuti alur dana, pengelolaan portofolio, dan pencatatan unit.",
     objectives: ["Memahami alur pemodal, Manajer Investasi, dan Kustodian", "Menjelaskan hubungan unit penyertaan dengan NAB"],
-    format: "ARTICLE", durationMinutes: 7, core: false, inLearningPath: false, opened: true, status: "PUBLISHED",
+    format: "ARTICLE", durationMinutes: 7, core: false, inLearningPath: false, opened: false, status: "PUBLISHED",
     media: [{ type: "ARTICLE", title: "Alur kerja reksa dana", durationMinutes: 7, body: [
       "Dana pemodal dikelola berdasarkan kebijakan investasi produk.",
       "Bank Kustodian menyimpan aset dan mencatat administrasi secara terpisah.",

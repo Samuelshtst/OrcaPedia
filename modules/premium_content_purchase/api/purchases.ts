@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const fulfillSchema = z.object({
   orderId: z.string().uuid(),
@@ -18,36 +19,67 @@ export async function handleGetMyLibrary() {
   }
 
   // My Library adalah read model atas user_learning_unit_purchases (DT-16)
-  const purchases = await prisma.userLearningUnitPurchase.findMany({
-    where: { userId: ctx.user.id },
-    orderBy: { purchasedAt: "desc" },
-    include: {
-      learningUnit: {
-        select: {
-          id: true,
-          unitCode: true,
-          slug: true,
-          title: true,
-          publicationStatus: true,
+  const now = new Date();
+  const [purchases, subscription] = await Promise.all([
+    prisma.userLearningUnitPurchase.findMany({
+      where: { userId: ctx.user.id },
+      orderBy: { purchasedAt: "desc" },
+      include: {
+        learningUnit: {
+          select: {
+            id: true,
+            unitCode: true,
+            slug: true,
+            title: true,
+            publicationStatus: true,
+            currentPublishedVersion: {
+              select: { versionNumber: true },
+            },
+          },
+        },
+        purchaseOfferVersion: {
+          select: {
+            id: true,
+            versionNumber: true,
+            priceAmount: true,
+            currencyCode: true,
+          },
+        },
+        sourceOrder: {
+          select: { id: true, orderNumber: true, invoiceNumber: true },
         },
       },
-      purchaseOfferVersion: {
-        select: { id: true, versionNumber: true, priceAmount: true, currencyCode: true },
-      },
-      sourceOrder: {
-        select: { id: true, orderNumber: true, invoiceNumber: true },
-      },
-    },
-  });
+    }),
+    getActiveSubscriptionSnapshot({ userId: ctx.user.id, now })
+      .then((snap) => ({
+        packageCode: snap.effectivePackageCode,
+        packageName: snap.packageName,
+        effectiveStatus: snap.effectiveStatus,
+        isPaidActive: snap.isPaidActive,
+      }))
+      .catch(() => ({
+        packageCode: "FREE" as const,
+        packageName: "Free",
+        effectiveStatus: "ACTIVE",
+        isPaidActive: false,
+      })),
+  ]);
 
   return NextResponse.json({
     ok: true,
+    user: {
+      id: ctx.user.id,
+      fullName: ctx.user.fullName,
+      role: ctx.user.role,
+    },
+    subscription,
     items: purchases.map((p) => ({
       id: p.id,
       learningUnitId: p.learningUnitId,
       unitCode: p.learningUnit.unitCode,
       slug: p.learningUnit.slug,
       title: p.learningUnit.title,
+      unitVersionNumber: p.learningUnit.currentPublishedVersion?.versionNumber ?? 1,
       unitPublicationStatus: p.learningUnit.publicationStatus,
       entitlementStatus: p.entitlementStatus,
       purchasedAt: p.purchasedAt.toISOString(),
@@ -55,6 +87,7 @@ export async function handleGetMyLibrary() {
       revokedAt: p.revokedAt?.toISOString() ?? null,
       statusReasonCode: p.statusReasonCode,
       priceAmount: Number(p.purchaseOfferVersion.priceAmount),
+      offerVersionNumber: p.purchaseOfferVersion.versionNumber,
       currencyCode: p.purchaseOfferVersion.currencyCode,
       orderNumber: p.sourceOrder.orderNumber,
       paymentReference: p.paymentReference,

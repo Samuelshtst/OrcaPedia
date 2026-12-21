@@ -726,7 +726,9 @@ export function MutualFundCataloguePage() {
                   key={product.id}
                   product={product}
                   onOpenDetail={handleOpenDetail}
-                  onOpenAperd={setAperdProduct}
+                  onOpenAperd={(p) =>
+                    router.push(`/katalog/${encodeURIComponent(p.id)}/aperd`)
+                  }
                 />
               ))}
             </div>

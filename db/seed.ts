@@ -3020,7 +3020,7 @@ async function seedProductAperdAvailabilityData(
 
   const prdRdpt = await findProduct("PRD-0004-SIM"); // Sim Pendapatan Tetap Stabil
   const prdSaham = await findProduct("PRD-0011-SIM"); // Sim Saham Indeks Kompas
-  // PRD-0001-SIM (Sim Pasar Uang Likuid) sengaja tanpa mapping untuk menguji Empty State.
+  // PRD-0012-SIM (Sim Saham Sektor Konsumsi) sengaja tanpa mapping untuk menguji Empty State.
 
   const hashTerms = (payload: Record<string, unknown>) =>
     crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
@@ -3273,6 +3273,162 @@ async function seedProductAperdAvailabilityData(
         },
       }
     );
+  }
+
+  // Lengkapi mapping APERD terverifikasi lintas 4 kategori (PRD-0001-SIM s.d. PRD-0010-SIM).
+  const extraProductMappings: ReadonlyArray<{
+    code: string;
+    aperds: ReadonlyArray<{
+      aperdId: string;
+      status: "AVAILABLE" | "NOT_AVAILABLE" | "PENDING_VERIFICATION";
+      initialMin: number;
+      subsequentMin: number;
+      subFee: number;
+      paymentMethods: string[];
+      label: string;
+    }>;
+  }> = [
+    {
+      code: "PRD-0001-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 10000, subsequentMin: 10000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "E_WALLET", "QRIS"], label: "Contoh A" },
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 10000, subsequentMin: 10000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "VIRTUAL_ACCOUNT"], label: "Contoh B" },
+        { aperdId: APERD_C, status: "AVAILABLE", initialMin: 50000, subsequentMin: 10000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "E_WALLET"], label: "Contoh C" },
+        { aperdId: APERD_D, status: "PENDING_VERIFICATION", initialMin: 0, subsequentMin: 0, subFee: 0, paymentMethods: [], label: "Contoh D" },
+      ],
+    },
+    {
+      code: "PRD-0002-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 10000, subsequentMin: 10000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "QRIS"], label: "Contoh A" },
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 25000, subsequentMin: 10000, subFee: 0, paymentMethods: ["VIRTUAL_ACCOUNT", "E_WALLET"], label: "Contoh B" },
+      ],
+    },
+    {
+      code: "PRD-0003-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 10000, subsequentMin: 10000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "E_WALLET"], label: "Contoh A" },
+        { aperdId: APERD_C, status: "AVAILABLE", initialMin: 50000, subsequentMin: 25000, subFee: 0, paymentMethods: ["TRANSFER_BANK"], label: "Contoh C" },
+      ],
+    },
+    {
+      code: "PRD-0005-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 1.0, paymentMethods: ["TRANSFER_BANK", "VIRTUAL_ACCOUNT"], label: "Contoh A" },
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "E_WALLET"], label: "Contoh B" },
+      ],
+    },
+    {
+      code: "PRD-0006-SIM",
+      aperds: [
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 0.5, paymentMethods: ["TRANSFER_BANK", "VIRTUAL_ACCOUNT"], label: "Contoh B" },
+        { aperdId: APERD_C, status: "AVAILABLE", initialMin: 50000, subsequentMin: 50000, subFee: 0, paymentMethods: ["TRANSFER_BANK", "QRIS"], label: "Contoh C" },
+      ],
+    },
+    {
+      code: "PRD-0007-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 1.5, paymentMethods: ["TRANSFER_BANK", "E_WALLET"], label: "Contoh A" },
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 100000, subsequentMin: 100000, subFee: 1.0, paymentMethods: ["TRANSFER_BANK", "VIRTUAL_ACCOUNT"], label: "Contoh B" },
+      ],
+    },
+    {
+      code: "PRD-0008-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 50000, subsequentMin: 50000, subFee: 1.0, paymentMethods: ["TRANSFER_BANK", "QRIS"], label: "Contoh A" },
+        { aperdId: APERD_C, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 0.5, paymentMethods: ["TRANSFER_BANK"], label: "Contoh C" },
+      ],
+    },
+    {
+      code: "PRD-0009-SIM",
+      aperds: [
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 1.0, paymentMethods: ["TRANSFER_BANK", "E_WALLET"], label: "Contoh B" },
+        { aperdId: APERD_C, status: "NOT_AVAILABLE", initialMin: 0, subsequentMin: 0, subFee: 0, paymentMethods: [], label: "Contoh C" },
+      ],
+    },
+    {
+      code: "PRD-0010-SIM",
+      aperds: [
+        { aperdId: APERD_A, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 1.5, paymentMethods: ["TRANSFER_BANK", "VIRTUAL_ACCOUNT", "E_WALLET"], label: "Contoh A" },
+        { aperdId: APERD_B, status: "AVAILABLE", initialMin: 100000, subsequentMin: 100000, subFee: 1.0, paymentMethods: ["TRANSFER_BANK", "E_WALLET"], label: "Contoh B" },
+        { aperdId: APERD_C, status: "AVAILABLE", initialMin: 100000, subsequentMin: 50000, subFee: 0, paymentMethods: ["TRANSFER_BANK"], label: "Contoh C" },
+      ],
+    },
+  ];
+
+  for (const pm of extraProductMappings) {
+    const prod = await findProduct(pm.code);
+    if (!prod) continue;
+    for (const a of pm.aperds) {
+      const codeSlug = pm.code.toLowerCase();
+      const aperdSlug = a.label.toLowerCase().replace(/\s+/g, "-");
+      if (a.status === "PENDING_VERIFICATION") {
+        specs.push({
+          productId: prod.id,
+          aperdId: a.aperdId,
+          status: "PENDING_VERIFICATION",
+        });
+        continue;
+      }
+      specs.push({
+        productId: prod.id,
+        aperdId: a.aperdId,
+        status: a.status,
+        source: {
+          type: "OFFICIAL_APERD_DOCUMENT",
+          name: `Dokumen APERD ${a.label} (Simulasi)`,
+          url: `https://simulasi.orcapedia.id/aperd/${aperdSlug}/${codeSlug}`,
+          ref: `SIM-DOC-${aperdSlug.toUpperCase()}-${pm.code}`,
+          coverage:
+            a.status === "AVAILABLE"
+              ? ["AVAILABILITY", "MINIMUM_PURCHASE", "FEE_COMPONENTS", "PAYMENT_METHODS"]
+              : ["AVAILABILITY"],
+          dataAsOf: "2026-12-10T00:00:00.000Z",
+          retrievedAt: "2026-12-12T00:00:00.000Z",
+          validUntil: "2027-06-30T00:00:00.000Z",
+          sourceStatus: "ACTIVE",
+        },
+        verification: {
+          result:
+            a.status === "AVAILABLE"
+              ? "CONFIRMED_AVAILABLE"
+              : "CONFIRMED_NOT_AVAILABLE",
+          method: "OFFICIAL_DOCUMENT",
+          verifiedAt: "2026-12-13T00:00:00.000Z",
+          validUntil: "2027-06-30T00:00:00.000Z",
+          note:
+            a.status === "AVAILABLE"
+              ? `Ketersediaan dan ketentuan diverifikasi pada APERD ${a.label} (simulasi).`
+              : `Produk dikonfirmasi tidak tersedia pada APERD ${a.label} (simulasi).`,
+        },
+        terms:
+          a.status === "AVAILABLE"
+            ? {
+                initialMin: a.initialMin,
+                subsequentMin: a.subsequentMin,
+                currency: "IDR",
+                minStatus: "PROVIDED",
+                fees: [
+                  {
+                    feeCode: "SUBSCRIPTION_FEE",
+                    feeType: "SUBSCRIPTION",
+                    value: a.subFee,
+                    unit: "PERCENT",
+                    currencyCode: null,
+                    basis: "PER_TRANSACTION",
+                  },
+                ],
+                feeStatus: "PROVIDED",
+                paymentMethods: a.paymentMethods,
+                payStatus: "PROVIDED",
+                notes: "Ketentuan simulasi untuk edukasi dan perbandingan lintas APERD.",
+                dataAsOf: "2026-12-10T00:00:00.000Z",
+                validFrom: "2026-12-13T00:00:00.000Z",
+                validUntil: "2027-06-30T00:00:00.000Z",
+              }
+            : undefined,
+      });
+    }
   }
 
   for (const spec of specs) {

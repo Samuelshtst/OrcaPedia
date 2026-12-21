@@ -4,6 +4,8 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession, hasRole } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import { evaluateFinancialReadiness } from "@/modules/financial_readiness_profile_result/api/readiness";
+import { assignLearningPathForUser } from "@/modules/dashboard_personalized_learning_path/api/dashboard";
 
 /**
  * Engine scoring server-side deterministik & idempoten (DT-06).
@@ -250,6 +252,19 @@ export async function handleRetryRiskScoring() {
     return NextResponse.json(
       { ok: false, code: scored.code, message: "Penilaian belum dapat diproses saat ini." },
       { status: 422 }
+    );
+  }
+
+  // Jalankan kelanjutan pipeline PB-07 -> PB-08 secara idempoten saat retry
+  const readiness = await evaluateFinancialReadiness(
+    latestSubmitted.id,
+    scored.result.id
+  );
+  if (readiness.ok) {
+    await assignLearningPathForUser(
+      ctx.user.id,
+      scored.result.id,
+      readiness.result.id
     );
   }
 
