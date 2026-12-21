@@ -96,6 +96,8 @@ export function MutualFundCataloguePage() {
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const filtersTotalRef = useRef<number | null>(null);
+  const retriedFiltersRef = useRef<boolean>(false);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -167,12 +169,14 @@ export function MutualFundCataloguePage() {
       const qs = new URLSearchParams();
       if (category !== "ALL") qs.set("category", category);
       const res = await fetch(
-        `/api/catalogue/filters${qs.toString() ? `?${qs.toString()}` : ""}`
+        `/api/catalogue/filters${qs.toString() ? `?${qs.toString()}` : ""}`,
+        { cache: "no-store" }
       );
       if (!res.ok) return;
       const json = (await res.json()) as { data?: CatalogueFilterOptionsDTO };
       if (json.data) {
         setFiltersData(json.data);
+        filtersTotalRef.current = json.data.totalEligibleCount;
         setDataMode(json.data.dataMode);
       }
     } catch {
@@ -213,7 +217,9 @@ export function MutualFundCataloguePage() {
         qs.set("limit", String(PAGE_SIZE));
         if (cursor) qs.set("cursor", cursor);
 
-        const res = await fetch(`/api/catalogue?${qs.toString()}`);
+        const res = await fetch(`/api/catalogue?${qs.toString()}`, {
+          cache: "no-store",
+        });
         const json = (await res.json()) as {
           data?: CatalogueListResponseDTO;
           error?: { message?: string };
@@ -223,6 +229,15 @@ export function MutualFundCataloguePage() {
           throw new Error(
             json.error?.message || "Katalog belum dapat dimuat saat ini."
           );
+        }
+
+        if (
+          json.data.totalCount > 0 &&
+          filtersTotalRef.current === 0 &&
+          !retriedFiltersRef.current
+        ) {
+          retriedFiltersRef.current = true;
+          void fetchFilters();
         }
 
         let fetchedItems = json.data.items;
@@ -278,6 +293,7 @@ export function MutualFundCataloguePage() {
       simError,
       simEmptySaham,
       pulledIds,
+      fetchFilters,
     ]
   );
 

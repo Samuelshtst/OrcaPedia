@@ -8,6 +8,7 @@ import type {
 import { prisma } from "@/shared/lib/prisma";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { getCatalogueMode } from "@/shared/lib/env";
+import { ensureDemoCatalogueDataSeeded } from "./demo-bootstrap";
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
@@ -227,6 +228,7 @@ export async function listMutualFundProducts(
 
   const { category, investmentManagerId, keyword, sort, cursor, limit } = parsed.data;
   const ctx = overrideContext ?? resolveCatalogueRuntimeContext();
+  await ensureDemoCatalogueDataSeeded(ctx);
   const now = new Date();
   const normalizedKeyword = normalizeSearchText(keyword);
 
@@ -368,6 +370,7 @@ export async function getMutualFundProductCatalogueFilters(
   }
 ): Promise<CatalogueFilterOptionsDTO> {
   const ctx = overrideContext ?? resolveCatalogueRuntimeContext();
+  await ensureDemoCatalogueDataSeeded(ctx);
   const now = new Date();
 
   const rows = await prisma.mutualFundProduct.findMany({
@@ -457,6 +460,7 @@ export async function getMutualFundProductReference(
   }
 
   const ctx = overrideContext ?? resolveCatalogueRuntimeContext();
+  await ensureDemoCatalogueDataSeeded(ctx);
   const now = new Date();
 
   const product = await prisma.mutualFundProduct.findUnique({
