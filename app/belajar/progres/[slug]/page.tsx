@@ -1,5 +1,9 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/shared/lib/prisma";
+import {
+  ensureDemoCurriculumSeeded,
+  resolveCanonicalCurriculumSlug,
+} from "@/shared/lib/demo-curriculum-bootstrap";
 import { foundationUnits } from "@/modules/foundation_learning/data/foundation-learning";
 import { intermediateLearningUnits } from "@/modules/intermediate_learning/data/intermediate-learning";
 import { advancedLearningUnits } from "@/modules/advanced_learning/data/advanced-learning";
@@ -17,11 +21,13 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const canonicalSlug = resolveCanonicalCurriculumSlug(slug);
 
-  // 1. Lookup DB-first agar seluruh unit Level 1, 2, dan 3 dari DB dapat diakses
+  // 1. Auto-bootstrap kurikulum DEMO & lookup DB-first agar seluruh 28 unit Level 1, 2, dan 3 dapat diakses
   try {
+    await ensureDemoCurriculumSeeded();
     const dbUnit = await prisma.learningUnit.findUnique({
-      where: { slug },
+      where: { slug: canonicalSlug },
       include: {
         currentPublishedVersion: {
           include: {
@@ -70,10 +76,13 @@ export default async function Page({
 
       const hasArticle = media.some((m) => m.type === "ARTICLE");
       const hasVideo = media.some((m) => m.type === "VIDEO");
+      const foundationMeta = foundationUnits.find(
+        (item) => item.slug === dbUnit.slug
+      );
       const unitProp: LearningProgressUnitProp = {
         code: dbUnit.unitCode,
         slug: dbUnit.slug,
-        moduleCode: "A",
+        moduleCode: foundationMeta?.moduleCode ?? "A",
         title: version.title || dbUnit.title || dbUnit.unitCode,
         summary: version.summary,
         objectives,
@@ -97,7 +106,7 @@ export default async function Page({
   }
 
   // 2. Fallback katalog statis Level 1 (Foundation)
-  const foundationMatch = foundationUnits.find((item) => item.slug === slug);
+  const foundationMatch = foundationUnits.find((item) => item.slug === canonicalSlug);
   if (foundationMatch) {
     return (
       <LearningProgressAssessmentPage
@@ -112,7 +121,7 @@ export default async function Page({
 
   // 3. Fallback katalog statis Level 2 (Intermediate)
   const intermediateMatch = intermediateLearningUnits.find(
-    (item) => item.slug === slug
+    (item) => item.slug === canonicalSlug
   );
   if (intermediateMatch) {
     const media: FoundationMedium[] = [
@@ -156,7 +165,7 @@ export default async function Page({
   }
 
   // 4. Fallback katalog statis Level 3 (Advanced)
-  const advancedMatch = advancedLearningUnits.find((item) => item.slug === slug);
+  const advancedMatch = advancedLearningUnits.find((item) => item.slug === canonicalSlug);
   if (advancedMatch) {
     const media: FoundationMedium[] = [];
     if (advancedMatch.hasArticle) {

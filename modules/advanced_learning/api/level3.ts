@@ -4,6 +4,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession, hasRole } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import { ensureDemoCurriculumSeeded } from "@/shared/lib/demo-curriculum-bootstrap";
 import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const updatePreviewConfigSchema = z.object({
@@ -15,6 +16,7 @@ const updatePreviewConfigSchema = z.object({
 });
 
 export async function handleListLevel3Units() {
+  await ensureDemoCurriculumSeeded();
   const ctx = await getCurrentSession();
   const units = await prisma.learningUnit.findMany({
     where: { levelCode: "LEVEL_3", publicationStatus: "PUBLISHED" },
@@ -132,6 +134,7 @@ export async function handleListLevel3Units() {
 }
 
 export async function handleUpdateLevel3PreviewConfig(req: Request) {
+  await ensureDemoCurriculumSeeded();
   const ctx = await getCurrentSession();
   if (!ctx || !hasRole(ctx.user, ["CONTENT_MANAGER", "REVIEWER", "ADMIN"])) {
     return NextResponse.json(

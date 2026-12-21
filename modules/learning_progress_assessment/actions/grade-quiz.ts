@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { resolveCanonicalCurriculumSlug } from "@/shared/lib/demo-curriculum-bootstrap";
 import { recalculateUnitProgress } from "@/modules/learning_progress_assessment/api/progress-assessment";
 
 const PASS_SCORE = 70;
@@ -87,6 +88,30 @@ const SERVER_ANSWER_KEYS: Record<string, ServerAnswerKey[]> = {
         "Durasi lebih panjang membuat harga lebih sensitif terhadap perubahan suku bunga.",
     },
   ],
+  "dampak-makroekonomi-pada-reksa-dana": [
+    {
+      correctIndex: 0,
+      explanation:
+        "Harga obligasi umumnya bergerak berlawanan arah dengan perubahan suku bunga pasar.",
+    },
+    {
+      correctIndex: 0,
+      explanation:
+        "Durasi lebih panjang membuat harga lebih sensitif terhadap perubahan suku bunga.",
+    },
+  ],
+  "jenis-dan-karakteristik-reksa-dana": [
+    {
+      correctIndex: 0,
+      explanation:
+        "RDPU menempatkan portofolionya pada instrumen pasar uang dan obligasi jatuh tempo kurang dari 1 tahun.",
+    },
+    {
+      correctIndex: 1,
+      explanation:
+        "Kinerja masa lalu adalah informasi historis dan tidak menjamin hasil di masa mendatang.",
+    },
+  ],
 };
 
 const DEFAULT_SERVER_KEYS: ServerAnswerKey[] = [
@@ -115,7 +140,8 @@ export async function gradeUnitQuizAction(input: {
   slug: string;
   answers: number[];
 }): Promise<ServerGradeResult> {
-  const keys = SERVER_ANSWER_KEYS[input.slug] ?? DEFAULT_SERVER_KEYS;
+  const canonicalSlug = resolveCanonicalCurriculumSlug(input.slug);
+  const keys = SERVER_ANSWER_KEYS[canonicalSlug] ?? DEFAULT_SERVER_KEYS;
 
   let correctAnswers = 0;
   const feedback = keys.map((key, idx) => {
@@ -136,7 +162,7 @@ export async function gradeUnitQuizAction(input: {
       const assessment = await prisma.learningAssessment.findFirst({
         where: {
           assessmentStatus: "PUBLISHED",
-          learningUnitVersion: { learningUnit: { slug: input.slug } },
+          learningUnitVersion: { learningUnit: { slug: canonicalSlug } },
         },
         include: {
           learningUnitVersion: { select: { id: true, learningUnitId: true } },
@@ -179,7 +205,7 @@ export async function gradeUnitQuizAction(input: {
           actorUserId: ctx.user.id,
           targetEntity: "learning_assessment_attempts",
           targetId: attempt.id,
-          metadata: { slug: input.slug, scorePercent, passed },
+          metadata: { slug: canonicalSlug, scorePercent, passed },
         });
         persistedToDb = true;
       }

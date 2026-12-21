@@ -1577,12 +1577,25 @@ export function EducationVideoManagementPage({
   }
 
   function renderEditorial() {
+    if (!isPrototype && auth.loading) {
+      return (
+        <div className="mx-auto max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center" aria-label="Memeriksa hak akses">
+          <div className="mx-auto h-10 w-10 animate-pulse rounded-full bg-[#80CBC4]/40" />
+          <p className="mt-4 text-sm font-semibold text-[#475569]">Memeriksa hak akses...</p>
+        </div>
+      );
+    }
+
     if (!isStaff) {
       return (
         <div className="mx-auto max-w-xl rounded-2xl border border-[#F59E0B]/50 bg-[#FFF9ED] p-6 text-center" role="alert">
-          <LockKeyhole className="mx-auto h-8 w-8 text-[#854D0E]" />
+          <LockKeyhole className="mx-auto h-8 w-8 text-[#854D0E]" strokeWidth={2} />
           <h1 className="mt-3 font-heading text-xl font-bold">Editorial hanya untuk peran staf</h1>
-          <p className="mt-2 text-sm leading-6 text-[#475569]">RBAC PB-30 belum terhubung. Pilihan skenario demo bukan otorisasi produksi.</p>
+          <p className="mt-2 text-sm leading-6 text-[#475569]">
+            {isPrototype
+              ? "Editorial video hanya tersedia untuk peran Content Manager, Reviewer, atau Admin. Pilih peran staf pada skenario demo untuk meninjau tampilan editorial."
+              : "Editorial video hanya tersedia untuk peran Content Manager, Reviewer, atau Admin. Akun Anda saat ini tidak memiliki izin untuk mengakses halaman ini."}
+          </p>
           <button type="button" onClick={navigateToCatalog} className="mt-4 min-h-12 font-semibold text-[#0D9488]">Kembali ke Video Edukasi</button>
         </div>
       );

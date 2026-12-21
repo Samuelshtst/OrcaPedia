@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { decimalToNumber } from "@/shared/lib/format";
+import { ensureDemoCurriculumSeeded } from "@/shared/lib/demo-curriculum-bootstrap";
 import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 async function safeGetSubscription(userId: string, now: Date) {
@@ -24,6 +25,7 @@ async function safeGetSubscription(userId: string, now: Date) {
 }
 
 export async function handleListFoundationUnits() {
+  await ensureDemoCurriculumSeeded();
   const now = new Date();
   const [ctx, units] = await Promise.all([
     getCurrentSession(),

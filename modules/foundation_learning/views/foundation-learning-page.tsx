@@ -13,6 +13,7 @@ import {
   Gift,
   Infinity as InfinityIcon,
   Info,
+  LockKeyhole,
   Pause,
   Play,
   RefreshCw,
@@ -30,6 +31,17 @@ import { foundationModules, foundationUnits } from "@/modules/foundation_learnin
 import type { FoundationFormat } from "@/modules/foundation_learning/types/foundation-learning";
 
 type View = "catalog" | "detail" | "editorial";
+
+const LEGACY_FOUNDATION_SLUG_ALIASES: Record<string, string> = {
+  "reksa-dana-campuran-dan-saham": "jenis-dan-karakteristik-reksa-dana",
+  "kesiapan-finansial-dan-status-belum-siap":
+    "kesiapan-finansial-dan-dana-darurat",
+};
+
+const totalFoundationMinutes = foundationUnits.reduce(
+  (sum, unit) => sum + unit.durationMinutes,
+  0,
+);
 
 const formatLabels: Record<FoundationFormat, string> = {
   ARTICLE: "Artikel",
@@ -90,7 +102,7 @@ export function FoundationLearningPage({
   });
 
   const isPrototype = isPrototypeMode();
-  const { isStaff: sessionIsStaff } = useAuthSession();
+  const auth = useAuthSession();
 
   const fetchFoundationStatus = useCallback(async () => {
     try {
@@ -135,9 +147,17 @@ export function FoundationLearningPage({
     return () => window.removeEventListener("focus", onFocus);
   }, [fetchFoundationStatus]);
 
-  const selectedUnit = useMemo(
-    () => (slug ? foundationUnits.find((unit) => unit.slug === slug) ?? null : foundationUnits[0]),
-    [slug],
+  const selectedUnit = useMemo(() => {
+    if (!slug) return foundationUnits[0];
+    const resolvedSlug = LEGACY_FOUNDATION_SLUG_ALIASES[slug] ?? slug;
+    return foundationUnits.find((unit) => unit.slug === resolvedSlug) ?? null;
+  }, [slug]);
+  const completedFoundationCount = useMemo(
+    () =>
+      foundationUnits.filter(
+        (unit) => liveAuth.progressBySlug[unit.slug]?.status === "COMPLETED",
+      ).length,
+    [liveAuth.progressBySlug],
   );
   const filteredUnits = useMemo(() => foundationUnits.filter((unit) =>
     (formatFilter === "ALL" || unit.format === formatFilter) &&
@@ -151,7 +171,7 @@ export function FoundationLearningPage({
 
   const isStaff = isPrototype
     ? scenario === "content-manager" || scenario === "reviewer"
-    : sessionIsStaff;
+    : auth.isStaff;
   const banner = scenario === "anonymous"
     ? "Anda bisa membaca seluruh materi Level 1 tanpa akun."
     : scenario === "expired"
@@ -226,6 +246,81 @@ export function FoundationLearningPage({
   );
 
   if (view === "editorial") {
+    if (!isPrototype && auth.loading) {
+      return (
+        <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+          {demoBanner}
+          {header}
+          <main
+            className="mx-auto w-full max-w-2xl flex-1 px-4 py-12"
+            aria-label="Memeriksa hak akses"
+          >
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+              <div className="mx-auto h-10 w-10 animate-pulse rounded-full bg-[#80CBC4]/40" />
+              <p className="mt-4 text-sm font-semibold text-[#475569]">
+                Memeriksa hak akses...
+              </p>
+            </section>
+          </main>
+          <ComplianceFooter />
+        </div>
+      );
+    }
+
+    if (!isStaff) {
+      return (
+        <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
+          {demoBanner}
+          {header}
+          <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-12">
+            <section
+              className="rounded-2xl border border-[#F59E0B]/50 bg-[#FFF9ED] p-6 text-center md:p-8"
+              role="alert"
+            >
+              <LockKeyhole
+                className="mx-auto h-8 w-8 text-[#854D0E]"
+                strokeWidth={2}
+              />
+              <h1 className="mt-3 font-heading text-2xl font-bold text-[#0F172A]">
+                Akses Khusus Staf
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-[#475569]">
+                Editorial Foundation hanya tersedia untuk peran Content Manager, Reviewer, atau Admin.
+                {isPrototype
+                  ? " Pilih peran staf pada skenario demo di atas untuk meninjau tampilan editorial."
+                  : !auth.authenticated
+                    ? " Silakan masuk dengan akun staf untuk mengakses halaman ini."
+                    : ""}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/foundation"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0F766E]"
+                >
+                  Kembali ke Foundation
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
+                >
+                  Buka Dashboard
+                </Link>
+                {!isPrototype && !auth.authenticated && (
+                  <Link
+                    href="/masuk?reason=required"
+                    className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#0D9488] bg-white px-5 text-sm font-semibold text-[#0D9488] hover:bg-[#0D9488]/10"
+                  >
+                    Masuk
+                  </Link>
+                )}
+              </div>
+            </section>
+          </main>
+          <ComplianceFooter />
+        </div>
+      );
+    }
+
     return (
       <div className="flex min-h-screen flex-col bg-[#F9FAFB] text-[#0F172A]">
         {demoBanner}
@@ -405,7 +500,9 @@ export function FoundationLearningPage({
               {accessChip("Tanpa batas waktu", <Clock3 className="h-4 w-4" strokeWidth={2} />)}
               {accessChip("Boleh diulang", <RefreshCw className="h-4 w-4" strokeWidth={2} />)}
             </div>
-            <p className="mt-5 text-sm tabular-nums text-white/60">12 unit · ±82 menit total · 6 modul</p>
+            <p className="mt-5 text-sm tabular-nums text-white/60">
+              {foundationUnits.length} unit · ±{totalFoundationMinutes} menit total · {foundationModules.length} modul
+            </p>
           </div>
         </section>
         {banner && (
@@ -421,6 +518,14 @@ export function FoundationLearningPage({
                 <h2 id="lp-units-heading" className="mt-1 font-heading text-lg font-bold text-[#0F172A]">
                   Unit Level 1 di Jalur Belajar Anda
                 </h2>
+                <p className="mt-1 max-w-3xl text-xs leading-5 text-[#475569]">
+                  3 unit ini adalah materi inti Level 1 pada Jalur Belajar Terpandu di Dashboard Anda (bersama 2 unit inti Level 2 menjadi 5 materi terpandu). Seluruh 12 unit Foundation di bawah tetap gratis dipelajari dan progresnya tersimpan di akun Anda.
+                </p>
+                {liveAuth.authenticated && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#0D9488]/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-[#0D9488]">
+                    Progres Foundation Anda: {completedFoundationCount} dari {foundationUnits.length} unit selesai
+                  </p>
+                )}
               </div>
               <Link href="/dashboard" className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-[#0D9488] hover:underline">
                 Lihat progres Dashboard <ArrowRight className="h-4 w-4" strokeWidth={2} />
@@ -505,11 +610,11 @@ export function FoundationLearningPage({
                           <p className="mt-1 tabular-nums">{unit.media.length} media · ±{unit.durationMinutes} menit · {unit.code}</p>
                         </div>
                         {isCompleted ? (
-                          <span className="hidden rounded-full bg-[#0D9488]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0D9488] sm:block">
+                          <span className="inline-flex shrink-0 rounded-full bg-[#0D9488]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0D9488]">
                             Selesai
                           </span>
                         ) : isOpened ? (
-                          <span className="hidden text-[11px] font-semibold tabular-nums text-[#475569] sm:block">
+                          <span className="inline-flex shrink-0 text-[11px] font-semibold tabular-nums text-[#475569]">
                             {dbProg ? `Sudah dibuka · ${Math.round(dbProg.progressPercent)}%` : "Sudah dibuka"}
                           </span>
                         ) : null}

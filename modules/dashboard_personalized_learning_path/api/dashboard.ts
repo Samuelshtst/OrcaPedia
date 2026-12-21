@@ -3,6 +3,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import { ensureDemoCurriculumSeeded } from "@/shared/lib/demo-curriculum-bootstrap";
 import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 /**
@@ -13,6 +14,7 @@ export async function assignLearningPathForUser(
   riskAssessmentResultId: string | null,
   financialReadinessResultId: string | null
 ) {
+  await ensureDemoCurriculumSeeded();
   const [riskResult, readinessResult] = await Promise.all([
     riskAssessmentResultId
       ? prisma.riskAssessmentResult.findUnique({ where: { id: riskAssessmentResultId } })
@@ -99,6 +101,7 @@ export async function assignLearningPathForUser(
 }
 
 export async function handleGetDashboard() {
+  await ensureDemoCurriculumSeeded();
   const ctx = await getCurrentSession();
   if (!ctx) {
     return NextResponse.json({ ok: false, message: "Sesi tidak aktif." }, { status: 401 });

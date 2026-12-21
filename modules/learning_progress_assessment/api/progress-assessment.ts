@@ -5,6 +5,10 @@ import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
 import { decimalToNumber } from "@/shared/lib/format";
+import {
+  ensureDemoCurriculumSeeded,
+  resolveCanonicalCurriculumSlug,
+} from "@/shared/lib/demo-curriculum-bootstrap";
 import { resolveEducationAccessContext } from "@/modules/education_article_management/lib/education-access";
 import { resolveLevel3UnlockReason } from "@/modules/education_article_management/types/education-access";
 
@@ -235,10 +239,12 @@ async function resolveUnitAccessState(
 }
 
 export async function handleGetLearningProgress(slug: string) {
+  await ensureDemoCurriculumSeeded();
+  const canonicalSlug = resolveCanonicalCurriculumSlug(slug);
   const ctx = await getCurrentSession();
 
   const unit = await prisma.learningUnit.findUnique({
-    where: { slug },
+    where: { slug: canonicalSlug },
     include: {
       currentPublishedVersion: {
         include: {
@@ -437,6 +443,8 @@ export async function handleGetLearningProgress(slug: string) {
 }
 
 export async function handleRecordProgressEvent(req: Request, slug: string) {
+  await ensureDemoCurriculumSeeded();
+  const canonicalSlug = resolveCanonicalCurriculumSlug(slug);
   const ctx = await getCurrentSession();
   if (!ctx) {
     return NextResponse.json(
@@ -452,7 +460,7 @@ export async function handleRecordProgressEvent(req: Request, slug: string) {
   }
 
   const unit = await prisma.learningUnit.findUnique({
-    where: { slug },
+    where: { slug: canonicalSlug },
     include: {
       currentPublishedVersion: {
         include: {
@@ -621,6 +629,8 @@ export async function handleRecordProgressEvent(req: Request, slug: string) {
 }
 
 export async function handleSubmitQuiz(req: Request, slug: string) {
+  await ensureDemoCurriculumSeeded();
+  const canonicalSlug = resolveCanonicalCurriculumSlug(slug);
   const ctx = await getCurrentSession();
   if (!ctx) {
     return NextResponse.json(
@@ -642,7 +652,7 @@ export async function handleSubmitQuiz(req: Request, slug: string) {
     where: {
       id: parsed.data.assessmentId,
       assessmentStatus: "PUBLISHED",
-      learningUnitVersion: { learningUnit: { slug } },
+      learningUnitVersion: { learningUnit: { slug: canonicalSlug } },
     },
     include: {
       learningUnitVersion: {

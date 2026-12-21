@@ -68,12 +68,18 @@ export const foundationUnits: FoundationUnit[] = [
     ],
   },
   {
-    code: "LU-06", slug: "reksa-dana-campuran-dan-saham", moduleCode: "B",
-    title: "Reksa Dana Campuran dan Saham",
-    summary: "Bandingkan komposisi aset dan tingkat fluktuasi potensial.",
-    objectives: ["Membedakan RD Campuran dan RD Saham", "Menghubungkan komposisi aset dengan profil risiko"],
-    format: "ARTICLE", durationMinutes: 7, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
-    media: [{ type: "ARTICLE", title: "Campuran dan saham", durationMinutes: 7, body: ["RD Campuran menggabungkan aset seperti saham dan obligasi.", "RD Saham menempatkan sebagian besar aset pada saham, sehingga volatilitas dapat lebih tinggi."] }],
+    code: "LU-06", slug: "jenis-dan-karakteristik-reksa-dana", moduleCode: "B",
+    title: "Empat Jenis Reksa Dana: RDPU, RDPT, Campuran & Saham",
+    summary: "Mengenal perbedaan aset dasar, tingkat volatilitas, likuiditas, dan horizon waktu empat jenis reksa dana.",
+    objectives: ["Mengenali aset dasar RDPU, RDPT, Campuran, dan Saham", "Mencocokkan horizon tujuan dengan karakteristik risiko instrumen"],
+    format: "ARTICLE_VIDEO", durationMinutes: 7, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
+    media: [
+      { type: "ARTICLE", title: "Empat jenis utama reksa dana", durationMinutes: 4, body: [
+        "Empat jenis utama reksa dana di Indonesia adalah Reksa Dana Pasar Uang (RDPU), Reksa Dana Pendapatan Tetap (RDPT), Reksa Dana Campuran, dan Reksa Dana Saham.",
+        "Semakin besar porsi ekuitas, umumnya semakin tinggi potensi pertumbuhan jangka panjang sekaligus semakin besar fluktuasi jangka pendeknya.",
+      ] },
+      { type: "VIDEO", title: "Membandingkan empat jenis reksa dana", durationMinutes: 3 },
+    ],
   },
   {
     code: "LU-07", slug: "risiko-likuiditas-dan-horizon", moduleCode: "C",
@@ -125,11 +131,17 @@ export const foundationUnits: FoundationUnit[] = [
     ],
   },
   {
-    code: "LU-12", slug: "kesiapan-finansial-dan-status-belum-siap", moduleCode: "F",
-    title: "Kesiapan finansial dan status Belum Siap",
-    summary: "Pelajari sinyal keuangan yang perlu dipahami sebelum melangkah.",
-    objectives: ["Memahami peran dana darurat", "Mengerti bahwa status Belum Siap adalah guardrail edukasi"],
-    format: "ARTICLE", durationMinutes: 8, core: false, inLearningPath: false, opened: false, status: "PUBLISHED",
-    media: [{ type: "ARTICLE", title: "Membangun kesiapan terlebih dahulu", durationMinutes: 8, body: ["Arus kas, kewajiban, dan dana darurat membantu memahami kondisi finansial.", "Status Belum Siap Berinvestasi tidak boleh diarahkan menjadi dorongan transaksi otomatis."] }],
+    code: "LU-12", slug: "kesiapan-finansial-dan-dana-darurat", moduleCode: "F",
+    title: "Kesiapan Finansial & Membangun Dana Darurat",
+    summary: "Mengapa kesiapan finansial dinilai terpisah dari profil risiko dan bagaimana menyusun prioritas dana darurat.",
+    objectives: ["Membedakan profil risiko dengan status kesiapan finansial", "Mengetahui fungsi dana darurat sebelum menempatkan dana pada instrumen berfluktuasi"],
+    format: "ARTICLE_VIDEO", durationMinutes: 8, core: true, inLearningPath: true, opened: false, status: "PUBLISHED",
+    media: [
+      { type: "ARTICLE", title: "Membangun kesiapan terlebih dahulu", durationMinutes: 4, body: [
+        "Memiliki profil risiko Agresif bukan berarti Anda otomatis siap berinvestasi hari ini. Jika dana darurat belum terbentuk atau arus kas bulanan masih defisit, kebutuhan mendadak dapat memaksa pencairan investasi saat pasar sedang turun.",
+        "Karena itu OrcaPedia memisahkan kategori profil risiko dari status Kesiapan Finansial agar Anda dapat menata fondasi keuangan terlebih dahulu.",
+      ] },
+      { type: "VIDEO", title: "Prioritas dana darurat dan arus kas", durationMinutes: 4 },
+    ],
   },
 ];

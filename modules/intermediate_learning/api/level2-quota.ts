@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { getCurrentSession } from "@/shared/lib/auth";
 import { recordAuditLog } from "@/shared/lib/audit";
+import { ensureDemoCurriculumSeeded } from "@/shared/lib/demo-curriculum-bootstrap";
 import { getActiveSubscriptionSnapshot } from "@/modules/subscription_activation_lifecycle_management/lib/lifecycle-engine";
 
 const LEVEL2_QUOTA_LIMIT = 3;
@@ -31,6 +32,7 @@ async function hasActivePaidSubscription(userId: string): Promise<boolean> {
 }
 
 export async function handleGetLevel2Quota() {
+  await ensureDemoCurriculumSeeded();
   const ctx = await getCurrentSession();
   if (!ctx) {
     return NextResponse.json({ ok: false, message: "Sesi tidak aktif." }, { status: 401 });
@@ -84,6 +86,7 @@ export async function handleGetLevel2Quota() {
 }
 
 export async function handleConsumeLevel2Quota(req: Request) {
+  await ensureDemoCurriculumSeeded();
   const ctx = await getCurrentSession();
   if (!ctx) {
     return NextResponse.json({ ok: false, message: "Sesi tidak aktif." }, { status: 401 });
