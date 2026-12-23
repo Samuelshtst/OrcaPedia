@@ -354,7 +354,9 @@ export async function checkAperdHandoffEligibility(params: {
         : policy?.partnerGateReasonCode ?? "PARTNER_GATE_NOT_APPROVED",
     detail: partnerActive
       ? "Status kemitraan aktif dan disetujui."
-      : "Kemitraan dengan APERD ini sedang tidak aktif, sehingga penerusan dinonaktifkan sementara.",
+      : aperd?.partnerStatus !== "ACTIVE"
+        ? "Kemitraan dengan APERD ini sedang tidak aktif, sehingga penerusan dinonaktifkan sementara."
+        : "Penerusan ke APERD ini sementara dinonaktifkan menunggu persetujuan gerbang kemitraan.",
   });
 
   // 3. Ketersediaan produk terverifikasi & masih berlaku (PB-27)

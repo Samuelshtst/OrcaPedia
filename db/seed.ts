@@ -2920,17 +2920,17 @@ async function seedReferralConfigurations(adminId: string, reviewerId: string) {
     },
     {
       aperdId: APERD_E,
-      configurationCode: "DEMO-REF-APERD-E-PENDING",
-      mechanismType: "PARTNER_URL",
-      demoCode: null,
-      destinationTemplate: "https://simulasi.orcapedia.id/aperd/contoh-e/produk/{product_ref}",
+      configurationCode: "DEMO-REF-APERD-E-CODE",
+      mechanismType: "PARTNER_CODE",
+      demoCode: "ORCA-DEMO-E5M2",
+      destinationTemplate: "https://simulasi.orcapedia.id/aperd/contoh-e/produk/{product_ref}?ref={click_ref}",
       destinationHost: "simulasi.orcapedia.id",
       allowedAppScheme: null,
       fallbackDestinationTemplate: null,
       campaignReference: "CAMP-DEMO-2026-E",
       entryPointScope: "BOTH",
-      channelScope: "WEB",
-      approvalStatus: "PENDING_APPROVAL",
+      channelScope: "UNIVERSAL",
+      approvalStatus: "APPROVED",
     },
   ];
 

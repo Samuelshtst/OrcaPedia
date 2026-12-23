@@ -907,3 +907,24 @@
   - Daftar rute halaman dicocokkan langsung dengan `app/**/page.tsx` (38 rute).
   - `git diff --stat db/schema.prisma`: kosong (`provider = "postgresql"` utuh).
   - `git diff --check`: lulus (bersih).
+
+
+## 2026-12-23 — Evaluasi dan Perbaikan Laporan QA Manual Lanjutan 1
+
+- **Prompt pengguna:** Mengevaluasi `laporan/Pengujian dan Evaluasi oleh Quality Assurance lanjutan 1.docx`, lalu menindaklanjuti sesuai pilihan: **Temuan 1 Opsi A**, **Temuan 2 Opsi A**, dan **Temuan 3 tetap 1 kontak + perbaiki UX/bug minor**.
+- **Perubahan yang dilakukan (tanpa perubahan `db/schema.prisma`, `provider = "postgresql"` tetap utuh):**
+  1. **Temuan 1 (Opsi A — Handoff `APERD Contoh E`):**
+     - `modules/referral_code_aperd_handoff/lib/policy-ref.ts`: Mengubah kebijakan `CONTOH_E` agar konsisten dengan status mitra `ACTIVE` (`partnerGateApproved: true`, `partnerGateReasonCode: null`, `trackingCapability: "SUPPORTED"`, `mode: "NO_PERSONAL_DATA"`, `allowedConversionEventTypes: ["LEAD_RECEIVED"]`).
+     - `modules/referral_code_aperd_handoff/lib/handoff-service.ts`: Membedakan pesan `detail` untuk `PARTNER_INACTIVE` vs `PARTNER_GATE_NOT_APPROVED`.
+     - `db/seed.ts`: Menyelaraskan seed `APERD_E` dengan `demo-referral-bootstrap.ts` (`DEMO-REF-APERD-E-CODE`, `PARTNER_CODE`, `ORCA-DEMO-E5M2`, `UNIVERSAL`, `APPROVED`).
+  2. **Temuan 2 (Opsi A — UX & Copywriting Turun Paket di `/paket`):**
+     - `modules/subscription_package_management/views/subscription-package-management-page.tsx`: Membaca `activePeriod.endsAt` dari `/api/subscriptions` (direset saat mengganti skenario simulasi), mengubah CTA turun paket menjadi tombol sekunder netral berikon `Info` (`"Cara kembali ke Free"` / `"Cara pindah ke <Paket>"`), memperjelas butir `"Turun paket"`, serta mengubah modal menjadi panduan perpanjangan manual tanpa tagihan otomatis dengan tanggal berakhir periode aktif (bila ada), catatan My Library, dan tombol `"Lihat Langganan Saya"` ke `/akun/langganan`.
+  3. **Temuan 3 (Tetap 1 Kontak Utama + Perbaikan UX & 2 Bug Minor):**
+     - `modules/user_account_management/schemas/account.ts`, `modules/user_account_management/api/account.ts`, dan `app/api/account/contact-change/route.ts`: Menambahkan skema `resendContactChangeSchema`, handler `handleResendContactChange` (validasi sesi, cek kepemilikan `PENDING_VERIFICATION`, cooldown 60 detik, invalidasi challenge lama, perpanjangan `expiresAt`, buat challenge baru, audit log `RESEND`), dan mengekspor `PATCH` pada thin route.
+     - `modules/user_account_management/views/account-management-page.tsx`: Memperbaiki bug *double-masking* melalui flag `isMasked` dan helper `formatPendingContact`, menghubungkan `resendOtp` ke `PATCH /api/account/contact-change` dengan guard `resendingOtp`, serta memperjelas microcopy bahwa akun hanya menyimpan 1 kontak utama (label jenis kontak saat ini, judul `"Ganti kontak utama"`, keterangan saat OTP pending, dan info penggantian jenis kontak bila berbeda).
+- **Status verifikasi:**
+  - `git diff --stat db/schema.prisma`: kosong (`provider = "postgresql"` utuh).
+  - `git diff --check`: lulus (tanpa error whitespace/conflict).
+  - `npx tsc --noEmit`: lulus (`exit 0`).
+  - `npm run lint`: lulus (`exit 0`, `0 errors, 118 warnings` — tidak ada warning baru).
+  - `npm run build` (percobaan sandbox terkena junction point Windows `os error 5`, rerun di luar sandbox berhasil penuh): lulus (`exit 0`, `69/69` halaman statis; TypeScript selesai `19.4s`).

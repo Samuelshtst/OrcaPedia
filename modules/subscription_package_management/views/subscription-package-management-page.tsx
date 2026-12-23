@@ -242,6 +242,7 @@ export function SubscriptionPackageManagementPage({
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const hasManualScenarioOverrideRef = useRef(false);
   const [userScenario, setUserScenario] = useState<UserScenario>("visitor");
+  const [activePeriodEndsAt, setActivePeriodEndsAt] = useState<string | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authUserName, setAuthUserName] = useState<string | null>(null);
   const [isUsingDemoOverride, setIsUsingDemoOverride] = useState(false);
@@ -356,6 +357,7 @@ export function SubscriptionPackageManagementPage({
             }
 
             let resolvedPlan: PackageCode = "FREE";
+            let resolvedActiveEndsAt: string | null = null;
             try {
               const subRes = await fetch("/api/subscriptions", {
                 cache: "no-store",
@@ -367,6 +369,7 @@ export function SubscriptionPackageManagementPage({
                     packageCode?: string;
                     subscriptionKind?: string;
                     effectiveStatus?: string;
+                    activePeriod?: { endsAt?: string | null } | null;
                   };
                 };
                 if (
@@ -381,6 +384,9 @@ export function SubscriptionPackageManagementPage({
                   resolvedPlan = isPaidActive
                     ? subData.subscription.packageCode
                     : "FREE";
+                  resolvedActiveEndsAt = isPaidActive
+                    ? (subData.subscription.activePeriod?.endsAt ?? null)
+                    : null;
                 }
               }
             } catch {
@@ -391,6 +397,7 @@ export function SubscriptionPackageManagementPage({
             setAuthUserName(fullName);
             if (!hasManualScenarioOverrideRef.current) {
               setUserScenario(resolvedPlan);
+              setActivePeriodEndsAt(resolvedActiveEndsAt);
               setIsUsingDemoOverride(false);
             }
             return;
@@ -400,6 +407,7 @@ export function SubscriptionPackageManagementPage({
             setAuthUserName(null);
             if (!hasManualScenarioOverrideRef.current) {
               setUserScenario("visitor");
+              setActivePeriodEndsAt(null);
               setIsUsingDemoOverride(false);
             }
             return;
@@ -416,6 +424,7 @@ export function SubscriptionPackageManagementPage({
         setAuthUserName(null);
         if (!hasManualScenarioOverrideRef.current) {
           setUserScenario("visitor");
+          setActivePeriodEndsAt(null);
           setIsUsingDemoOverride(false);
         }
       }
@@ -698,6 +707,7 @@ export function SubscriptionPackageManagementPage({
               onChange={(event) => {
                 hasManualScenarioOverrideRef.current = true;
                 setIsUsingDemoOverride(true);
+                setActivePeriodEndsAt(null);
                 setUserScenario(event.target.value as UserScenario);
               }}
               className="min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-3 font-normal"
@@ -787,8 +797,8 @@ export function SubscriptionPackageManagementPage({
                       ? "Sementara tidak tersedia"
                       : isDowngrade
                         ? plan.code === "FREE"
-                          ? "Kembali ke Free di akhir periode"
-                          : `Turun ke ${plan.name} di akhir periode`
+                          ? "Cara kembali ke Free"
+                          : `Cara pindah ke ${plan.name}`
                         : currentPlan && rank[plan.code] > rank[currentPlan]
                           ? `Upgrade ke ${plan.name}`
                           : plan.code === "FREE" && userScenario === "visitor"
@@ -844,14 +854,20 @@ export function SubscriptionPackageManagementPage({
                         className={`mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition ${
                           isCurrent || paidUnavailable
                             ? "cursor-not-allowed border border-[#E2E8F0] bg-[#F9FAFB] text-[#64748B]"
-                            : plan.code === "FREE"
-                              ? "border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F9FAFB]"
-                              : "bg-[#0D9488] text-white hover:bg-[#0B7F75]"
+                            : isDowngrade
+                              ? "border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#F8FAFC]"
+                              : plan.code === "FREE"
+                                ? "border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F9FAFB]"
+                                : "bg-[#0D9488] text-white hover:bg-[#0B7F75]"
                         }`}
                       >
                         {actionLabel}
                         {!isCurrent && !paidUnavailable && (
-                          <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                          isDowngrade ? (
+                            <Info className="h-4 w-4 shrink-0" strokeWidth={2} />
+                          ) : (
+                            <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                          )
                         )}
                       </button>
                       <p className="mt-2 text-center text-xs tabular-nums text-[#64748B]">
@@ -1000,7 +1016,7 @@ export function SubscriptionPackageManagementPage({
                   {
                     icon: ChevronRight,
                     title: "Turun paket",
-                    text: "Perubahan ke paket lebih rendah berlaku pada akhir periode berjalan.",
+                    text: "Perpanjangan bersifat manual tanpa tagihan otomatis. Untuk pindah ke paket lebih rendah, biarkan periode aktif berakhir lalu pilih paket baru.",
                   },
                   {
                     icon: Layers,
@@ -1064,7 +1080,7 @@ export function SubscriptionPackageManagementPage({
                   {dialog.kind === "stale"
                     ? "Penawaran diperbarui"
                     : dialog.kind === "downgrade"
-                      ? "Perubahan paket"
+                      ? "Cara pindah paket"
                       : dialog.kind === "handoff"
                         ? "Pilihan disiapkan"
                         : "Paket belajar"}
@@ -1075,7 +1091,7 @@ export function SubscriptionPackageManagementPage({
                     : dialog.kind === "summary"
                       ? "Ringkasan pilihan"
                       : dialog.kind === "downgrade"
-                        ? "Jadwalkan turun paket"
+                        ? `Pindah ke ${getPlan(dialog.code).name}`
                         : dialog.kind === "stale"
                           ? "Tinjau perubahan harga"
                           : "Pilihan paket tersimpan"}
@@ -1161,19 +1177,60 @@ export function SubscriptionPackageManagementPage({
               </>
             ) : dialog.kind === "downgrade" ? (
               <>
-                <p className="mt-4 text-sm leading-6 text-[#475569]">
-                  Perubahan ke paket {getPlan(dialog.code).name} berlaku pada
-                  akhir periode berjalan. Penjadwalan downgrade belum tersedia saat ini; tidak ada perubahan
-                  paket yang dibuat.
-                </p>
-                <div className="mt-5 flex justify-end">
+                <div className="mt-4 space-y-3 text-sm leading-6 text-[#475569]">
+                  <p>
+                    Paket Anda saat ini menggunakan{" "}
+                    <strong className="text-[#0F172A]">
+                      perpanjangan manual (tanpa auto-debit atau tagihan otomatis)
+                    </strong>
+                    .
+                  </p>
+                  {activePeriodEndsAt ? (
+                    <p className="rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/5 px-3.5 py-2.5 text-[#0F172A]">
+                      Periode aktif Anda berakhir pada{" "}
+                      <strong className="tabular-nums">
+                        {formatEffectiveDate(activePeriodEndsAt)}
+                      </strong>
+                      .
+                    </p>
+                  ) : null}
+                  {dialog.code === "FREE" ? (
+                    <p>
+                      Anda tidak perlu membatalkan atau menjadwalkan apa pun.
+                      Cukup tidak memperpanjang paket saat ini—setelah masa aktif
+                      berakhir, akun Anda otomatis kembali ke paket Free tanpa
+                      biaya tambahan.
+                    </p>
+                  ) : (
+                    <p>
+                      Untuk menjaga sisa masa aktif yang sudah dibayar (tanpa
+                      prorata), silakan nikmati paket saat ini hingga periode
+                      berakhir. Setelah periode selesai, Anda dapat langsung
+                      memilih paket {getPlan(dialog.code).name} untuk periode
+                      berikutnya.
+                    </p>
+                  )}
+                  <p className="text-xs leading-5 text-[#64748B]">
+                    Materi Level 3 yang Anda beli secara satuan tetap tersimpan
+                    di My Library meski paket berubah atau berakhir.
+                  </p>
+                </div>
+                <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                   <button
                     type="button"
                     onClick={closeDialog}
-                    className="min-h-12 rounded-xl bg-[#0F172A] px-5 text-sm font-semibold text-white"
+                    className="min-h-12 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0F172A] hover:bg-[#F9FAFB]"
                   >
-                    Mengerti
+                    Tutup
                   </button>
+                  <Link
+                    href="/akun/langganan"
+                    onClick={closeDialog}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0D9488] px-5 text-sm font-semibold text-white hover:bg-[#0B7F75]"
+                  >
+                    Lihat Langganan Saya
+                    <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                  </Link>
                 </div>
               </>
             ) : dialog.kind === "handoff" ? (

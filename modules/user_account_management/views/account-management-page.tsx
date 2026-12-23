@@ -34,6 +34,7 @@ type ContactChangeRequest = {
   id: string;
   contactType: ContactType;
   contactValue: string;
+  isMasked?: boolean;
   status: ContactChangeStatus;
   createdAt: number;
   expiresAt: number;
@@ -129,6 +130,7 @@ function readContactChangeRequest(value: unknown): ContactChangeRequest | null {
     id: value.id,
     contactType: value.contactType,
     contactValue: value.contactValue,
+    ...(typeof value.isMasked === "boolean" ? { isMasked: value.isMasked } : {}),
     status: value.status,
     createdAt: value.createdAt,
     expiresAt: value.expiresAt,
@@ -205,6 +207,11 @@ function maskContact(type: ContactType, value: string): string {
   return `${value.slice(0, 4)}****${value.slice(-3)}`;
 }
 
+function formatPendingContact(request: ContactChangeRequest): string {
+  if (request.isMasked) return request.contactValue;
+  return maskContact(request.contactType, request.contactValue);
+}
+
 function formatDate(value: number | null): string {
   if (value === null) return isPrototypeMode() ? "Belum tersedia dalam sesi demo" : "Belum tersedia";
   return new Intl.DateTimeFormat("id-ID", {
@@ -269,6 +276,7 @@ export function AccountManagementPage() {
     router.push("/masuk");
   }
   const [loading, setLoading] = useState(true);
+  const [resendingOtp, setResendingOtp] = useState(false);
   const [clock, setClock] = useState(0);
   const [otpToastOpen, setOtpToastOpen] = useState(false);
 
@@ -329,6 +337,7 @@ export function AccountManagementPage() {
                 ? "phone"
                 : "email",
             contactValue: data.pendingContactChange.maskedNewContact,
+            isMasked: true,
             status: data.pendingContactChange.status,
             createdAt: Date.now(),
             expiresAt: new Date(data.pendingContactChange.expiresAt).getTime(),
@@ -620,6 +629,7 @@ export function AccountManagementPage() {
           id: data.requestId,
           contactType: contactTypeInput,
           contactValue: data.maskedNewContact ?? normalized,
+          isMasked: Boolean(data.maskedNewContact),
           status: "PENDING_VERIFICATION",
           createdAt: now,
           expiresAt: data.expiresAt
@@ -784,8 +794,57 @@ export function AccountManagementPage() {
     }
   };
 
-  const resendOtp = () => {
-    if (!account || !pendingRequest || Date.now() < pendingRequest.resendAt) return;
+  const resendOtp = async () => {
+    if (!account || !pendingRequest || resendingOtp || Date.now() < pendingRequest.resendAt) {
+      return;
+    }
+
+    if (!isPrototype) {
+      setResendingOtp(true);
+      try {
+        const res = await fetch("/api/account/contact-change", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId: pendingRequest.id }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          maskedNewContact?: string;
+          expiresAt?: string;
+          message?: string;
+        };
+        if (!res.ok || !data.ok) {
+          setErrors((current) => ({
+            ...current,
+            otp: data.message ?? "Kode verifikasi belum dapat dikirim ulang.",
+          }));
+          return;
+        }
+        const now = Date.now();
+        updatePendingRequest(pendingRequest, {
+          attemptsUsed: 0,
+          contactValue: data.maskedNewContact ?? pendingRequest.contactValue,
+          isMasked: Boolean(data.maskedNewContact) || pendingRequest.isMasked,
+          expiresAt: data.expiresAt
+            ? new Date(data.expiresAt).getTime()
+            : now + OTP_EXPIRY_SECONDS * 1000,
+          resendAt: now + OTP_RESEND_SECONDS * 1000,
+        });
+        setOtp(["", "", "", "", "", ""]);
+        setErrors((current) => ({ ...current, otp: undefined }));
+        setNotice("");
+        showToast("Kode verifikasi baru telah dikirim.");
+        setOtpToastOpen(false);
+        window.setTimeout(() => setOtpToastOpen(true), 600);
+        otpRefs.current[0]?.focus();
+      } catch {
+        setNotice("Gagal mengirim ulang kode verifikasi. Periksa koneksi Anda.");
+      } finally {
+        setResendingOtp(false);
+      }
+      return;
+    }
+
     const now = Date.now();
     updatePendingRequest(pendingRequest, {
       attemptsUsed: 0,
@@ -794,13 +853,7 @@ export function AccountManagementPage() {
     });
     setOtp(["", "", "", "", "", ""]);
     setErrors((current) => ({ ...current, otp: undefined }));
-    if (isPrototype) {
-      showToast("Kode baru dibuat. Kode OTP demo: 123456.");
-    } else {
-      showToast("Kode verifikasi baru telah dikirim.");
-      setOtpToastOpen(false);
-      window.setTimeout(() => setOtpToastOpen(true), 600);
-    }
+    showToast("Kode baru dibuat. Kode OTP demo: 123456.");
     otpRefs.current[0]?.focus();
   };
 
@@ -1126,7 +1179,7 @@ export function AccountManagementPage() {
                     <div>
                       <h2 className="font-heading text-xl font-bold">Kontak Utama</h2>
                       <p className="mt-1 text-sm text-[#475569]">
-                        Kontak lama tetap dipakai untuk masuk sampai kontak baru terverifikasi.
+                        Setiap akun menggunakan satu kontak utama (Email atau Nomor HP) untuk masuk. Kontak lama tetap dipakai sampai kontak baru selesai diverifikasi.
                       </p>
                     </div>
                     <span className="inline-flex min-h-8 w-fit items-center rounded-full bg-[#F9FAFB] px-3 text-xs font-semibold text-[#475569]">
@@ -1141,7 +1194,9 @@ export function AccountManagementPage() {
                       <Phone className="h-5 w-5 text-[#0D9488]" strokeWidth={2} />
                     )}
                     <div>
-                      <p className="text-xs text-[#475569]">Kontak saat ini</p>
+                      <p className="text-xs text-[#475569]">
+                        Kontak saat ini · {account.contactType === "email" ? "Email" : "Nomor HP"}
+                      </p>
                       <p className="mt-0.5 font-medium">{maskContact(account.contactType, account.contactValue)}</p>
                     </div>
                     <ShieldCheck className="ml-auto h-5 w-5 text-[#0D9488]" strokeWidth={2} aria-label="Kontak akun saat ini" />
@@ -1153,9 +1208,12 @@ export function AccountManagementPage() {
                       <p className="mt-1 text-sm text-[#475569]">
                         Masukkan 6 digit kode yang dikirim ke{" "}
                         <span className="font-medium">
-                          {maskContact(pendingRequest.contactType, pendingRequest.contactValue)}
+                          {formatPendingContact(pendingRequest)}
                         </span>
                         .
+                      </p>
+                      <p className="mt-1 text-xs text-[#475569]">
+                        Kontak lama di atas tetap aktif sampai OTP diverifikasi. Setelah berhasil, kontak baru akan menggantikannya sebagai kontak utama.
                       </p>
                       {isPrototype && (
                         <p className="mt-2 text-xs text-[#92400E]">
@@ -1205,13 +1263,15 @@ export function AccountManagementPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={resendSeconds > 0}
-                            onClick={resendOtp}
+                            disabled={resendSeconds > 0 || resendingOtp}
+                            onClick={() => void resendOtp()}
                             className="min-h-12 rounded-xl border border-[#E2E8F0] bg-white px-4 font-semibold text-[#0F172A] hover:border-[#0D9488] disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            {resendSeconds > 0
-                              ? `Kirim ulang (${formatCountdown(resendSeconds)})`
-                              : "Kirim ulang kode"}
+                            {resendingOtp
+                              ? "Mengirim ulang..."
+                              : resendSeconds > 0
+                                ? `Kirim ulang (${formatCountdown(resendSeconds)})`
+                                : "Kirim ulang kode"}
                           </button>
                           <button
                             type="button"
@@ -1225,9 +1285,9 @@ export function AccountManagementPage() {
                     </div>
                   ) : (
                     <form className="mt-6 border-t border-[#E2E8F0] pt-5" onSubmit={startContactChange} noValidate>
-                      <h3 className="font-heading text-lg font-bold">Ubah kontak</h3>
+                      <h3 className="font-heading text-lg font-bold">Ganti kontak utama</h3>
                       <p className="mt-1 text-sm text-[#475569]">
-                        Permintaan yang menunggu verifikasi tidak akan mengubah kontak saat ini.
+                        Pilih Email atau Nomor HP untuk menggantikan kontak utama Anda saat ini (akun hanya menyimpan 1 kontak utama, bukan keduanya sekaligus).
                       </p>
                       <div className="mt-4 grid grid-cols-2 gap-2">
                         {(["email", "phone"] as const).map((type) => (
@@ -1270,6 +1330,19 @@ export function AccountManagementPage() {
                       {errors.contact && (
                         <p id="contact-error" className="mt-1.5 text-[13px] text-[#92400E]" role="alert">
                           {errors.contact}
+                        </p>
+                      )}
+                      {contactTypeInput !== account.contactType && (
+                        <p className="mt-3 rounded-xl border border-[#80CBC4]/60 bg-[#0D9488]/5 px-3.5 py-2.5 text-xs leading-relaxed text-[#0F172A]">
+                          Setelah OTP terverifikasi,{" "}
+                          <strong>
+                            {contactTypeInput === "phone" ? "Nomor HP" : "Email"}
+                          </strong>{" "}
+                          baru akan menggantikan{" "}
+                          <strong>
+                            {account.contactType === "email" ? "Email" : "Nomor HP"}
+                          </strong>{" "}
+                          saat ini sebagai kontak masuk Anda.
                         </p>
                       )}
                       <button
@@ -1374,7 +1447,7 @@ export function AccountManagementPage() {
         <OtpInboxToast
           open={otpToastOpen}
           channel={pendingRequest.contactType === "phone" ? "SMS" : "EMAIL"}
-          recipient={maskContact(pendingRequest.contactType, pendingRequest.contactValue)}
+          recipient={formatPendingContact(pendingRequest)}
           code={OTP_CODE}
           onAutoFill={() => {
             setOtp(OTP_CODE.split(""));

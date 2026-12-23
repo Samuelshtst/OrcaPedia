@@ -25,6 +25,10 @@ export const verifyContactChangeSchema = z.object({
   otpCode: z.string().regex(/^\d{6}$/, "Kode OTP harus 6 digit angka."),
 });
 
+export const resendContactChangeSchema = z.object({
+  requestId: z.string().uuid("ID permintaan tidak valid."),
+});
+
 export const cancelContactChangeSchema = z.object({
   requestId: z.string().uuid("ID permintaan tidak valid."),
 });

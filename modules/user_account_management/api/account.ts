@@ -10,6 +10,7 @@ import { recordAuditLog } from "@/shared/lib/audit";
 import {
   cancelContactChangeSchema,
   requestContactChangeSchema,
+  resendContactChangeSchema,
   updateConsentSchema,
   updateProfileSchema,
   verifyContactChangeSchema,
@@ -355,6 +356,111 @@ export async function handleVerifyContactChange(req: Request) {
     ok: true,
     user: toSessionUserDTO(updatedUser),
     maskedContact: maskContact(updatedUser.contactType, updatedUser.contactValue),
+  });
+}
+
+export async function handleResendContactChange(req: Request) {
+  const ctx = await getCurrentSession();
+  if (!ctx) {
+    return NextResponse.json({ ok: false, message: "Sesi tidak aktif." }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const parsed = resendContactChangeSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { ok: false, message: parsed.error.issues[0]?.message ?? "ID permintaan tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const changeReq = await prisma.userContactChangeRequest.findFirst({
+    where: {
+      id: parsed.data.requestId,
+      userId: ctx.user.id,
+      status: "PENDING_VERIFICATION",
+    },
+    include: {
+      challenges: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+  });
+
+  if (!changeReq) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Permintaan perubahan kontak tidak ditemukan atau sudah tidak aktif.",
+      },
+      { status: 400 }
+    );
+  }
+
+  const now = new Date();
+  const latestChallenge = changeReq.challenges[0];
+  if (
+    latestChallenge?.sentAt &&
+    now.getTime() - latestChallenge.sentAt.getTime() < 60_000
+  ) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Tunggu sebentar sebelum mengirim ulang kode verifikasi.",
+      },
+      { status: 429 }
+    );
+  }
+
+  const newExpiresAt = new Date(now.getTime() + CONTACT_CHANGE_TTL_MS);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.verificationChallenge.updateMany({
+      where: {
+        contactChangeRequestId: changeReq.id,
+        userId: ctx.user.id,
+        consumedAt: null,
+        invalidatedAt: null,
+      },
+      data: { invalidatedAt: now },
+    });
+
+    await tx.userContactChangeRequest.update({
+      where: { id: changeReq.id },
+      data: { expiresAt: newExpiresAt },
+    });
+
+    await tx.verificationChallenge.create({
+      data: {
+        userId: ctx.user.id,
+        purpose: "CONTACT_CHANGE",
+        contactChangeRequestId: changeReq.id,
+        channel: changeReq.newContactType === "EMAIL" ? "EMAIL" : "SMS",
+        otpHash: hashOpaqueToken(DEMO_OTP_CODE),
+        expiresAt: newExpiresAt,
+        maxAttempts: 5,
+        attemptsUsed: 0,
+        resendCount: (latestChallenge?.resendCount ?? 0) + 1,
+        sentAt: now,
+      },
+    });
+  });
+
+  await recordAuditLog({
+    eventType: "ACCOUNT_CONTACT_CHANGE_REQUESTED",
+    moduleCode: "PB-04",
+    actorUserId: ctx.user.id,
+    targetEntity: "user_contact_change_requests",
+    targetId: changeReq.id,
+    metadata: { action: "RESEND" },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    requestId: changeReq.id,
+    maskedNewContact: maskContact(changeReq.newContactType, changeReq.newContactValue),
+    expiresAt: newExpiresAt.toISOString(),
   });
 }
 
