@@ -142,7 +142,9 @@ export function FilteredProductCard({
         </strong>
         {ra.productRiskLabel && ra.verifiedStatus !== "CONFLICT" && (
           <span className="tabular-nums">
-            {ra.riskLabelScheme ? ` · skema ${ra.riskLabelScheme}` : " · skema belum tercatat"}
+            {ra.riskLabelScheme
+              ? ` · skema ${ra.riskLabelScheme === "ORCA_RISK_SCHEME_V1" ? "Penilaian Risiko OrcaPedia" : ra.riskLabelScheme}`
+              : " · skema belum tercatat"}
             {ra.dataAsOf ? ` · per ${formatIdDate(ra.dataAsOf)}` : ""}
           </span>
         )}

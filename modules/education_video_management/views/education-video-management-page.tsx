@@ -291,10 +291,12 @@ function VideoPoster({
   level,
   duration,
   className = "",
+  showPlayBadge = true,
 }: {
   level: EducationLevel;
   duration?: number;
   className?: string;
+  showPlayBadge?: boolean;
 }) {
   const backgrounds: Record<EducationLevel, string> = {
     1: "from-[#0D9488] to-[#80CBC4]",
@@ -306,9 +308,11 @@ function VideoPoster({
       <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full border border-white/20" />
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full border border-white/15" />
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-white/90 text-[#0F172A]">
-        <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
-      </span>
+      {showPlayBadge && (
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-white/90 text-[#0F172A]">
+          <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+        </span>
+      )}
       {duration && (
         <span className="tabular-nums absolute bottom-2 right-2 rounded-md bg-[#0F172A]/85 px-2 py-1 text-xs text-white">
           {formatDuration(duration)}
@@ -1381,7 +1385,7 @@ export function EducationVideoManagementPage({
           <div className="min-w-0">
             <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#0F172A]">
               <div className="relative aspect-video" aria-label="Pemutar video demo">
-                <VideoPoster level={activeVersion.level} className="absolute inset-0 h-full w-full" />
+                <VideoPoster level={activeVersion.level} showPlayBadge={false} className="absolute inset-0 h-full w-full" />
                 <div className="absolute inset-0 grid place-items-center bg-[#0F172A]/15 p-4 text-center text-white">
                   {accessGate ? (
                     <div className="max-w-md rounded-2xl bg-[#0F172A]/90 p-5" role="alert">

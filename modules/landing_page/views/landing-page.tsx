@@ -18,7 +18,7 @@ import { isPrototypeMode } from "@/shared/lib/app-mode";
 import { useAuthStatus } from "@/shared/lib/use-auth-status";
 
 const navLinks = [
-  ["Belajar", "#belajar"],
+  ["Belajar", "/education"],
   ["Cek Kesiapan", "#kesiapan"],
   ["Bandingkan APERD", "#bandingkan"],
   ["Langganan", "/paket"],
@@ -614,7 +614,10 @@ export function LandingPage() {
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
             <p>Sumber: Data katalog &amp; pemetaan APERD OrcaPedia · Informasi ketersediaan diperbarui berkala.</p>
-            <Link href="/katalog" className="font-semibold text-[#0D9488] hover:underline">
+            <Link
+              href="/katalog"
+              className="inline-flex min-h-[48px] items-center font-semibold text-[#0D9488] hover:underline"
+            >
               Lihat seluruh katalog →
             </Link>
           </div>

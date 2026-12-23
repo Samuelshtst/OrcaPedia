@@ -465,7 +465,7 @@ export function RiskProfilingAssessmentPage() {
             <aside className="h-fit rounded-2xl border border-[#E2E8F0] bg-white p-6">
               <h2 className="font-heading text-lg font-bold">Tentang kuesioner</h2>
               <dl className="mt-5 space-y-4 text-sm">
-                <div className="flex justify-between gap-4"><dt className="text-[#475569]">Versi</dt><dd className="font-semibold tabular-nums">{template.templateCode} · v{template.version}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-[#475569]">Versi</dt><dd className="font-semibold tabular-nums">{template.templateCode === "RISK_PROFILE" ? "Profil Risiko" : template.templateCode} · v{template.version}</dd></div>
                 <div className="flex justify-between gap-4"><dt className="text-[#475569]">Jumlah</dt><dd className="font-semibold tabular-nums">{questions.length} pertanyaan</dd></div>
                 <div className="flex justify-between gap-4"><dt className="text-[#475569]">Estimasi</dt><dd className="font-semibold tabular-nums">3–5 menit</dd></div>
               </dl>

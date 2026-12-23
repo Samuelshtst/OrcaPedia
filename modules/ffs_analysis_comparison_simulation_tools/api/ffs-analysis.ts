@@ -243,6 +243,17 @@ export async function handleAdminIngestNavDataset(req: NextRequest) {
     );
   }
 
+  if (auth.user.role !== "ADMIN" && auth.user.role !== "CONTENT_MANAGER") {
+    return NextResponse.json(
+      {
+        ok: false,
+        reasonCode: "FORBIDDEN_ROLE",
+        message: "Hanya Admin atau Content Manager yang dapat mengimpor dataset NAB.",
+      },
+      { status: 403 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();

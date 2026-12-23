@@ -685,6 +685,14 @@ function evaluateProductRiskComparison(params: {
     threshold
   );
   const profileLabel = RISK_CATEGORY_LABELS[matchedRule.profileCategory];
+  const schemeDisplay =
+    riskAttr.riskLabelScheme === "ORCA_RISK_SCHEME_V1"
+      ? "Penilaian Risiko OrcaPedia"
+      : riskAttr.riskLabelScheme;
+  const ruleSetDisplay =
+    ruleSet.ruleSetCode === "PRODUCT_FILTER_DEMO_V1"
+      ? "Aturan Filter Profil Risiko"
+      : ruleSet.ruleSetCode;
 
   if (mapping.riskLevelRank > threshold) {
     return {
@@ -695,7 +703,7 @@ function evaluateProductRiskComparison(params: {
       warningDetail: {
         warningCode: "RISK_ABOVE_PROFILE_THRESHOLD",
         title: "Mengapa peringatan ini?",
-        message: `Label sumber "${riskAttr.productRiskLabel}" (skema ${riskAttr.riskLabelScheme}) dipetakan ke tingkat ${mapping.riskLevelRank} dari ${maxRankScale} dan dibandingkan dengan batas pembanding profil ${profileLabel} (maks. tingkat ${threshold}) pada ruleset ${ruleSet.ruleSetCode} v${ruleSet.versionNumber}.`,
+        message: `Label sumber "${riskAttr.productRiskLabel}" (skema ${schemeDisplay}) dipetakan ke tingkat ${mapping.riskLevelRank} dari ${maxRankScale} dan dibandingkan dengan batas pembanding profil ${profileLabel} (maks. tingkat ${threshold}) pada ${ruleSetDisplay} v${ruleSet.versionNumber}.`,
         sourceLabelText: riskAttr.productRiskLabel,
         sourceSchemeCode: riskAttr.riskLabelScheme,
         mappedRank: mapping.riskLevelRank,
@@ -833,8 +841,12 @@ export async function evaluateRiskBasedProductFilter(params: {
           );
         }
         if (matchedRule.maxProductRiskLevelRank !== null) {
+          const effectiveRuleSetDisplay =
+            effectiveRuleSet.ruleSetCode === "PRODUCT_FILTER_DEMO_V1"
+              ? "Aturan Filter Profil Risiko"
+              : effectiveRuleSet.ruleSetCode;
           criteriaSummary.push(
-            `Peringatan edukatif muncul jika label risiko sumber melewati tingkat ${matchedRule.maxProductRiskLevelRank} pada ruleset ${effectiveRuleSet.ruleSetCode} v${effectiveRuleSet.versionNumber}.`
+            `Peringatan edukatif muncul jika label risiko sumber melewati tingkat ${matchedRule.maxProductRiskLevelRank} pada ${effectiveRuleSetDisplay} v${effectiveRuleSet.versionNumber}.`
           );
         }
         criteriaSummary.push(

@@ -928,3 +928,61 @@
   - `npx tsc --noEmit`: lulus (`exit 0`).
   - `npm run lint`: lulus (`exit 0`, `0 errors, 118 warnings` — tidak ada warning baru).
   - `npm run build` (percobaan sandbox terkena junction point Windows `os error 5`, rerun di luar sandbox berhasil penuh): lulus (`exit 0`, `69/69` halaman statis; TypeScript selesai `19.4s`).
+
+
+## 2026-12-23 — Penyusunan Kerangka Lengkap Bab 6 Pengujian & Evaluasi QA beserta Triase 2 Dokumen `.docx`
+
+- **Prompt pengguna:** `Susun kerangka lengkap termasuk mentriase seluruh temua di kedua file .docx terhadap US/AC dan template proyek Test Plan, Test Case, RTM, Bug Log, dan skenario UAT`
+- **Perubahan yang dilakukan:**
+  - Mengisi [Kerangka Bab 6 Pengujian dan Evaluasi QA.md](../laporan/Kerangka%20Bab%206%20Pengujian%20dan%20Evaluasi%20QA.md) dengan kerangka operasional lengkap Bab 6 (bobot 16/100 poin, target Level 4 sesuai rubrik UAS KIKD) yang mencakup:
+    1. Metadata proyek, peta kepatuhan rubrik Bab 6 (6.1–6.7), dan catatan sinkronisasi versi laporan antara baseline `v2.docx` (`BUG01–BUG20`, 108 TC) vs temuan tambahan `lanjutan 1.docx` (`BUG21–BUG23`, +3 TC regresi).
+    2. **Triase menyeluruh `QA-01` s.d. `QA-20`** dari kedua dokumen QA (17 butir file utama + 3 butir file lanjutan 1) terhadap `US1–US30`, `AC01–AC03`, dan riwayat perbaikan aktual di `project/prompt-log.md`.
+    3. Kerangka & template siap pakai untuk **6.1 Test Plan**, **6.2 Test Case** (21 contoh terisi), **6.3 RTM** (rumus + tabel ringkasan 30 US/90 AC + template rinci per AC), **6.4 Hasil Eksekusi & Bug Log** (tabel gelombang, definisi *severity*, siklus status, template detail bug, `BUG01–BUG20` + `BUG21–BUG23` + 5 catatan *by design*), **6.5 UAT** (`R1–R5` sesuai 5 persona, `UAT01–UAT10`, template lembar kerja per responden, tindak lanjut), **6.6 Keputusan Rilis**, **6.7 Checklist Kepatuhan & Keamanan**, dan checklist *self-assessment* anti-penalti UAS.
+  - Tidak mengubah kode aplikasi, berkas `.docx`, maupun `db/schema.prisma`.
+- **Status verifikasi:**
+  - Dokumen bebas kredensial/kata sandi demo dan *secret*.
+  - `git status --short` dan `git diff --check` dijalankan untuk memastikan hanya file dokumentasi yang berubah tanpa galat whitespace.
+
+
+## 2026-12-23 — Pengujian QA Live Komprehensif via Swarm CDP (`https://orca-pedia.vercel.app/`)
+
+- **Prompt pengguna:** Menjalankan pengujian QA *live* menyeluruh atas 9 modul `panduan-qa-manual.md`, 21 *test case* representatif, status `BUG01–BUG23`, 5 perilaku *by design* (`QA-12–QA-16`), pemeriksaan statis, dan Checklist Keamanan & Kepatuhan 6.7 melalui Chrome CDP (`127.0.0.1:9222`, context terisolasi) tanpa mengubah kode aplikasi maupun `db/schema.prisma`.
+- **Perubahan yang dilakukan:**
+  - Menyusun laporan gabungan akhir yang telah diverifikasi independen di [Hasil Pengujian QA Live OrcaPedia.md](../laporan/Hasil%20Pengujian%20QA%20Live%20OrcaPedia.md) (bebas kata sandi/secret/data pribadi nyata).
+  - Tidak mengubah kode aplikasi, konfigurasi, maupun `db/schema.prisma` (`provider = "postgresql"` utuh).
+- **Ringkasan hasil & status verifikasi:**
+  - Pemeriksaan statis: `npx tsc --noEmit` lulus (`0 error`), `npm run lint` lulus (`0 error`, `118 warning`), `db/schema.prisma` kompatibel PostgreSQL (`0` sintaks khusus SQLite).
+  - Checklist Keamanan & Kepatuhan 6.7: **10/10 PASS**.
+  - Uji live 9 modul & 21 TC representatif: **21/21 alur inti PASS**, `0` console error, `0` HTTP `500`, `0` *overflow* mobile `375×812`, `5/5` raw SSR rute staf bersih (termasuk 3 rute editorial), `46/47` API admin mengembalikan `403`.
+  - Temuan baru/regresi yang direproduksi independen: `NEW-01` (Sedang — kebocoran `ORCA_RISK_SCHEME_V1` & `PRODUCT_FILTER_DEMO_V1` di `/katalog/filter-risiko`), `NEW-02` (Sedang — duplikasi tautan `Dashboard` di header `/paket`), `NEW-05` (Rendah–Sedang — `POST /api/ffs-analysis/admin/nav-ingest` memvalidasi Zod `400` sebelum cek RBAC `403`), `NEW-06` (Sedang — status seed DB live `raka`=`Premium` & `dimas`=`Free`), serta 4 temuan rendah (`NEW-03`, `NEW-04`, `NEW-07`, `NEW-08`).
+  - `git status --short` dan `git diff --check` dijalankan setelah penulisan laporan.
+
+
+## 2026-12-23 — Perbaikan Temuan QA Live (`NEW-01`–`NEW-05`, `NEW-07`, `NEW-08` & A11y Minor)
+
+- **Prompt pengguna:** `Lanjutkan` (menindaklanjuti perbaikan kode atas temuan `NEW-01` s.d. `NEW-05`, `NEW-07`, `NEW-08`, serta catatan aksesibilitas minor `/paket` & `/masuk`).
+- **Perubahan yang dilakukan (tanpa perubahan `db/schema.prisma` maupun `app/`):**
+  1. **`NEW-01` (Humanisasi kode internal `/katalog/filter-risiko`):**
+     - `modules/risk_based_product_filtering/components/filter-cards.tsx`: Memetakan tampilan `ORCA_RISK_SCHEME_V1` → `"Penilaian Risiko OrcaPedia"`.
+     - `modules/risk_based_product_filtering/lib/risk-filter-engine.ts`: Memetakan tampilan `ORCA_RISK_SCHEME_V1` → `"Penilaian Risiko OrcaPedia"` dan `PRODUCT_FILTER_DEMO_V1` → `"Aturan Filter Profil Risiko"` pada `warningDetail.message` dan `criteriaSummary` (kontrak field DTO tetap utuh).
+  2. **`NEW-02` + A11y modal (`/paket`):**
+     - `modules/subscription_package_management/views/subscription-package-management-page.tsx`: Menghapus duplikasi tautan `Dashboard` (dan import `LayoutDashboard` yang tidak lagi terpakai) di `rightSlot` header, serta menambahkan `role="dialog"` dan `aria-modal="true"` pada `<dialog>`.
+  3. **`NEW-03` (Navigasi & *touch target* `/`):**
+     - `modules/landing_page/views/landing-page.tsx`: Mengubah tautan header `"Belajar"` dari `#belajar` ke `/education` dan menaikkan tinggi sentuh `"Lihat seluruh katalog →"` menjadi `min-h-[48px]`.
+  4. **`NEW-04` (Humanisasi `RISK_PROFILE · v1` di `/asesmen`):**
+     - `modules/risk_profiling_assessment/views/risk-profiling-assessment-page.tsx`: Memetakan tampilan `RISK_PROFILE` → `"Profil Risiko"`.
+  5. **`NEW-05` (*Security hardening* urutan RBAC API):**
+     - `modules/ffs_analysis_comparison_simulation_tools/api/ffs-analysis.ts`: Memindahkan cek peran `ADMIN` / `CONTENT_MANAGER` pada `handleAdminIngestNavDataset` ke sebelum parsing JSON dan validasi Zod (`403 FORBIDDEN_ROLE` sebelum `400 VALIDATION_ERROR`).
+  6. **`NEW-07` (Ikon *play* bertumpuk `/video/[slug]`):**
+     - `modules/education_video_management/views/education-video-management-page.tsx`: Menambahkan prop `showPlayBadge = true` pada `VideoPoster` dan mengirim `showPlayBadge={false}` pada latar pemutar detail agar tidak menumpuk dengan tombol `"Putar video demo"`.
+  7. **`NEW-08` (Typo spasi `/akun/langganan`):**
+     - `modules/subscription_activation_lifecycle_management/components/history-timeline.tsx`: Menambahkan spasi (`{" "}`) setelah `·` sebelum label `reasonCode`.
+  8. **A11y minor (`/masuk`):**
+     - `modules/user_login_logout_session_management/views/login-page.tsx`: Menambahkan `name="identifier"` dan `name="password"` pada input formulir login.
+  - **`NEW-06` (Data seed live DB):** Tidak diubah otomatis karena menyangkut data akun demo di DB Neon live (`raka@orcapedia.id` & `dimas@orcapedia.id`).
+- **Status verifikasi:**
+  - `git diff --stat db/schema.prisma`: kosong (`provider = "postgresql"` utuh).
+  - `git diff --check`: bersih tanpa error whitespace.
+  - `npx tsc --noEmit`: lulus (`exit 0`, `0 error`).
+  - `npm run lint`: lulus (`exit 0`, `0 error`, `118 warnings` — tidak ada warning baru).
+  - `npm run build` (Next.js 16.5.3 Turbopack): lulus (`exit 0`, `69/69` halaman statis).

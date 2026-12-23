@@ -179,6 +179,7 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
               <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium">Email atau nomor HP</label>
               <input
                 id="identifier"
+                name="identifier"
                 value={identifier}
                 onChange={(event) => setIdentifier(event.target.value)}
                 aria-invalid={Boolean(identifierError)}
@@ -195,6 +196,7 @@ export function LoginPage({ initialBanner = null }: LoginPageProps) {
               <div className="relative">
                 <input
                   id="password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}

@@ -16,7 +16,6 @@ import {
   FlaskConical,
   Info,
   Layers,
-  LayoutDashboard,
   ShieldCheck,
   UserRound,
   Waves,
@@ -632,13 +631,6 @@ export function SubscriptionPackageManagementPage({
                 {isUsingDemoOverride ? " (demo)" : ""}
               </span>
               <Link
-                href="/dashboard"
-                className="hidden min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB] sm:inline-flex"
-              >
-                <LayoutDashboard className="h-4 w-4 text-[#0D9488]" strokeWidth={2} />
-                <span>Dashboard</span>
-              </Link>
-              <Link
                 href="/akun"
                 aria-label="Pengaturan Akun"
                 className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F9FAFB]"
@@ -1066,6 +1058,8 @@ export function SubscriptionPackageManagementPage({
 
       <dialog
         ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
         onClose={closeDialog}
         onClick={(event) => {
           if (event.target === dialogRef.current) closeDialog();

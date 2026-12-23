@@ -79,7 +79,7 @@ export function HistoryTimeline({
                   </time>
                 </div>
                 <p className="mt-0.5 text-xs text-[#475569]">
-                  Sumber: {SOURCE_LABELS[item.sourceType] ?? item.sourceType} ·
+                  Sumber: {SOURCE_LABELS[item.sourceType] ?? item.sourceType} ·{" "}
                   {({
                       ORDER_FULFILLMENT: "Aktivasi Pesanan",
                       ACCOUNT_ACTIVATED_DEFAULT_FREE: "Paket Free Aktif Awal",
