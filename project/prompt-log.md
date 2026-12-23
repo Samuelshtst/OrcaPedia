@@ -1017,3 +1017,17 @@
 - **Status verifikasi:**
   - `verify_final.py` (Gate 1 XML/Konten/Sitasi/Keamanan): **11/11 check (`C01–C11`) PASS**; berkas basis `UAS KIKD KELOMPOK 7_21122026_1053.docx` utuh tidak berubah; `git diff --stat db/schema.prisma` kosong.
   - `WINWORD.EXE` COM Automation (`verify_word_pdf.ps1`) + audit PDF `verify_pdf.py` (Gate 2): **PASS** (`0` *broken references*, `6/6` lembar orisinalitas berturut-turut di halaman ii–vii, `DAFTAR ISI` memuat halaman awal & Bab 1–8 tanpa duplikasi `Lampiran 1–10`, `DAFTAR GAMBAR`/`DAFTAR TABEL`/`DAFTAR LAMPIRAN` terisi otomatis dengan nomor halaman akurat, `56` gambar tersemat termasuk logo & tanda tangan serta 52 gambar bernomor Bab 1–7, **Bab 1–Bab 8 = 85 halaman** dalam rentang 70–100 halaman, Bagian Awal `22 halaman`, total keseluruhan dokumen = **128 halaman**).
+
+
+## 2026-12-23 — Desain Sampul Buku Full-Wrap Siap Cetak (CMYK) Laporan UAS KIKD
+
+- **Prompt pengguna:** Buat cover depan, belakang, beserta punggung buku ilustratif yang sesuai dengan `product/general/brand_guideline_orcapedia.md` dan `laporan/KRITERIA PENILAIAN, LEMBAR SKOR, DAN RUBRIK UAS.md` untuk `laporan/UAS KIKD KELOMPOK 7_FINAL.docx` yang akan dicetak (CMYK).
+- **Perubahan yang dilakukan:** Membuat generator vektor CMYK `laporan/cover/generate_cover_cmyk.py` dan menghasilkan paket sampul buku siap cetak di `laporan/cover/` untuk naskah 127 halaman A4 (cetak 1 sisi, punggung buku 14 mm, total trim 434 × 297 mm + bleed 3 mm + crop/fold marks): `Cover_UAS_KIKD_OrcaPedia_FullWrap_CMYK_PrintReady.pdf` (PDF vektor `DeviceCMYK` dengan TrimBox & BleedBox), `Cover_UAS_KIKD_OrcaPedia_FullWrap_CMYK_300DPI.tif` (CMYK 300 DPI LZW lossless), `Cover_Depan_A4_CMYK.pdf`, `Cover_Belakang_A4_CMYK.pdf`, pratinjau RGB, serta `SPESIFIKASI_CETAK_COVER.md`. Desain menerapkan palet CMYK resmi OrcaPedia (kombinasi Deep Ocean Navy di depan & punggung, Soft Off-White di belakang), ilustrasi flat-vector minimalist (paus Orca, gelombang sonar, kartu Fund Fact Sheet + kaca pembesar, perisai Sonar Guard, kompas navigasi, node Multi-APERD), logo UI, DFC, dan OrcaPedia, daftar 6 penulis + NPM, abstrak + kata kunci + metrik capaian, serta penafian kepatuhan.
+- **Status verifikasi:** Script `python c:\OrcaPedia\laporan\cover\generate_cover_cmyk.py` berhasil dijalankan tanpa error; file TIFF terverifikasi `CMYK` 300 DPI (`5197 × 3579 px`); seluruh preview visual sampul depan, punggung, belakang, dan Print-Ready PDF telah diinspeksi langsung dan dipoles hingga rapi tanpa tumpang tindih.
+
+
+## 2026-12-23 — Ekspor Sampul Buku ke Microsoft Word (.docx) & PNG 300 DPI Pas Trim
+
+- **Prompt pengguna:** Saya ingin memasukkannya ke docx (pilihan: file Word `.docx` khusus sampul 3 halaman + gambar PNG 300 DPI siap sisip).
+- **Perubahan yang dilakukan:** Membuat script `laporan/cover/export_cover_docx.py` untuk merender 4 gambar PNG 300 DPI tepat pada TrimBox tanpa bleed (`Cover_Depan_A4_300DPI.png`, `Cover_Belakang_A4_300DPI.png`, `Cover_Punggung_14x297mm_300DPI.png`, `Cover_FullWrap_434x297mm_300DPI.png`) di `laporan/cover/png_300dpi_siap_word/` serta membangun `laporan/cover/Cover_UAS_KIKD_OrcaPedia.docx` (3 section margin 0 mm: Halaman 1 Cover Depan A4 Portrait, Halaman 2 Cover Belakang A4 Portrait, Halaman 3 Full-Wrap `434 × 297 mm` Landscape).
+- **Status verifikasi:** Script berjalan sukses tanpa error; `Cover_UAS_KIKD_OrcaPedia.docx` (2.2 MB) diverifikasi secara visual per halaman dengan hasil tepat 3 halaman penuh tanpa halaman kosong tambahan.
